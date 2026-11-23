@@ -4,44 +4,179 @@ How the system is put together. Rules for this file and its diagrams: the
 standard's `decisions.md` → Architecture docs and diagrams. Diagrams must
 match the code: update them in the same change.
 
+**Status: planned.** No code exists yet. This is the intended structure
+from the Phase 1 and 2 breakdown. Each feature's design
+(`docs/design/<ID>.md`) settles its part. When a feature is done, its
+lasting parts are written back here, and this file then describes the
+code.
+
 ## Overview
 
-<One paragraph: how the system runs (a loop, a server, a batch job, an
-app) and what persists between runs.>
+A batch job run from the command line. The owner lists games in a config
+file and runs one command. For each game in turn, the tester launches it
+and finds its window. An agent loop then captures the screen, asks a vision
+model for the next controller action, and presses it on a virtual Xbox
+controller, first to reach gameplay and then to play for a set time.
+Meanwhile, watchdogs check for crashes and hangs, a monitor records frame
+times, and a recorder keeps a video and a run log. Then the game is closed.
+At the end, a report is built from the run folder. Nothing runs between
+runs. All that persists is the config file and one run folder per run,
+holding the video, the run log, screenshots, frame times and
+`report.html`.
 
 ### System context
 
 ```mermaid
 flowchart LR
-    user(["User"])
-    sys["This system"]
-    ext[("Outside system or data")]
+    owner(["Owner"])
+    tester["Game Smoke Tester"]
+    games[("Installed PC Game Pass games")]
+    model[("Vision model API")]
+    pad[("Virtual controller driver")]
+    ftool[("Frame-time tool")]
+    runs[("Run folders on disk")]
 
-    user -- "uses" --> sys
-    sys -- "reads" --> ext
+    owner -- "games config, run command" --> tester
+    tester -- "launch and close" --> games
+    games -- "window pictures, process state" --> tester
+    tester -- "screenshot and recent actions" --> model
+    model -- "next action and reason" --> tester
+    tester -- "button and stick input" --> pad
+    pad -- "Xbox controller input" --> games
+    ftool -- "frame times" --> tester
+    tester -- "video, run log, report" --> runs
+    runs -- "report.html" --> owner
 ```
 
 ### Components
 
 ```mermaid
 flowchart LR
-    in["Input"] -- "raw data" --> c1["Component 1"]
-    c1 -- "structured data" --> c2["Component 2"]
-    c2 -- "result" --> out["Output"]
+    run["Run command"]
+    launch["Launcher"]
+    game[("Game")]
+    cap["Screen capture"]
+    agent["Agent loop"]
+    pad["Controller"]
+    dogs["Watchdogs"]
+    fps["Frame-rate monitor"]
+    rec["Recorder"]
+    report["Report builder"]
+
+    run -- "game to test" --> launch
+    launch -- "start and close" --> game
+    launch -- "process and window" --> run
+    game -- "window pictures" --> cap
+    cap -- "screenshots" --> agent
+    agent -- "actions" --> pad
+    pad -- "controller input" --> game
+    game -- "process and window state" --> dogs
+    dogs -- "stop on crash or hang" --> agent
+    game -- "frame times" --> fps
+    agent -- "steps" --> rec
+    dogs -- "issues" --> rec
+    fps -- "FPS and frame drops" --> rec
+    rec -- "run folder" --> report
 ```
+
+The vision model API sits behind the agent loop, and the video encoder
+behind the recorder. They're left off this diagram to keep it readable.
+
+### One game's session
+
+The states each game goes through. Every path ends in Closing, so the game
+is always closed and the controller always released (NFR2).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Launching
+    Launching --> ReachingGameplay: window found
+    Launching --> Closing: no window before timeout
+    ReachingGameplay --> Playing: gameplay seen twice in a row
+    ReachingGameplay --> Closing: menu timeout, cost cap, agent error
+    Playing --> Closing: play time done, cost cap, agent error
+    ReachingGameplay --> Closing: crash or hang
+    Playing --> Closing: crash or hang
+    Closing --> [*]: result written
+```
+
+Ctrl+C or an unexpected error from any state also goes to Closing
+(S1.5.2).
 
 ## Components
 
-### <Component 1>
+### Run command (F1.5, F1.6)
 
-<What it does, what it takes in, what it returns.>
+Reads and checks the games config, creates the run folder, runs each game
+through its session in turn, and makes sure cleanup happens however the
+run ends. Takes a config file path. Leaves a run folder.
+
+### Launcher (F1.2)
+
+Starts a game from its launch target, finds the game's own window (not a
+launcher's or splash screen's), and closes the game at the end, forcing
+it after 15 s if needed. Returns the process and window, or a reason it
+couldn't.
+
+### Screen capture (F1.4)
+
+Grabs the game window's picture and scales it down for the model. Returns
+an image, or "no frame" with the reason. The picture watchdogs (F2.3) also
+use these frames.
+
+### Agent loop (F1.4)
+
+Captures a screenshot, sends it with the goal and recent actions to the
+vision model, turns the reply into an action, a reason and a screen type,
+and has the controller perform the action. Tracks whether gameplay has
+been reached, the menu timeout, the play time and the cost cap.
+
+### Controller (F1.3)
+
+A virtual Xbox controller with a small set of actions: press, hold, push a
+stick, wait. Checks every action before performing it. Releases all
+inputs and unplugs itself however the program ends.
+
+### Watchdogs (F2.1, F2.3)
+
+Watch the game's process and window for a crash (it exits by itself) or a
+hang ("not responding" for 5 s or more). In Phase 2, they also watch for a
+frozen picture or a black screen. Each issue gets recorded, and the agent
+loop is stopped on a crash or hang.
+
+### Frame-rate monitor (F2.2)
+
+Collects the time of each frame the game presents, then works out FPS per
+second, average FPS, 1% low, frame drops and stutters for the play period.
+
+### Recorder (F3.1)
+
+Records video of the game window, and writes the run log as JSON lines (a
+meta line, then step, issue and FPS lines, then a result line), flushing
+each line as it's written.
+
+### Report builder (F3.2, F3.3)
+
+Reads the run folder, works out each game's verdict (Pass, Warning, Fail,
+Inconclusive), and writes `report.html`: a results table, and for each
+game its video with the agent's decisions beside it, the issues and an FPS
+chart. The report works offline.
 
 ## Interfaces
 
-- **<Component 1> → <Component 2>:** <data shape, exact once it settles>
+Exact shapes are set in each feature's design and copied here once the
+feature is done.
+
+- **Config → Run command:** the games file (format: F1.2 design).
+- **Agent loop → Controller:** an action (button or stick, direction,
+  duration) (F1.3 design).
+- **Agent loop ↔ Vision model:** screenshot, goal and recent actions out;
+  action, reason and screen type back (F1.4 design).
+- **Everything → Recorder → Report builder:** the run log line format and
+  the run folder layout (F3.1 design).
 
 ## Key decisions
 
 | Area | Chosen | Main alternative rejected | Trade-off accepted | Decision |
 |---|---|---|---|---|
-| <e.g. Storage> | <e.g. JSON files> | <e.g. SQLite> | <e.g. no queries across runs> | <entry in `docs/decisions.md`> |
+| Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
