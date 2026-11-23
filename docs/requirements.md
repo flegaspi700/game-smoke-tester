@@ -32,16 +32,427 @@ code taken from a previous employer.
 
 | Phase | Goal | Exit criteria | Status | Started | Finished |
 |---|---|---|---|---|---|
-| 1 - Proof of concept | Smoke-test one real game start to finish, then 3 to 5 | One command runs the agent on 3 to 5 installed games unattended and produces a report (table, per-game video, issues, FPS). It reaches gameplay in most of them, and every claim in the report matches the video. | Planned | | |
+| 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Planned | | |
+| 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Planned | | |
 
 ## Epics, features and stories
 
-None yet. `/breakdown` writes them here.
+Defaults used below, all configurable: play time 3 minutes, menu timeout
+5 minutes, cost cap $2 per run, FPS floor 30, stutter = a frame over 50 ms,
+hang = "not responding" for 5 s, freeze and black screen = 10 s.
+Precondition for every game: the owner has launched it once by hand, so
+first-run prompts are done.
+
+Most automated tests use a **stand-in game**: a small test app that shows
+scripted screens, reacts to controller input, and can be told to crash,
+hang, freeze or go black. Tests against real games are `[manual]`.
+
+### E1 — Play a game unattended
+
+Launch a game from the config, get from its title screen into gameplay
+with a vision model and a virtual controller, play for a set time, and
+close it.
+
+### F1.1 — Controller spike (Phase 1)
+
+**Done when:** [manual] on this PC, a script's virtual Xbox controller
+moves through the menus of at least one installed PC Game Pass game, and
+the result is logged in `docs/decisions.md`.
+**Design:** not needed
+
+#### S1.1.1 — Spike: does virtual controller input reach Game Pass games?
+
+**Story:** Technical — prove a virtual Xbox controller can drive PC Game
+Pass games on this PC before anything is built on it.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.
+- [ ] AC2 [manual] Given two different installed Game Pass games, when the same script runs against each, then the result for each (works, partly, doesn't) is recorded, including whether the game window needs focus.
+- [ ] AC3 [manual] Given the script ends or is stopped with Ctrl+C, when Windows' Game Controllers list (`joy.cpl`) is checked, then the virtual controller is gone.
+
+**Notes:** Throwaway code. The controller driver is a new dependency:
+logged decision first. If input doesn't reach games, revisit the decision
+of 2026-11-23. The result feeds `/stack`.
+
+### F1.2 — Launch and close games (Phase 1)
+
+**Done when:** [integration] given a config listing one game, the launcher
+starts it, finds its window within the launch timeout, and closes it,
+leaving no game process running.
+**Design:** docs/design/F1.2.md (Draft)
+
+#### S1.2.1 — Read the games config
+
+**Story:** As the owner, I want to list the games to test in a config
+file, so that a run tests exactly those games.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
+- [ ] AC2 [unit] Given a missing file, an empty game list, or a game with no name or launch target, when it's loaded, then loading fails with a message naming the file and the problem, and nothing is launched.
+- [ ] AC3 [unit] Given a play time, menu timeout or cost cap that's zero, negative or not a number, when it's loaded, then loading fails naming the game and the field.
+
+#### S1.2.2 — Launch a game and find its window
+
+**Story:** As the owner, I want the tester to start a game and find its
+window, so that it knows what to capture and watch.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
+- [ ] AC2 [manual] Given the Phase 1 game's launch target, when it's launched, then the window found is the game's own, not a launcher's or splash screen's.
+- [ ] AC3 [integration] Given a launch target that doesn't exist, or a program that shows no window before the timeout, when it's launched, then launching fails with the reason and no process it started is left running.
+
+#### S1.2.3 — Close the game
+
+**Story:** As the owner, I want the tester to close each game when it's
+done, so that the PC is left as it was.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a running game, when it's closed, then it's asked to close and its process has exited within 15 s.
+- [ ] AC2 [integration] Given a game that ignores the request, when 15 s pass, then its process tree is ended and the result notes it was forced.
+- [ ] AC3 [integration] Given a game that has already exited, when it's closed, then closing succeeds without an error.
+
+### F1.3 — Virtual controller (Phase 1)
+
+**Done when:** [integration] a scripted sequence (press A, hold B for 1 s,
+left stick up for 2 s) is read back by Windows as input from a virtual
+Xbox controller, and the controller is gone afterwards.
+**Design:** docs/design/F1.3.md (Draft)
+
+#### S1.3.1 — Controller actions
+
+**Story:** Technical — a small set of actions the agent can ask for: press
+a button, hold a button, push a stick in a direction for a time, wait.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
+- [ ] AC2 [unit] Given an unknown button, an unknown stick direction, or a duration of 0 or less or over 10 s, when the action is asked for, then it's rejected with the reason and nothing is pressed.
+
+#### S1.3.2 — Never leave inputs stuck
+
+**Story:** As the owner, I want every input released and the controller
+unplugged however a run ends, so that nothing keeps pressing buttons on my
+PC.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
+- [ ] AC2 [manual] Given a run in progress, when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
+
+### F1.4 — Vision agent (Phase 1)
+
+**Done when:** [manual] from the Phase 1 game's title screen, the agent
+reaches gameplay within 5 minutes, plays for 3, and every decision it made
+(screenshot, action, reason) is in the run log.
+**Design:** docs/design/F1.4.md (Draft)
+
+#### S1.4.1 — Capture the game window
+
+**Story:** Technical — grab the game window's picture so the model can see
+it.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
+- [ ] AC2 [integration] Given the window is minimised or closed, when it's captured, then "no frame" is returned with the reason, without raising an error.
+
+#### S1.4.2 — Decide the next action from a screenshot
+
+**Story:** As the owner, I want the vision model to look at the screen and
+pick the next controller action with a reason, so that the agent can get
+through menus and play.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
+- [ ] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
+- [ ] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
+- [ ] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
+
+#### S1.4.3 — Get to gameplay, then play
+
+**Story:** As the owner, I want the agent to get from the title screen into
+gameplay and then keep playing for the play time, so that the game is
+tested where it matters.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a faked game whose screens go title, menu, loading, gameplay, when the loop runs, then it records "reached gameplay" with the time taken and then plays for the play time.
+- [ ] AC2 [unit] Given a single "gameplay" reading between menu readings, when the loop runs, then gameplay isn't counted as reached (it takes 2 in a row).
+- [ ] AC3 [unit] Given gameplay is never reached, when the menu timeout passes, then the loop stops and records "didn't reach gameplay".
+- [ ] AC4 [unit] Given a watchdog reports a crash or hang, when the loop is running, then it stops within one step.
+
+#### S1.4.4 — Cost cap
+
+**Story:** As the owner, I want a run to stop calling the model once it
+has spent the cap, so that a run can't run up a bill.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
+- [ ] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
+- [ ] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
+
+### F1.5 — One-game run command (Phase 1)
+
+**Done when:** [manual] one command with a one-game config runs launch,
+agent, play and close on the Phase 1 game, and leaves a run folder with
+the video, run log and `report.html` (the Phase 1 exit criteria).
+**Design:** docs/design/F1.5.md (Draft)
+
+#### S1.5.1 — Run command
+
+**Story:** As the owner, I want one command that runs the whole test for
+the games in my config, so that a run needs nobody at the PC.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the run log, video and report, and the exit code is 0.
+- [ ] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
+- [ ] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
+
+#### S1.5.2 — Stop cleanly
+
+**Story:** As the owner, I want a run that's stopped or breaks to clean up
+and still leave a report, so that I can see what happened.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and a partial report written with the game marked "stopped by user".
+- [ ] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs and the error is in the run log and the report.
+
+### F1.6 — Multi-game runs (Phase 2)
+
+**Done when:** [manual] one command runs 3 to 5 games from the config one
+after another with nobody touching the PC, and a problem in one game
+doesn't stop the others.
+**Design:** not needed
+
+#### S1.6.1 — Run games in sequence
+
+**Story:** As the owner, I want the run to go through every game in the
+config, so that one command tests my whole list.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [e2e] Given a config with 3 stand-in games where the second crashes, when the command runs, then all 3 run and each has its own result.
+- [ ] AC2 [e2e] Given a game that fails to launch, when the run reaches it, then it's recorded as "didn't launch" and the run moves on.
+
+#### S1.6.2 — Clean slate between games
+
+**Story:** Technical — each game starts with no leftovers from the one
+before.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the previous game left a process running, when the next game is about to start, then that process is ended first and this is noted in the run log.
+- [ ] AC2 [integration] Given the previous game ended in any way, when the next starts, then the controller has no inputs held.
+
+#### S1.6.3 — Run-wide cost cap
+
+**Story:** As the owner, I want the cost cap to cover the whole run, so
+that 5 games still can't spend more than the cap.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
+
+### E2 — Watch for problems
+
+Notice crashes, hangs, freezes, black screens and poor frame rates while a
+game runs, with the time each happened.
+
+### F2.1 — Crash and hang watchdogs (Phase 1)
+
+**Done when:** [integration] against the stand-in game told to crash, then
+to hang, each problem is recorded once with its type and time, and the
+run ends that game and moves on.
+**Design:** docs/design/F2.1.md (Draft)
+
+#### S2.1.1 — Detect a crash
+
+**Story:** As the owner, I want to know when a game exits by itself, so
+that crashes show up in the report.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code.
+- [ ] AC2 [integration] Given the game exits because the tester closed it, when it exits, then no crash is recorded.
+
+#### S2.1.2 — Detect "not responding"
+
+**Story:** As the owner, I want to know when a game stops responding, so
+that hangs show up in the report.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the game window stops responding for 5 s or more, when it happens, then a "hang" issue is recorded with its start time and duration.
+- [ ] AC2 [integration] Given it stops responding for less than 5 s, when it recovers, then nothing is recorded.
+
+### F2.2 — Frame rate and stutter (Phase 1)
+
+**Done when:** [manual] for the Phase 1 game, the report shows FPS over
+time, average FPS, 1% low and a stutter count for the play period, and the
+average is within 10% of what the Xbox Game Bar performance overlay shows
+for the same play.
+**Design:** docs/design/F2.2.md (Draft)
+
+#### S2.2.1 — Capture frame times
+
+**Story:** Technical — record the time of each frame the game presents
+during the session.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the stand-in game rendering at a known rate, when frame times are captured for 10 s, then the measured average FPS is within 5% of that rate.
+- [ ] AC2 [integration] Given the frame-time tool is missing or fails to start, when the run starts, then the run carries on and the report says "FPS not measured" and why.
+
+#### S2.2.2 — FPS summary and frame drops
+
+**Story:** As the owner, I want frame times turned into numbers I can
+judge, so that I can see whether the game runs well.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given frame times from the play period, when they're summarised, then average FPS, 1% low FPS and FPS per second match hand-computed values.
+- [ ] AC2 [unit] Given a second with FPS under the floor (default 30), when summarised, then a "frame drop" issue is recorded with its time; back-to-back seconds merge into one issue with a duration.
+- [ ] AC3 [unit] Given frames longer than 50 ms, when summarised, then each counts as a stutter, with the count and times recorded.
+- [ ] AC4 [unit] Given no frame times, or less than 1 s of them, when summarised, then the result is "not enough data", not numbers.
+
+### F2.3 — Freeze and black-screen watchdogs (Phase 2)
+
+**Done when:** [integration] against the stand-in game told to freeze its
+picture, then to go black, during play, each is recorded once with its
+type, time and duration.
+**Design:** not needed
+
+#### S2.3.1 — Detect a frozen picture
+
+**Story:** As the owner, I want to know when the picture stops changing
+while the agent is playing, so that freezes show up in the report.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given frames during play that stay the same (under 1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded.
+- [ ] AC2 [unit] Given a still picture while the agent isn't sending input or the screen type is menu or loading, when checked, then nothing is recorded.
+
+#### S2.3.2 — Detect a black screen
+
+**Story:** As the owner, I want to know when the screen goes black during
+play, so that black screens show up in the report.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given frames during play where 98% or more of the pixels are near-black for 10 s or more, when checked, then a "black screen" issue is recorded with its start and duration.
+- [ ] AC2 [unit] Given a dark scene with some lit pixels, or a black screen shorter than 10 s (a fade), when checked, then nothing is recorded.
+
+### E3 — Record and report
+
+Keep a video and a log of every session, and turn them into a report that
+shows what happened and why.
+
+### F3.1 — Session recording (Phase 1)
+
+**Done when:** [integration] after a run against the stand-in game, the
+run folder holds a playable video of the whole session and a run log whose
+times line up with it (an event logged at time t shows in the video at t,
+give or take 1 s).
+**Design:** docs/design/F3.1.md (Draft)
+
+#### S3.1.1 — Record video
+
+**Story:** As the owner, I want a video of each game session, so that I
+can check what the report says.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
+- [ ] AC2 [integration] Given the window closes mid-recording, when the recording stops, then the video up to that point is kept and plays.
+- [ ] AC3 [integration] Given the video encoder is missing, when the run starts, then the run carries on without video and the report says so.
+
+#### S3.1.2 — Run log
+
+**Story:** As the owner, I want a log of everything the tester saw and
+did, so that the report can be built from it and checked against it.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
+- [ ] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
+- [ ] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
+
+### F3.2 — Run report (Phase 1)
+
+**Done when:** [manual] after a one-game run, `report.html` opens offline
+in a browser and shows the verdict, the video with the agent's decisions
+beside it in step, an issue list where clicking an issue jumps the video
+to it, and an FPS chart; every claim checked against the video.
+**Design:** docs/design/F3.2.md (Draft)
+
+#### S3.2.1 — Verdict
+
+**Story:** As the owner, I want one verdict per game, so that I can see
+at a glance whether it runs well.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
+- [ ] AC2 [unit] Given only frame-drop, stutter or black-screen issues, when the verdict is worked out, then it's Warning.
+- [ ] AC3 [unit] Given gameplay wasn't reached, or the game stopped for the cost cap, an agent error or the user, with no Fail issue, when the verdict is worked out, then it's Inconclusive with the reason.
+- [ ] AC4 [unit] Given gameplay was reached and played for the full time with no issues, when the verdict is worked out, then it's Pass.
+- [ ] AC5 [unit] Given an empty run log or one with no result line, when the verdict is worked out, then it's Inconclusive, "run incomplete".
+
+#### S3.2.2 — Report page
+
+**Story:** As the owner, I want a report page per run, so that I can show
+the results and the evidence together.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
+- [ ] AC2 [manual] Given an issue in the list, when it's clicked, then the video jumps to that time.
+- [ ] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
+
+#### S3.2.3 — The agent's reasoning beside the video
+
+**Story:** As the owner, I want to see what the agent saw and why it
+pressed what it pressed as the video plays, so that I can show how it
+works.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
+- [ ] AC2 [integration] Given a run with 500 agent steps, when the report is opened, then it's usable within 3 s.
+
+### F3.3 — Results across games (Phase 2)
+
+**Done when:** [manual] after a multi-game run, the report opens on a
+results table with one row per game, each linking to that game's section.
+**Design:** not needed
+
+#### S3.3.1 — Results table
+
+**Story:** As the owner, I want a table of results across games, so that
+I can compare them at a glance.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a run of several games, when the report is built, then the table has one row per game: name, verdict, time to gameplay, average FPS, 1% low, issue count, cost; plus the run's total cost and duration.
+- [ ] AC2 [integration] Given a game that was skipped or didn't launch, when the report is built, then its row shows the reason and no numbers.
 
 ## Non-functional requirements
 
 | ID | Category | Requirement (measurable) | How verified | Status |
 |---|---|---|---|---|
+| NFR1 | Cost | A run never spends more than its cost cap (default $2) on model calls, and the provider has a spend alert at or below the monthly budget. | S1.4.4 and S1.6.3 tests; provider setting checked at the end of each phase | Not met yet |
+| NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Not met yet |
+| NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Not met yet |
+| NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S3.1.2 AC3 | Not met yet |
+| NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Not met yet |
 
 ## Bugs
 
