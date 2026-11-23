@@ -5,3 +5,23 @@ pick up without rereading everything. Newest first. Entry format: the
 standard's `sessions.md`.
 
 ---
+
+## 2026-11-23 — Breakdown, architecture draft, controller spike started
+
+**Worked on:** Breakdown (phases 1-2), architecture draft, S1.1.1
+**Time spent:** 1h
+**Changed:**
+- `docs/requirements.md` — two phases, E1-E3, F1.1-F3.3, 27 stories with tagged criteria, NFR1-NFR5 (PR #1, merged). On the spike branch: stories set to Ready (they have criteria; the breakdown wrongly left them as Backlog), S1.1.1 In progress, Phase 1 Active.
+- `docs/architecture.md` — planned system context, components and per-game session state diagrams (PR #2, merged).
+- `docs/decisions.md` — ViGEmBus 1.22.0 + `vgamepad` 0.2.0 chosen for the virtual controller, with the driver-install incident and the rule that came out of it (spike branch, uncommitted).
+- `spikes/S1.1.1-controller/spike_controller.py` — spike script: `check` reads the pad back through XInput; `menu` presses a menu sequence after a 10 s countdown (spike branch, uncommitted, never run).
+- `portfolio.json` — progress: 0 of 27 stories done, 0 open bugs.
+- PC: ViGEmBus 1.22.0 installed by the owner (driver 1.21.442.0, in Apps & Features), after the agent's `pip download vgamepad` started the bundled 1.17 installer unasked and it was stopped partway.
+
+**Stopped at:** On `feature/S1.1.1-controller-spike`. The decision entry, the spike script, the status updates and the portfolio counts are uncommitted. `vgamepad` is not installed: the owner said to hold off. Nothing has been run against a game yet.
+**Next step:** With the owner's go-ahead, create a venv in the scratch folder, install `vgamepad==0.2.0` with `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` (watch for msiexec), run `python spikes/S1.1.1-controller/spike_controller.py check`, then run `menu` with South of Midnight at its title screen, then with the second game. Record S1.1.1 AC1-AC3 in `docs/manual-tests.md`.
+**Open questions:**
+- Second spike game: the owner picked Path of Exile 2, but it's online-only (account and anti-cheat risk) and not installed through Game Pass, which conflicts with the vision's constraints. Suggested Hollow Knight: Silksong instead. Waiting on the owner.
+- Go-ahead to install `vgamepad`.
+
+---

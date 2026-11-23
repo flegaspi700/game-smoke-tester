@@ -10,7 +10,12 @@
   "health": "not-reported",
   "health_reason": null,
   "phase": null,
-  "progress": null,
+  "progress": {
+    "stories_done": 0,
+    "stories_total": 27,
+    "open_bugs": 0,
+    "as_of": "2026-11-23"
+  },
   "next_milestone": null,
   "risks": [],
   "blockers": [],
