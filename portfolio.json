@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/flegaspi700/pmo-project-standardization/main/spec/portfolio.schema.json",
+  "schema": 1,
+  "name": "Game Smoke Tester",
+  "summary": "An AI agent that launches PC Game Pass games, plays through menus and a few minutes of gameplay with a virtual controller, and reports crashes, freezes and frame drops with video.",
+  "owner": "Frederick Legaspi",
+  "sponsor": "Frederick Legaspi",
+  "program": "Games",
+  "lifecycle": "planning",
+  "health": "not-reported",
+  "health_reason": null,
+  "phase": null,
+  "progress": null,
+  "next_milestone": null,
+  "risks": [],
+  "blockers": [],
+  "callouts": [],
+  "budget": null,
+  "updated": "2026-11-23"
+}
