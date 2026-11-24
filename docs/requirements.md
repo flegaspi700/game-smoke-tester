@@ -516,6 +516,21 @@ I can compare them at a glance.
 | ID | Title | Found in | Severity | Status | Test |
 |---|---|---|---|---|---|
 | B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
+| B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
+
+**B2 — Window capture's crop takes in a line of window border**
+- **Steps:** at 150% display scaling, move the stand-in game's window
+  between positions such as (100, 100) and (101, 101), and take
+  `latest_content()` (found 2026-11-24 when a capture test failed).
+- **Expected:** every edge pixel of the content area is the game's picture.
+- **Actual:** the crop's top edge alternates between two rows with the
+  window's position, because the window bounds (DWM) and the client origin
+  round differently, so it sometimes includes a row of the light-grey
+  title bar. Separately, the outermost row and column of the picture are
+  blended with the frame, because Windows stretches a game that doesn't
+  handle display scaling.
+- **Fix:** trim 2 pixels off every edge of the content area (1 for the
+  rounding, 1 for the blended edge).
 
 **B1 — Launcher close tests fail now and then**
 - **Steps:** run `uv run pytest` a few times (on 2026-11-24, 2 of 4 runs
