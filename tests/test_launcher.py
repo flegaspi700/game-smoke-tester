@@ -39,6 +39,16 @@ def tagged_processes(tag: str) -> list[psutil.Process]:
     return found
 
 
+def left_running(tag: str, wait_s: float = 5) -> list[psutil.Process]:
+    """This test's processes still running after giving them wait_s to finish exiting.
+
+    A launcher in the chain (the venv's python.exe) exits a moment after the
+    game, so checking the instant close() returns made tests flaky (B1).
+    """
+    _, alive = psutil.wait_procs(tagged_processes(tag), timeout=wait_s)
+    return alive
+
+
 def stand_in(tag: str, *options: str, process: str | None = None) -> GameConfig:
     command = [sys.executable, str(STAND_IN_GAME), "--tag", tag, *options]
     return GameConfig(name="Stand-in game", app_id=None, command=command, process=process)
@@ -95,7 +105,7 @@ def test_no_window_before_timeout_fails_and_ends_what_it_started(tag, options):
     with pytest.raises(LaunchError, match=r"Stand-in game.*no window.*3 s"):
         launch(stand_in(tag, *options), timeout_s=3)
 
-    assert tagged_processes(tag) == []
+    assert left_running(tag) == []
 
 
 def test_game_whose_process_is_already_running_is_not_launched(tag):
@@ -105,7 +115,7 @@ def test_game_whose_process_is_already_running_is_not_launched(tag):
     with pytest.raises(LaunchError, match=rf"{running} is already running"):
         launch(stand_in(tag, process=running), timeout_s=5)
 
-    assert tagged_processes(tag) == []
+    assert left_running(tag) == []
 
 
 # --- S1.2.3 AC1: asked to close, exits within 15 s ---
@@ -119,7 +129,7 @@ def test_close_asks_the_game_to_close_and_it_exits(tag):
 
     assert result == CloseResult(forced=False, already_exited=False)
     assert not psutil.pid_exists(game.pid)
-    assert tagged_processes(tag) == []
+    assert left_running(tag) == []
 
 
 def test_close_waits_15_s_by_default():
@@ -138,7 +148,7 @@ def test_game_that_ignores_close_is_ended_and_noted_as_forced(tag, options):
     result = close(game, timeout_s=2)
 
     assert result == CloseResult(forced=True, already_exited=False)
-    assert tagged_processes(tag) == []
+    assert left_running(tag) == []
 
 
 # --- S1.2.3 AC3: closing a game that has already exited ---
