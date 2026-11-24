@@ -167,7 +167,11 @@ second, average FPS, 1% low, frame drops and stutters for the play period.
 
 ### Recorder (F3.1)
 
-Records video of the game window (F3.1). The run log is built (F1.4,
+Built (F3.1): `game_smoke_tester/recorder.py`. Records the game window
+from the same capture as the agent (30 fps), scaled to fit 1080p, to an
+H.264 MP4 through ffmpeg from `imageio-ffmpeg` (NVENC on the GPU, else
+libx264). Fragmented, so a cut-short video plays; video time is wall time
+from `Recorder.started`, which is also the run log's zero. The run log is built (F1.4,
 `game_smoke_tester/run_log.py`): JSON lines (a meta line, then step and
 issue lines, then a result line with the calls and spend), each flushed as
 it's written, with the API key redacted.
@@ -221,5 +225,6 @@ feature is done.
 |---|---|---|---|---|
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
 | Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
+| Video | H.264 MP4, 30 fps up to 1080p, from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
 | Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

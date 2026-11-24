@@ -8,7 +8,7 @@ agent (F1.4), always close. Every way a game ends writes its result line.
 Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2.
+Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1.
 """
 
 import argparse
@@ -26,11 +26,13 @@ from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
 from game_smoke_tester.controller import Controller, ControllerError
 from game_smoke_tester.launcher import LaunchError, close, launch
+from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.run_log import REDACTED, RunLog
 from game_smoke_tester.vision import API_KEY_VARIABLE, MODEL, Decider
 
 EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
+VIDEO_FILE = "video.mp4"
 
 log = logging.getLogger("game_smoke_tester")
 
@@ -144,16 +146,29 @@ def run_game(
             log.warning("%s", outcome)
             run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd)
             return outcome
+        video: dict = {}
         try:
-            with WindowCapture(launched.hwnd) as capture:
+            with (
+                WindowCapture(launched.hwnd) as capture,
+                Recorder(capture, folder / VIDEO_FILE) as recorder,
+            ):
+                video = (
+                    {"video": VIDEO_FILE}
+                    if recorder.not_recorded is None
+                    else {"video_not_recorded": recorder.not_recorded}
+                )
                 log.info("Agent playing %s", game.name)
                 outcome = run_agent(
-                    game, capture, controller, budget, run_log, StopSignal(), make_decider()
-                ).outcome
+                    game, capture, controller, budget, run_log, StopSignal(), make_decider(),
+                    started=recorder.started, result_extra=video,
+                ).outcome  # fmt: skip
         except KeyboardInterrupt:
             log.warning("Ctrl+C: stopping %s", game.name)
             run_log.result(
-                outcome="stopped by user", calls=budget.calls, spent_usd=budget.spent_usd
+                outcome="stopped by user",
+                calls=budget.calls,
+                spent_usd=budget.spent_usd,
+                **video,
             )
             raise
         except Exception as error:
@@ -164,6 +179,7 @@ def run_game(
                 calls=budget.calls,
                 spent_usd=budget.spent_usd,
                 error=f"{type(error).__name__}: {error}",
+                **video,
             )
         finally:
             log.info("Closing %s", game.name)
