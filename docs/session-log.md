@@ -6,6 +6,23 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-24 — F1.5 run command designed and built; S1.5.3 found
+
+**Worked on:** F1.5 (S1.5.1, S1.5.2; S1.5.3 added)
+**Time spent:** 0.6h (estimated from timestamps, after the previous entry)
+**Changed:**
+- F1.5 design (PR #12): run folder per run (`runs/<time>/` with `tester.log` and `<n>-<slug>/` per game), exit codes 0 / 1 / 130, a fake model injected into `main()` for e2e tests. The video and report expectations moved from F1.5 to new criteria S3.1.1 AC4 and S3.2.2 AC4.
+- F1.5 build (PR #13): `run.py` and `__main__.py` (`uv run --env-file .env python -m game_smoke_tester games.toml`). Config and key checked before anything is created; logging to console and `tester.log` with the key redacted; `stopped by user` / `tester error` / `didn't launch` outcomes with the same cleanup; `launch()` ends what it started if interrupted; forced closes logged. The agent's manual entry point removed. `games.toml` git-ignored.
+- Manual checks: full run on South of Midnight (exit 0, played, $0.107); real Ctrl+C from a PowerShell terminal (clean stop). South of Midnight ignores the close request mid-game, so it's always ended after 15 s.
+- New S1.5.3 (Ready, needs a design addition): Ctrl+C on a `!` command in Claude Code killed the tester outright, which left the game running; the ViGEm pad is dropped by the driver when the process dies.
+
+**Stopped at:** On `main` at 5a037b1, clean; PRs #12 and #13 merged, no branches left. 170 tests pass. Phase 1 still needs F2.1 (watchdogs), F2.2 (FPS), F3.1 (video), F3.2 (report), S1.4.6 and S1.5.3; F2.1, F2.2, F3.1 and F3.2 have no design yet.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester` and run `/design F3.1` (video recording: S3.1.1 AC1-AC4). Settle the video encoder first (ffmpeg isn't installed; it's an outside program, so the owner decides how it's installed), and whether video comes from the existing `windows-capture` frames or ffmpeg's own screen capture. NFR3 (no more than 10% FPS cost) applies.
+**Open questions:**
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank.
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+- When to build S1.4.6 (play with purpose) and S1.5.3 (tester killed).
+
 ## 2026-11-24 — Controller spike passed; stack chosen; F1.2, F1.3 and F1.4 built
 
 **Worked on:** S1.1.1, /stack, F1.2 (S1.2.1-S1.2.3), F1.3 (S1.3.1-S1.3.2), B1, F1.4 (S1.4.1-S1.4.5; S1.4.6 added)
