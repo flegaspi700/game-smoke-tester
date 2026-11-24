@@ -52,8 +52,12 @@ The rules that always apply, even without opening the standard:
 
 ## Project-specific notes
 
-<Layout, naming, architecture rules, things not to do, extra Definition of
-Done checks, exceptions to the standard. Replace this line with the first
-note.>
+- **Installers:** never install, download-and-build or run a package that
+  launches an installer without telling the owner first. Inspect packages
+  by reading their files, never by building them (incident in
+  `docs/decisions.md`, 2026-11-23).
+- **`vgamepad`:** always install it with
+  `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true`. ViGEmBus 1.22.0 is already
+  installed, and the package otherwise launches its bundled 1.17 installer.
 
 **Learning mode: off**

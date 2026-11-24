@@ -32,7 +32,7 @@ code taken from a previous employer.
 
 | Phase | Goal | Exit criteria | Status | Started | Finished |
 |---|---|---|---|---|---|
-| 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Planned | | |
+| 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Active | 2026-11-23 | |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Planned | | |
 
 ## Epics, features and stories
@@ -64,16 +64,17 @@ the result is logged in `docs/decisions.md`.
 
 **Story:** Technical — prove a virtual Xbox controller can drive PC Game
 Pass games on this PC before anything is built on it.
-**Status:** Backlog
+**Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.
-- [ ] AC2 [manual] Given two different installed Game Pass games, when the same script runs against each, then the result for each (works, partly, doesn't) is recorded, including whether the game window needs focus.
-- [ ] AC3 [manual] Given the script ends or is stopped with Ctrl+C, when Windows' Game Controllers list (`joy.cpl`) is checked, then the virtual controller is gone.
+- [x] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.
+- [x] AC2 [manual] Given an installed Game Pass game, when the script runs against it once with the game window focused and once without, then the result for each (works, partly, doesn't) is recorded. (Changed from two games on 2026-11-24, owner's call: South of Midnight only for now.)
+- [x] AC3 [manual] Given the script ends or is stopped with Ctrl+C, when Windows' Game Controllers list (`joy.cpl`) is checked, then the virtual controller is gone.
 
 **Notes:** Throwaway code. The controller driver is a new dependency:
 logged decision first. If input doesn't reach games, revisit the decision
-of 2026-11-23. The result feeds `/stack`.
+of 2026-11-23. The result feeds `/stack`. A second game can be tried
+later with the same script, if a run turns one up.
 
 ### F1.2 — Launch and close games (Phase 1)
 
@@ -86,7 +87,7 @@ leaving no game process running.
 
 **Story:** As the owner, I want to list the games to test in a config
 file, so that a run tests exactly those games.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
@@ -97,7 +98,7 @@ file, so that a run tests exactly those games.
 
 **Story:** As the owner, I want the tester to start a game and find its
 window, so that it knows what to capture and watch.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
@@ -108,7 +109,7 @@ window, so that it knows what to capture and watch.
 
 **Story:** As the owner, I want the tester to close each game when it's
 done, so that the PC is left as it was.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a running game, when it's closed, then it's asked to close and its process has exited within 15 s.
@@ -126,7 +127,7 @@ Xbox controller, and the controller is gone afterwards.
 
 **Story:** Technical — a small set of actions the agent can ask for: press
 a button, hold a button, push a stick in a direction for a time, wait.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
@@ -137,7 +138,7 @@ a button, hold a button, push a stick in a direction for a time, wait.
 **Story:** As the owner, I want every input released and the controller
 unplugged however a run ends, so that nothing keeps pressing buttons on my
 PC.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
@@ -154,7 +155,7 @@ reaches gameplay within 5 minutes, plays for 3, and every decision it made
 
 **Story:** Technical — grab the game window's picture so the model can see
 it.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
@@ -165,7 +166,7 @@ it.
 **Story:** As the owner, I want the vision model to look at the screen and
 pick the next controller action with a reason, so that the agent can get
 through menus and play.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
@@ -178,7 +179,7 @@ through menus and play.
 **Story:** As the owner, I want the agent to get from the title screen into
 gameplay and then keep playing for the play time, so that the game is
 tested where it matters.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a faked game whose screens go title, menu, loading, gameplay, when the loop runs, then it records "reached gameplay" with the time taken and then plays for the play time.
@@ -190,7 +191,7 @@ tested where it matters.
 
 **Story:** As the owner, I want a run to stop calling the model once it
 has spent the cap, so that a run can't run up a bill.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
@@ -208,7 +209,7 @@ the video, run log and `report.html` (the Phase 1 exit criteria).
 
 **Story:** As the owner, I want one command that runs the whole test for
 the games in my config, so that a run needs nobody at the PC.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the run log, video and report, and the exit code is 0.
@@ -219,7 +220,7 @@ the games in my config, so that a run needs nobody at the PC.
 
 **Story:** As the owner, I want a run that's stopped or breaks to clean up
 and still leave a report, so that I can see what happened.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and a partial report written with the game marked "stopped by user".
@@ -236,7 +237,7 @@ doesn't stop the others.
 
 **Story:** As the owner, I want the run to go through every game in the
 config, so that one command tests my whole list.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [e2e] Given a config with 3 stand-in games where the second crashes, when the command runs, then all 3 run and each has its own result.
@@ -246,7 +247,7 @@ config, so that one command tests my whole list.
 
 **Story:** Technical — each game starts with no leftovers from the one
 before.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the previous game left a process running, when the next game is about to start, then that process is ended first and this is noted in the run log.
@@ -256,7 +257,7 @@ before.
 
 **Story:** As the owner, I want the cost cap to cover the whole run, so
 that 5 games still can't spend more than the cap.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
@@ -277,7 +278,7 @@ run ends that game and moves on.
 
 **Story:** As the owner, I want to know when a game exits by itself, so
 that crashes show up in the report.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code.
@@ -287,7 +288,7 @@ that crashes show up in the report.
 
 **Story:** As the owner, I want to know when a game stops responding, so
 that hangs show up in the report.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the game window stops responding for 5 s or more, when it happens, then a "hang" issue is recorded with its start time and duration.
@@ -305,7 +306,7 @@ for the same play.
 
 **Story:** Technical — record the time of each frame the game presents
 during the session.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the stand-in game rendering at a known rate, when frame times are captured for 10 s, then the measured average FPS is within 5% of that rate.
@@ -315,7 +316,7 @@ during the session.
 
 **Story:** As the owner, I want frame times turned into numbers I can
 judge, so that I can see whether the game runs well.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given frame times from the play period, when they're summarised, then average FPS, 1% low FPS and FPS per second match hand-computed values.
@@ -334,7 +335,7 @@ type, time and duration.
 
 **Story:** As the owner, I want to know when the picture stops changing
 while the agent is playing, so that freezes show up in the report.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given frames during play that stay the same (under 1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded.
@@ -344,7 +345,7 @@ while the agent is playing, so that freezes show up in the report.
 
 **Story:** As the owner, I want to know when the screen goes black during
 play, so that black screens show up in the report.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given frames during play where 98% or more of the pixels are near-black for 10 s or more, when checked, then a "black screen" issue is recorded with its start and duration.
@@ -367,7 +368,7 @@ give or take 1 s).
 
 **Story:** As the owner, I want a video of each game session, so that I
 can check what the report says.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
@@ -378,7 +379,7 @@ can check what the report says.
 
 **Story:** As the owner, I want a log of everything the tester saw and
 did, so that the report can be built from it and checked against it.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
@@ -397,7 +398,7 @@ to it, and an FPS chart; every claim checked against the video.
 
 **Story:** As the owner, I want one verdict per game, so that I can see
 at a glance whether it runs well.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
@@ -410,7 +411,7 @@ at a glance whether it runs well.
 
 **Story:** As the owner, I want a report page per run, so that I can show
 the results and the evidence together.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
@@ -422,7 +423,7 @@ the results and the evidence together.
 **Story:** As the owner, I want to see what the agent saw and why it
 pressed what it pressed as the video plays, so that I can show how it
 works.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
@@ -438,7 +439,7 @@ results table with one row per game, each linking to that game's section.
 
 **Story:** As the owner, I want a table of results across games, so that
 I can compare them at a glance.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a run of several games, when the report is built, then the table has one row per game: name, verdict, time to gameplay, average FPS, 1% low, issue count, cost; plus the run's total cost and duration.

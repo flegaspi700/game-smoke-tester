@@ -6,6 +6,92 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Controller spike result: keep ViGEmBus and vgamepad
+
+**Status:** Accepted
+
+**Context:** S1.1.1 tested the 2026-11-23 decision on this PC against
+South of Midnight (results in `docs/manual-tests.md`).
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Keep ViGEmBus 1.22.0 + `vgamepad` 0.2.0 | Proven here: A, B, left stick and D-pad all reached the game, with or without window focus; the pad unplugs cleanly, including on Ctrl+C | Same trade-offs as 2026-11-23 | $0 |
+| Switch to VIIPER | Maintained, no custom kernel driver | Nothing wrong with the current choice to fix; more setup | $0 |
+
+**Decision:** Keep ViGEmBus 1.22.0 with `vgamepad` 0.2.0. The approach
+works; go on to `/stack`.
+
+**Why:** Input reaches a Game Pass game, which is what the spike had to
+show.
+
+**Trade-offs accepted:** Only one game tested (the owner narrowed S1.1.1
+AC2 to one game; a second can be tried later). Lessons the product must
+handle:
+- The first virtual pad on a PC can fail with
+  `VIGEM_ERROR_TARGET_NOT_PLUGGED_IN` while Windows sets up its Xbox 360
+  driver: retry the plug-in.
+- `pad.get_index()` is ViGEm's bus serial, not the XInput slot: use
+  `vigem_target_x360_get_user_index`.
+- Unplugging can take over 0.5 s: poll before checking it's gone.
+- Unplugging while the game runs makes it show "reconnect game
+  controller": keep the pad plugged in until the game has closed.
+
+**Revisit if:** the second game doesn't respond, or as in the 2026-11-23
+entry.
+
+---
+
+## 2026-11-23 - Virtual Xbox controller: ViGEmBus, driven from Python with vgamepad
+
+**Status:** Accepted
+
+**Context:** The agent presses buttons on a virtual Xbox controller, and the
+controller spike (S1.1.1) has to prove that input reaches PC Game Pass
+games before anything is built on it. A virtual controller needs a driver,
+which is a new dependency. ViGEmBus, the usual choice, was retired in
+November 2023: its repo is archived, and its successor (VirtualPad) has no
+public release and is reportedly proprietary. Microsoft's `InputInjector`
+gamepad API needs a restricted UWP capability, and nothing shows it reaching
+XInput games from a desktop app.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| ViGEmBus 1.22.0 (final release) with the Python `vgamepad` package (MIT) | Simplest and best proven: signed kernel driver, used by x360ce and DS4Windows; games see a real Xbox 360 pad | Retired, so no future fixes; kernel driver; `vgamepad` bundles an older ViGEmBus installer and ViGEmClient.dll | $0 |
+| VIIPER with usbip-win2 | Open source and maintained; emulates in user space over USBIP, with no custom kernel driver | v0.x, Xbox 360 pad only, two installs, less proven with games | $0 |
+| Try both in the spike | Settles the long-term choice now | More spike work before the first result | $0 |
+
+**Decision:** ViGEmBus 1.22.0, installed by the owner from the official
+release, scripted with `vgamepad` 0.2.0 installed with
+`VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true`.
+
+**Why:** It's the simplest option and the most proven, which is what a
+spike that tests whether the idea works at all needs.
+
+**Trade-offs accepted:** A retired driver with no future fixes. A kernel
+driver on the owner's PC. `vgamepad` ships only as a source package whose
+`setup.py` launches its bundled ViGEmBus 1.17 installer on any build,
+including `pip download`. Its detection doesn't recognise the 1.22
+install's name ("ViGEm Bus Driver"), so the skip variable is required.
+
+**Incident, same day:** while inspecting the package, the agent ran
+`pip download vgamepad`, which started the bundled 1.17 installer without
+the owner's go-ahead. The agent stopped it partway, which left the driver
+installed but not registered. The owner repaired it by installing 1.22.0
+from the official release (driver 1.21.442.0, listed in Apps & Features).
+Rule from now on: the agent never installs, downloads-and-builds or runs a
+package that launches an installer without telling the owner first, and
+inspects packages by reading their files, never by building them.
+
+**Revisit if:** the spike shows input doesn't reach Game Pass games, a
+Windows update breaks the driver, or VIIPER reaches a stable release with
+Xbox One/Series support.
+
+---
+
 ## 2026-11-23 - Start fresh instead of extending game-ai-harness
 
 **Status:** Accepted
