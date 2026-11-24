@@ -1,0 +1,154 @@
+"""The agent loop: get from the title screen into gameplay, then play.
+
+The run command (F1.5) calls run_agent() once per game, after launching it
+(launcher.py), with a WindowCapture on its window (capture.py), the run's
+Controller (controller.py), Budget and RunLog (run_log.py), and a
+StopSignal the watchdogs (F2.1) set on a crash or hang. Each step captures
+the window, saves the screenshot, asks the Decider (vision.py) for an
+action, logs the step and performs the action. The goal is "reach
+gameplay" until the model reports gameplay twice in a row, then "play" for
+the game's play time. Start and Back are refused while playing so the agent
+can't pause or quit. Design: docs/design/F1.4.md.
+
+Built for S1.4.3 and S1.4.4.
+"""
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from game_smoke_tester.capture import NoFrame, WindowCapture
+from game_smoke_tester.config import GameConfig
+from game_smoke_tester.controller import Action, Controller
+from game_smoke_tester.run_log import RunLog
+from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decider, Step
+
+GAMEPLAY_READINGS_NEEDED = 2
+REFUSED_WHILE_PLAYING = {"start", "back"}
+SCREENSHOT_QUALITY = 80
+
+log = logging.getLogger(__name__)
+
+
+class Budget:
+    """The run's model spending: calls made and dollars spent, against a cap."""
+
+    def __init__(self, cap_usd: float):
+        self.cap_usd = cap_usd
+        self.calls = 0
+        self.spent_usd = 0.0
+
+    def spend(self, cost_usd: float) -> None:
+        self.calls += 1
+        self.spent_usd += cost_usd
+
+
+class StopSignal(threading.Event):
+    """Set by a watchdog to stop the agent; reason says why ("crash", "hang")."""
+
+    def __init__(self):
+        super().__init__()
+        self.reason = ""
+
+    def set(self, reason: str = "stopped") -> None:
+        self.reason = reason
+        super().set()
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    """How the game's session ended."""
+
+    outcome: str  # "played", "didn't reach gameplay", "stopped: cost cap", "agent error",
+    #               "stopped: crash", "stopped: hang"
+    reached_gameplay_after_s: float | None
+    played_s: float
+
+
+def run_agent(
+    game: GameConfig,
+    capture: WindowCapture,
+    controller: Controller,
+    budget: Budget,
+    run_log: RunLog,
+    stop: StopSignal,
+    decider: Decider,
+    clock: Callable[[], float] = time.monotonic,
+) -> AgentResult:
+    """Run the step loop for game until it ends; writes the steps and a result line.
+
+    Screenshots are saved next to the run log as step_0001.jpg, step_0002.jpg...
+    """
+    started = clock()
+    goal = "reach gameplay"
+    gameplay_readings = 0
+    reached_after: float | None = None
+    play_started: float | None = None
+    recent: list[Step] = []
+    step_number = 0
+    error: str | None = None
+
+    while True:
+        elapsed = clock() - started
+        if stop.is_set():
+            outcome = f"stopped: {stop.reason}"
+            break
+        if play_started is None and elapsed >= game.menu_timeout_min * 60:
+            outcome = "didn't reach gameplay"
+            break
+        if play_started is not None and clock() - play_started >= game.play_time_min * 60:
+            outcome = "played"
+            break
+
+        frame = capture.grab()
+        if isinstance(frame, NoFrame):
+            run_log.step(elapsed, "other", SAFE_DEFAULT, "", 0.0, None, f"no frame: {frame.reason}")
+            controller.perform(SAFE_DEFAULT)
+            continue
+
+        step_number += 1
+        screenshot_file = f"step_{step_number:04}.jpg"
+        frame.save(run_log.path.parent / screenshot_file, quality=SCREENSHOT_QUALITY)
+        try:
+            decision = decider.decide(frame, goal, recent)
+        except AgentError as failure:
+            outcome, error = "agent error", str(failure)
+            break
+        budget.spend(decision.cost_usd)
+
+        action, problem = decision.action, decision.problem
+        if goal == "play" and is_refused_while_playing(action):
+            problem = f"refused {action.button} while playing (it could pause or quit)"
+            log.warning(problem)
+            action = SAFE_DEFAULT
+        run_log.step(
+            elapsed,
+            decision.screen_type,
+            action,
+            decision.reason,
+            decision.cost_usd,
+            screenshot_file,
+            problem,
+        )
+
+        if goal == "reach gameplay":
+            gameplay_readings = gameplay_readings + 1 if decision.screen_type == "gameplay" else 0
+            if gameplay_readings >= GAMEPLAY_READINGS_NEEDED:
+                reached_after = clock() - started
+                goal, play_started = "play", clock()
+        recent.append(Step(decision.screen_type, action, decision.reason))
+        controller.perform(action)
+
+    played_s = clock() - play_started if play_started is not None else 0.0
+    result = AgentResult(outcome, reached_after, played_s)
+    details = {"reached_gameplay_after_s": reached_after, "played_s": played_s}
+    if error:
+        details["error"] = error
+    run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd, **details)
+    return result
+
+
+def is_refused_while_playing(action: Action) -> bool:
+    return action.kind in ("press", "hold") and action.button in REFUSED_WHILE_PLAYING

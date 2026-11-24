@@ -1,0 +1,226 @@
+"""Unit tests for game_smoke_tester.agent: the step loop and the cost cap (S1.4.3, S1.4.4).
+
+Everything around the loop is faked: FakeGame scripts the screen types the
+model reports, FakeController records actions and moves a FakeClock forward
+by each action's length, and FakeCapture returns a small image. So a
+3-minute play time runs in milliseconds, with no window, pad or model.
+"""
+
+import json
+
+import pytest
+from PIL import Image
+
+from game_smoke_tester.agent import Budget, StopSignal, run_agent
+from game_smoke_tester.capture import NoFrame
+from game_smoke_tester.config import GameConfig
+from game_smoke_tester.controller import Action
+from game_smoke_tester.run_log import RunLog
+from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decision
+
+STEP_S = 3  # each fake action takes this long on the fake clock
+GAME = GameConfig(
+    name="Fake game",
+    app_id=None,
+    command=["fake.exe"],
+    process=None,
+    play_time_min=1,
+    menu_timeout_min=2,
+)
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class FakeController:
+    def __init__(self, clock, on_action=None):
+        self.clock = clock
+        self.actions: list[Action] = []
+        self.on_action = on_action
+
+    def perform(self, action: Action) -> None:
+        self.actions.append(action)
+        self.clock.now += STEP_S
+        if self.on_action:
+            self.on_action(len(self.actions))
+
+
+class FakeCapture:
+    def __init__(self, frames=None):
+        self.frames = list(frames or [])
+
+    def grab(self):
+        if self.frames:
+            return self.frames.pop(0)
+        return Image.new("RGB", (32, 18), (10, 20, 30))
+
+
+class FakeGame:
+    """A Decider stand-in: reports the scripted screen types in turn, then the last one forever."""
+
+    def __init__(self, screens, action=None, cost=0.01, actions=None):
+        self.screens = list(screens)
+        self.action = action or Action(kind="press", button="a")
+        self.actions = list(actions or [])
+        self.cost = cost
+        self.goals: list[str] = []
+
+    def decide(self, screenshot, goal, recent) -> Decision:
+        self.goals.append(goal)
+        screen = self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
+        action = self.actions.pop(0) if self.actions else self.action
+        return Decision(action, f"saw {screen}", screen, self.cost)
+
+
+@pytest.fixture
+def clock():
+    return FakeClock()
+
+
+def run(
+    tmp_path, decider, clock, *, controller=None, budget=None, stop=None, capture=None, game=GAME
+):
+    log_path = tmp_path / "run_log.jsonl"
+    with RunLog(log_path) as log:
+        log.meta(game=game.name, settings={}, versions={})
+        result = run_agent(
+            game,
+            capture or FakeCapture(),
+            controller or FakeController(clock),
+            budget or Budget(cap_usd=100),
+            log,
+            stop or StopSignal(),
+            decider,
+            clock=clock,
+        )
+    lines = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    return result, lines
+
+
+# --- S1.4.3 AC1: title, menu, loading, gameplay: reached gameplay, then play for the play time ---
+
+
+def test_agent_reaches_gameplay_records_the_time_then_plays_for_the_play_time(tmp_path, clock):
+    """S1.4.3 AC1"""
+    game = FakeGame(["menu", "menu", "loading", "gameplay", "gameplay"])
+
+    result, lines = run(tmp_path, game, clock)
+
+    assert result.outcome == "played"
+    assert result.reached_gameplay_after_s == 4 * STEP_S  # after the 5th reading
+    assert 60 <= result.played_s < 60 + STEP_S
+    assert game.goals[:5] == ["reach gameplay"] * 5 and set(game.goals[5:]) == {"play"}
+    steps = [line for line in lines if line["type"] == "step"]
+    assert len(steps) == len(game.goals)
+    assert all((tmp_path / step["screenshot_file"]).exists() for step in steps)
+    assert lines[-1]["type"] == "result" and lines[-1]["outcome"] == "played"
+    assert lines[-1]["reached_gameplay_after_s"] == 4 * STEP_S
+
+
+# --- S1.4.3 AC2: one "gameplay" reading between menus doesn't count ---
+
+
+def test_a_single_gameplay_reading_is_not_gameplay(tmp_path, clock):
+    """S1.4.3 AC2"""
+    game = FakeGame(["menu", "gameplay", "menu", "menu", "gameplay", "gameplay"])
+
+    result, _ = run(tmp_path, game, clock)
+
+    assert game.goals[:6] == ["reach gameplay"] * 6
+    assert result.reached_gameplay_after_s == 5 * STEP_S
+
+
+# --- S1.4.3 AC3: never reaching gameplay ends at the menu timeout ---
+
+
+def test_never_reaching_gameplay_stops_at_the_menu_timeout(tmp_path, clock):
+    """S1.4.3 AC3"""
+    game = FakeGame(["menu"])
+
+    result, lines = run(tmp_path, game, clock)
+
+    assert result.outcome == "didn't reach gameplay"
+    assert result.reached_gameplay_after_s is None
+    assert len(game.goals) == 2 * 60 // STEP_S  # 2 min menu timeout, 3 s a step
+    assert lines[-1]["outcome"] == "didn't reach gameplay"
+
+
+# --- S1.4.3 AC4: a crash or hang stops the loop within one step ---
+
+
+@pytest.mark.parametrize("problem", ["crash", "hang"])
+def test_watchdog_report_stops_the_loop_within_one_step(tmp_path, clock, problem):
+    """S1.4.3 AC4"""
+    stop = StopSignal()
+    controller = FakeController(clock, on_action=lambda n: n == 3 and stop.set(problem))
+    game = FakeGame(["gameplay"])
+
+    result, lines = run(tmp_path, game, clock, controller=controller, stop=stop)
+
+    assert result.outcome == f"stopped: {problem}"
+    assert len(game.goals) == 3  # no model call after the report
+    assert lines[-1]["outcome"] == f"stopped: {problem}"
+
+
+def test_agent_error_ends_the_game_as_agent_error(tmp_path, clock):
+    """S1.4.3 AC4 and S1.4.2 AC3 (3 failed calls in a row end the game)"""
+
+    class Unreachable:
+        def decide(self, screenshot, goal, recent):
+            raise AgentError("3 model calls failed in a row; last: 503")
+
+    result, lines = run(tmp_path, Unreachable(), clock)
+
+    assert result.outcome == "agent error"
+    assert "503" in lines[-1]["error"]
+
+
+def test_no_frame_waits_without_calling_the_model(tmp_path, clock):
+    """S1.4.3 AC1 (edge: the window can't be captured for a moment)"""
+    capture = FakeCapture([NoFrame("window minimised"), NoFrame("window minimised")])
+    game = FakeGame(["gameplay"])
+    controller = FakeController(clock)
+
+    result, lines = run(tmp_path, game, clock, controller=controller, capture=capture)
+
+    steps = [line for line in lines if line["type"] == "step"]
+    assert (
+        steps[0]["problem"] == "no frame: window minimised" and steps[0]["screenshot_file"] is None
+    )
+    assert controller.actions[:2] == [SAFE_DEFAULT, SAFE_DEFAULT]
+    assert len(game.goals) == len(controller.actions) - 2
+    assert result.outcome == "played"
+
+
+# --- S1.4.3 AC5: Start and Back are refused while playing ---
+
+
+@pytest.mark.parametrize("button", ["start", "back"])
+def test_start_or_back_while_playing_is_refused_and_logged(tmp_path, clock, button):
+    """S1.4.3 AC5"""
+    pause = Action(kind="press", button=button)
+    game = FakeGame(["gameplay"], actions=[Action(kind="press", button="a")] * 2 + [pause])
+    controller = FakeController(clock)
+
+    _, lines = run(tmp_path, game, clock, controller=controller)
+
+    assert pause not in controller.actions
+    assert controller.actions[2] == SAFE_DEFAULT
+    refused = [line for line in lines if line["type"] == "step" and line["problem"]]
+    assert len(refused) == 1 and f"refused {button} while playing" in refused[0]["problem"]
+
+
+def test_start_is_allowed_while_reaching_gameplay(tmp_path, clock):
+    """S1.4.3 AC5 (edge: menus often need Start)"""
+    start = Action(kind="press", button="start")
+    game = FakeGame(["menu", "gameplay", "gameplay"], actions=[start])
+    controller = FakeController(clock)
+
+    run(tmp_path, game, clock, controller=controller)
+
+    assert controller.actions[0] == start
