@@ -203,6 +203,24 @@ has spent the cap, so that a run can't run up a bill.
 - [x] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
 - [x] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
 
+#### S1.4.6 — Play with purpose
+
+**Story:** As the owner, I want the agent to follow the game's objectives
+and on-screen prompts while it plays, so that a demo shows it playing like
+a player, not wandering.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to look first for objective markers, waypoints and button prompts and head for them, and to press the button an on-screen prompt shows.
+- [ ] AC2 [unit] Given earlier replies that included a note (such as "Y = inspect" or "B closes popups"), when the next step is decided, then the notes so far (up to 10, newest kept) are sent with the prompt.
+- [ ] AC3 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then the run log shows it heading for an on-screen objective or prompt more than once, and the owner judges the play purposeful; recorded with the cost per game.
+
+**Notes:** From the owner's observations of the first F1.4 run
+(2026-11-24): it wandered after its first interaction and ignored the
+game's indicators. Build after F1.5. Changes the F1.4 design (a notes
+field in the reply; possibly medium thinking while playing, if the cost
+and speed allow), through its Changes list.
+
 #### S1.4.5 — Run log
 
 **Story:** As the owner, I want a log of everything the tester saw and
