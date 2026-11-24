@@ -6,6 +6,48 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Report: one HTML file written by Python, run-log formats fixed now, built every run
+
+**Status:** Accepted
+
+**Context:** Each run needs `report.html` (F3.2): verdicts, the video
+with the agent's decisions beside it, an issue list that seeks the video,
+and an FPS chart. It must work offline and meet WCAG 2.2 AA (NFR5). The
+FPS data (F2.2) and the crash and hang issues (F2.1) aren't built yet,
+but the report reads them.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Python writes one HTML file: inline CSS, a little JavaScript, inline SVG chart; standard-library templates | No dependency; one file that works offline; full control over accessibility | The page's HTML lives in Python strings | $0 |
+| Jinja2 templates | The page in its own template file, easier to edit | A new dependency for one page | $0 |
+| A bundled JavaScript chart library | Richer, interactive chart | More files to ship and keep offline; still needs a text alternative | $0 |
+| Fix the FPS and issue formats now; test against sample run logs | The report is built now; F2.1 and F2.2 have a clear target | Formats chosen before their producers exist | $0 |
+| Leave FPS to F2.2 | Simpler F3.2 | The report changes again later; criteria reworded | $0 |
+| Build F2.1 and F2.2 first | Real data from the start | The demo's centrepiece waits longest | $0 |
+| Built at the end of every run, plus a rebuild command | Reports for every ending (S3.2.2 AC4); old runs can be refreshed | One more entry point | $0 |
+| Only at the end of a run | Simpler | Old reports can't be refreshed | $0 |
+
+**Decision:** `report.py` writes one self-contained `report.html`;
+everything from the run log is HTML-escaped. The run log formats for F2.1
+and F2.2 are fixed in `docs/design/F3.2.md` (FPS lines per second, an FPS
+summary in the result line, issue kinds: crash, hang, freeze = Fail;
+frame_drop, stutter, black_screen = Warning). The run command builds the
+report however the run ends; `python -m game_smoke_tester.report
+<run folder>` rebuilds it.
+
+**Why:** The simplest that meets every criterion, works offline, and lets
+the report come before the data features. The owner's call.
+
+**Trade-offs accepted:** HTML in Python strings; the FPS and issue
+formats are set before F2.1 and F2.2 are designed.
+
+**Revisit if:** the page grows beyond what string templates keep
+readable, or F2.1 or F2.2 needs a different format.
+
+---
+
 ## 2026-11-24 - Video: H.264 MP4 at 30 fps up to 1080p, from the window capture, through imageio-ffmpeg
 
 **Status:** Accepted
