@@ -257,6 +257,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "psutil" },
+    { name = "vgamepad" },
 ]
 
 [package.dev-dependencies]
@@ -269,7 +270,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "psutil", specifier = ">=7.2.2" }]
+requires-dist = [
+    { name = "psutil", specifier = ">=7.2.2" },
+    { name = "vgamepad", specifier = "==0.2.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -704,3 +708,9 @@ sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
 ]
+
+[[package]]
+name = "vgamepad"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/06/a5/990701a89ea8d7528a269c2be1ba71d888de38a762a1b0f8d8eae4c2be62/vgamepad-0.2.0.tar.gz", hash = "sha256:6ac247e6441e194a0277b46f6f9abc02d7995de5ed8dc495b67eddd214364a88", size = 1187555, upload-time = "2026-10-27T04:33:12.455Z" }

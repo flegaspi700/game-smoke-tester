@@ -130,7 +130,7 @@ Xbox controller, and the controller is gone afterwards.
 
 **Story:** Technical — a small set of actions the agent can ask for: press
 a button, hold a button, push a stick in a direction for a time, wait.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
