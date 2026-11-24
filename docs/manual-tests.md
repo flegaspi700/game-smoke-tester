@@ -178,3 +178,6 @@ which real runs don't have until F2.1 and F2.2).
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-24 | fed57fd | Pass | F3.2 Done when, real run on **South of Midnight** (`runs/20261124-171800/`, $0.128, played: gameplay after 71 s, 183 s of play): `report.html` opened offline and showed the game, verdict, facts, "FPS not recorded" with the reason, and the video (254.9 s, 1728 x 1080, NVENC; matches the session) with the agent's steps beside it; the highlighted step followed the video, clicking steps jumped it, and the steps matched the video (owner). Finding: the video is 230 MB for 255 s at 8 Mbit/s, more than the design's estimate; to be lowered as a follow-up. |
+| 2026-11-24 | fed57fd | Pass | Sample run (`runs/sample-report/`): S3.2.2 AC2, clicking "hang at 0:01 for 1.2 s" jumped the video to 0:01; the FPS chart dips below the dashed 30 FPS line (owner). The sample's verdict is Fail on purpose (it has a hang). |
+| 2026-11-24 | fed57fd | Pass | S3.2.3 AC3: the 500-step report (`runs/sample-500-steps/`, 165 KB) opened and was usable within about 3 s (owner). |

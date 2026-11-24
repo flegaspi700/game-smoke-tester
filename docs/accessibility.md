@@ -37,3 +37,5 @@ the page background):
 
 | Date | Commit | Check | Result | Notes |
 |---|---|---|---|---|
+| 2026-11-24 | fed57fd | Keyboard only, visible focus, zoom 200%, Narrator | Pass | Owner, on the real and sample reports: Tab through steps and issues, Enter jumps the video, focus always visible, readable at 200%. |
+| 2026-11-24 | fed57fd | Contrast | Pass | Calculated for both themes (table above); lowest 4.9:1. |
