@@ -113,10 +113,14 @@ run ends. Takes a config file path. Leaves a run folder.
 
 ### Launcher (F1.2)
 
-Starts a game from its launch target, finds the game's own window (not a
-launcher's or splash screen's), and closes the game at the end, forcing
-it after 15 s if needed. Returns the process and window, or a reason it
-couldn't.
+Built (F1.2): `game_smoke_tester/launcher.py`. Starts a game from its
+launch target, finds the game's own window (not a launcher's or splash
+screen's), and closes the game at the end, forcing it after 15 s if
+needed. Returns the process and window, or a reason it couldn't. A Game
+Pass app ID is started through `explorer.exe shell:AppsFolder` and the
+game found by its exe name; a command is tracked through a Windows job
+object. The main window is the largest visible one of at least 640 × 360
+owned by the game, stable for 3 s.
 
 ### Screen capture (F1.4)
 
@@ -167,7 +171,15 @@ chart. The report works offline.
 Exact shapes are set in each feature's design and copied here once the
 feature is done.
 
-- **Config → Run command:** the games file (format: F1.2 design).
+- **Config → Run command:** `games.toml` (TOML), read by
+  `config.load_config(path) -> RunConfig`; each game is a `GameConfig`
+  (`name`, `app_id` or `command`, `process`, `play_time_min`,
+  `menu_timeout_min`). Format and rules: `docs/design/F1.2.md`,
+  `games.example.toml`.
+- **Run command → Launcher:** `launch(game, timeout_s=120) -> LaunchedGame`
+  (`name`, `pid`, `hwnd`, `started_at`) or `LaunchError`;
+  `close(launched, timeout_s=15) -> CloseResult` (`forced`,
+  `already_exited`).
 - **Agent loop → Controller:** an action (button or stick, direction,
   duration) (F1.3 design).
 - **Agent loop ↔ Vision model:** screenshot, goal and recent actions out;

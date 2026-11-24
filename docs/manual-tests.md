@@ -34,3 +34,29 @@ an installed PC Game Pass game's menus, and is gone when the script ends.
 | 2026-11-24 | a96de44 + uncommitted spike fixes | Pass | S1.1.1 AC1, **South of Midnight**, game focused. A: title screen → difficulty screen. Stick left/right and D-pad left/right change the difficulty; up/down do nothing on that screen (it's a left/right selector). B: back to title. After the script unplugs the pad, the game shows "reconnect game controller". |
 | 2026-11-24 | a96de44 + uncommitted spike fixes | Pass | S1.1.1 AC2, **South of Midnight**, terminal focused: the game reacted the same way, so it doesn't need focus. "Reconnect game controller" again on unplug. |
 | 2026-11-24 | a96de44 + uncommitted spike fixes | Pass | S1.1.1 AC3, Ctrl+C during the countdown: no spike process left, no virtual Xbox 360 device present. `joy.cpl` first still listed "Controller (XBOX 360 For Windows)", gone when reopened. ("XBOX Synthetic Gamepad Bus" is the Xbox app's own device, present since boot.) |
+
+---
+
+## F1.2 — Launch and close games
+
+**What to check:** S1.2.2 AC2: launched from its config, the real game's
+own window is found, not a launcher's or a splash screen's. And it closes
+cleanly.
+
+**Steps:**
+1. Make sure the game isn't running. Use `games.example.toml`, or a copy
+   whose first game is the one to check.
+2. Run `uv run python -m game_smoke_tester.launcher games.example.toml`
+   and leave the game alone while it starts.
+3. When it prints `Process:` and `Window:`, you should see: the process is
+   the game's own exe (for South of Midnight, `SouthOfMidnight.exe`, not
+   `GameLaunchHelper.exe`); the window title and size are the game's main
+   window, which is on screen; no splash or launcher window is named.
+4. Press Enter. The game should close by itself (`forced=False`) and no
+   longer be in Task Manager.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-24 | 51a84fe | Pass | S1.2.2 AC2, **South of Midnight**, launched by app ID from `games.example.toml` without the Xbox app open. Found `SouthOfMidnight.exe` (not `GameLaunchHelper.exe`), window "SouthOfMidnight", 1707 x 1067: the game's main window, no splash or launcher picked. Enter: closed by itself (`forced=False`), gone from Task Manager. The size is in scaled units (probably 2560 x 1600 at 150%): the tester isn't DPI-aware, which screen capture (F1.4) must allow for. |

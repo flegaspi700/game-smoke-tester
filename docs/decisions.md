@@ -6,6 +6,42 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Tracking a command launch with a job object
+
+**Status:** Accepted
+
+**Context:** The F1.2 design found a command launch's processes by
+following parent process IDs from the launched process. Building S1.2.2
+showed the gap: the venv's `python.exe` is a launcher that starts the real
+Python as a second process, so the stand-in game's `--via-helper` mode
+makes a chain whose middle link exits at once. Once it's gone, the game
+can't be traced back, so its window isn't found and a timed-out launch
+leaves orphans running. App ID launches aren't affected: they find the game
+by exe name.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Remember processes across polls, and have the stand-in's helper wait 2 s | About 5 lines | Timing-dependent, so tests could fail at random; a launcher that exits at once still loses its game | $0 |
+| A Windows job object: start the command paused, put it in a job, resume it | Deterministic: every descendant joins the job, even through launchers that exit; the job lists exactly what to end | About 40 lines of `ctypes`; a new technique in the code | $0 |
+| Drop the helper case for commands | No new code | Leaves the orphan bug in timeout cleanup; the stand-in can't act like `GameLaunchHelper.exe` | $0 |
+
+**Decision:** A job object for command launches (`CreateJobObjectW`,
+`AssignProcessToJobObject` while the process is paused,
+`QueryInformationJobObject` for the list). The job only lists processes;
+closing its handle doesn't end them.
+
+**Why:** A test that fails at random is a bug under the standard, and the
+job makes "nothing it started is left running" reliable. The owner's call.
+
+**Trade-offs accepted:** More `ctypes` code in `launcher.py`.
+
+**Revisit if:** a game needs to break away from the job, or job objects
+get in the way of something else the tester does.
+
+---
+
 ## 2026-11-24 - Stand-in game: pygame-ce, built in S1.2.2
 
 **Status:** Accepted

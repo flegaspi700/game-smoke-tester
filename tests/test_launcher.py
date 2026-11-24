@@ -1,0 +1,154 @@
+"""Integration tests for game_smoke_tester.launcher against the stand-in game.
+
+S1.2.2: launch a game and find its window. S1.2.3: close it.
+Each test tags its stand-in processes so it can check, and clean up, exactly
+the processes it caused.
+"""
+
+import ctypes
+import inspect
+import sys
+import uuid
+from ctypes import wintypes
+from pathlib import Path
+
+import psutil
+import pytest
+
+from game_smoke_tester.config import GameConfig
+from game_smoke_tester.launcher import CloseResult, LaunchError, close, launch
+
+STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
+user32 = ctypes.WinDLL("user32")
+
+
+@pytest.fixture
+def tag():
+    """A unique tag for this test's stand-in processes; ends any left running afterwards."""
+    value = uuid.uuid4().hex
+    yield value
+    for process in tagged_processes(value):
+        process.kill()
+
+
+def tagged_processes(tag: str) -> list[psutil.Process]:
+    found = []
+    for process in psutil.process_iter(["cmdline"]):
+        if tag in (process.info["cmdline"] or []):
+            found.append(process)
+    return found
+
+
+def stand_in(tag: str, *options: str, process: str | None = None) -> GameConfig:
+    command = [sys.executable, str(STAND_IN_GAME), "--tag", tag, *options]
+    return GameConfig(name="Stand-in game", app_id=None, command=command, process=process)
+
+
+def window_pid(hwnd: int) -> int:
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+    return pid.value
+
+
+# --- S1.2.2 AC1: process and main window returned within the timeout ---
+
+
+def test_launch_returns_the_games_process_and_its_visible_window(tag):
+    """S1.2.2 AC1"""
+    game = launch(stand_in(tag), timeout_s=30)
+
+    assert tag in psutil.Process(game.pid).cmdline()
+    assert user32.IsWindowVisible(wintypes.HWND(game.hwnd))
+    assert window_pid(game.hwnd) == game.pid
+    assert game.name == "Stand-in game"
+
+
+def test_launch_through_a_helper_returns_the_real_game_not_the_helper(tag):
+    """S1.2.2 AC1 (a launcher process that starts the game and exits, like Game Pass)"""
+    game = launch(stand_in(tag, "--via-helper"), timeout_s=30)
+
+    assert "--via-helper" not in psutil.Process(game.pid).cmdline()
+    assert window_pid(game.hwnd) == game.pid
+
+
+def test_launch_waits_for_a_window_that_opens_late(tag):
+    """S1.2.2 AC1 (window shows a few seconds after the process starts)"""
+    game = launch(stand_in(tag, "--window-delay", "3"), timeout_s=30)
+
+    assert window_pid(game.hwnd) == game.pid
+
+
+# --- S1.2.2 AC3: launch fails with the reason, nothing left running ---
+
+
+def test_launch_target_that_does_not_exist_fails_with_the_reason(tag):
+    """S1.2.2 AC3 (launch target doesn't exist)"""
+    game = GameConfig(name="Ghost", app_id=None, command=[f"no_such_game_{tag}.exe"], process=None)
+
+    with pytest.raises(LaunchError, match=r"Ghost.*not found"):
+        launch(game, timeout_s=5)
+
+
+@pytest.mark.parametrize("options", [["--no-window"], ["--via-helper", "--no-window"]])
+def test_no_window_before_timeout_fails_and_ends_what_it_started(tag, options):
+    """S1.2.2 AC3 (no window before the timeout; nothing it started is left running)"""
+    with pytest.raises(LaunchError, match=r"Stand-in game.*no window.*3 s"):
+        launch(stand_in(tag, *options), timeout_s=3)
+
+    assert tagged_processes(tag) == []
+
+
+def test_game_whose_process_is_already_running_is_not_launched(tag):
+    """S1.2.2 AC3 (edge: the named process is already running, so it can't be told apart)"""
+    running = Path(sys.executable).name  # this test's own Python
+
+    with pytest.raises(LaunchError, match=rf"{running} is already running"):
+        launch(stand_in(tag, process=running), timeout_s=5)
+
+    assert tagged_processes(tag) == []
+
+
+# --- S1.2.3 AC1: asked to close, exits within 15 s ---
+
+
+def test_close_asks_the_game_to_close_and_it_exits(tag):
+    """S1.2.3 AC1"""
+    game = launch(stand_in(tag), timeout_s=30)
+
+    result = close(game)
+
+    assert result == CloseResult(forced=False, already_exited=False)
+    assert not psutil.pid_exists(game.pid)
+    assert tagged_processes(tag) == []
+
+
+def test_close_waits_15_s_by_default():
+    """S1.2.3 AC1 and AC2 (the 15 s limit)"""
+    assert inspect.signature(close).parameters["timeout_s"].default == 15
+
+
+# --- S1.2.3 AC2: a game that ignores the request is ended, and that's noted ---
+
+
+@pytest.mark.parametrize("options", [["--ignore-close"], ["--via-helper", "--ignore-close"]])
+def test_game_that_ignores_close_is_ended_and_noted_as_forced(tag, options):
+    """S1.2.3 AC2 (the time limit is shortened to 2 s to keep the test fast)"""
+    game = launch(stand_in(tag, *options), timeout_s=30)
+
+    result = close(game, timeout_s=2)
+
+    assert result == CloseResult(forced=True, already_exited=False)
+    assert tagged_processes(tag) == []
+
+
+# --- S1.2.3 AC3: closing a game that has already exited ---
+
+
+def test_closing_a_game_that_already_exited_succeeds(tag):
+    """S1.2.3 AC3"""
+    game = launch(stand_in(tag, "--exit-after", "5"), timeout_s=30)
+    psutil.Process(game.pid).wait(timeout=10)
+
+    result = close(game)
+
+    assert result == CloseResult(forced=False, already_exited=True)
