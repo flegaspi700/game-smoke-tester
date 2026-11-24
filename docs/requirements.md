@@ -87,18 +87,18 @@ leaving no game process running.
 
 **Story:** As the owner, I want to list the games to test in a config
 file, so that a run tests exactly those games.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
-- [ ] AC2 [unit] Given a missing file, an empty game list, a game with no name or launch target, or a game with an app ID but no process name, when it's loaded, then loading fails with a message naming the file and the problem, and nothing is launched.
-- [ ] AC3 [unit] Given a play time, menu timeout or cost cap that's zero, negative or not a number, when it's loaded, then loading fails naming the field, and the game when the field belongs to one.
+- [x] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
+- [x] AC2 [unit] Given a missing file, an empty game list, a game with no name or launch target, or a game with an app ID but no process name, when it's loaded, then loading fails with a message naming the file and the problem, and nothing is launched.
+- [x] AC3 [unit] Given a play time, menu timeout or cost cap that's zero, negative or not a number, when it's loaded, then loading fails naming the field, and the game when the field belongs to one.
 
 #### S1.2.2 — Launch a game and find its window
 
 **Story:** As the owner, I want the tester to start a game and find its
 window, so that it knows what to capture and watch.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).

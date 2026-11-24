@@ -1,0 +1,19 @@
+# Games config: the games a run tests. Copy to games.toml and edit.
+# Format and rules: docs/design/F1.2.md. Times are in minutes.
+
+# Most a run may spend on vision model calls, in US dollars (default 2.0).
+cost_cap_usd = 2.0
+
+# One [[games]] table per game, tested in this order.
+# A game needs a name and exactly one of:
+#   app_id  - a PC Game Pass / Store app. Find it with PowerShell:
+#             Get-StartApps | Where-Object Name -like "*<game>*"
+#             Then also set process: the game's own exe name (Task Manager >
+#             Details while it runs, or ExecutableList in its MicrosoftGame.config).
+#   command - a program and its arguments (used for the stand-in game).
+[[games]]
+name = "South of Midnight"
+app_id = "Microsoft.XGSMidnight_8wekyb3d8bbwe!AppUE4GameShipping"
+process = "SouthOfMidnight.exe"
+play_time_min = 3       # optional, default 3
+menu_timeout_min = 5    # optional, default 5
