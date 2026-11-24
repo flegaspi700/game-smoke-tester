@@ -87,7 +87,7 @@ leaving no game process running.
 
 **Story:** As the owner, I want to list the games to test in a config
 file, so that a run tests exactly those games.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
