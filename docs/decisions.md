@@ -6,6 +6,74 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Controller lifetime: plugged in once per run
+
+**Status:** Accepted
+
+**Context:** The virtual controller (F1.3) has to be plugged in while the
+agent plays. The spike (S1.1.1) showed South of Midnight putting up
+"reconnect game controller" when the pad was unplugged mid-game. Phase 2
+runs 3 to 5 games in a row.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Once per run: plugged in before the first game launches, unplugged when the run ends | No reconnect prompt; games that only look for pads at startup see it; one plug-in (and one chance of a first-time failure) per run | Inputs must be released between games (S1.6.2 already asks for that) | $0 |
+| Once per game: plugged in when the window is found, unplugged before closing | Each game starts with a fresh pad | Reconnect prompts; some games ignore pads plugged in after startup; more plug-ins to fail | $0 |
+
+**Decision:** Once per run. The run command (F1.5) holds the `Controller`
+for the whole run; inputs are released between games.
+
+**Why:** It avoids the prompt the spike saw and is the owner's call.
+
+**Trade-offs accepted:** A pad stays plugged in while games are launched
+and closed.
+
+**Revisit if:** a game misbehaves with a pad already present at launch.
+
+---
+
+## 2026-11-24 - Controller actions: one Action record, 8 directions, no Guide button
+
+**Status:** Accepted
+
+**Context:** The agent loop (F1.4) turns the vision model's reply into
+controller input. The interface between them (architecture: "an action")
+and what it may contain shape the model's prompt, the checks (S1.3.1 AC2)
+and the run log.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| One `Action` record (`kind`, `button`, `stick`, `direction`, `duration_s`) and `perform(action)` | The model's reply parses straight into it; checked in one place; logged as-is | Fields that only some kinds use | $0 |
+| Separate methods (`press`, `hold`, `push_stick`, `wait`) | Reads naturally in code | The agent needs its own mapping from replies to calls, and logging another shape | $0 |
+
+Stick directions: 8 named directions at full tilt (chosen) over 4
+(clumsy for movement) or free x/y values (the model picks numbers, and
+"unknown direction" becomes a range check). Buttons: everything except
+Guide (chosen), over a menu-only set (no triggers or bumpers for play) or
+the full pad (Guide opens Xbox Game Bar and can take the agent out of the
+game).
+
+**Decision:** `Action` with kinds press, hold, stick and wait; sticks left
+and right; directions up, down, left, right and the four diagonals; buttons
+A, B, X, Y, LB, RB, LT, RT (pulled fully), Start, Back, the two stick
+clicks and the D-pad. Durations above 0 and at most 10 s; a press is a
+0.15 s tap. Each kind takes exactly its own fields.
+
+**Why:** The simplest shape for the model and the log; diagonals matter in
+play; Guide is the one button that can leave the game. The owner's call.
+
+**Trade-offs accepted:** No partial tilts or partial trigger pulls; no
+two inputs at once (a button while moving).
+
+**Revisit if:** the agent needs to move and press at the same time, or
+finer control, to get through a game.
+
+---
+
 ## 2026-11-24 - Tracking a command launch with a job object
 
 **Status:** Accepted
