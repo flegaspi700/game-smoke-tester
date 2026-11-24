@@ -178,10 +178,15 @@ it's written, with the API key redacted.
 
 ### Report builder (F3.2, F3.3)
 
-Reads the run folder, works out each game's verdict (Pass, Warning, Fail,
-Inconclusive), and writes `report.html`: a results table, and for each
-game its video with the agent's decisions beside it, the issues and an FPS
-chart. The report works offline.
+Built (F3.2): `game_smoke_tester/report.py`. Reads the run folder, works
+out each game's verdict (Pass, Warning, Fail, Inconclusive, with the
+reason), and writes one self-contained `report.html`: for each game its
+facts, its video with the agent's steps beside it (highlighted as it
+plays, click to jump), the issues (click to jump) and an FPS chart with a
+data table; "not recorded" with the reason for anything missing. Built at
+the end of every run, or rebuilt with `python -m game_smoke_tester.report
+<run folder>`. Works offline; everything from the run log is escaped. The
+results table across games is F3.3.
 
 ## Interfaces
 
@@ -216,8 +221,9 @@ feature is done.
   budget, run_log, stop, decider) -> AgentResult(outcome,
   reached_gameplay_after_s, played_s)`; it writes the step lines and the
   game's result line.
-- **Everything → Recorder → Report builder:** the run log line format and
-  the run folder layout (F3.1 design).
+- **Run log → Report builder:** the run log's lines (F1.4), plus the `fps`
+  lines, FPS summary and issue kinds fixed in `docs/design/F3.2.md` for the
+  watchdogs (F2.1) and frame times (F2.2) to write.
 
 ## Key decisions
 
@@ -225,6 +231,7 @@ feature is done.
 |---|---|---|---|---|
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
 | Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
+| Report | One self-contained HTML file written by Python; run-log formats for F2.1/F2.2 fixed in advance | Jinja2; a chart library; building F2.1/F2.2 first | HTML in Python strings | [2026-11-24 - Report](decisions.md#2026-11-24---report-one-html-file-written-by-python-run-log-formats-fixed-now-built-every-run) |
 | Video | H.264 MP4, 30 fps up to 1080p, from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
 | Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

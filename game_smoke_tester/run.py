@@ -8,7 +8,7 @@ agent (F1.4), always close. Every way a game ends writes its result line.
 Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1.
+Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2.
 """
 
 import argparse
@@ -27,6 +27,7 @@ from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_co
 from game_smoke_tester.controller import Controller, ControllerError
 from game_smoke_tester.launcher import LaunchError, close, launch
 from game_smoke_tester.recorder import Recorder
+from game_smoke_tester.report import build_report
 from game_smoke_tester.run_log import REDACTED, RunLog
 from game_smoke_tester.vision import API_KEY_VARIABLE, MODEL, Decider
 
@@ -88,6 +89,7 @@ def main(
         try:
             return run(config, run_folder, make_decider)
         finally:
+            write_report(run_folder)
             detach_handler(file_log)
     finally:
         detach_handler(console)
@@ -189,6 +191,18 @@ def run_game(
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
     return outcome
+
+
+def write_report(run_folder: Path) -> None:
+    """Build report.html however the run ended; a failure is logged, never raised."""
+    try:
+        build_report(run_folder)
+    except Exception:
+        log.exception(
+            "Couldn't build the report: rebuild it with python -m %s %s",
+            "game_smoke_tester.report",
+            run_folder,
+        )
 
 
 def settings(game: GameConfig, budget: Budget) -> dict:

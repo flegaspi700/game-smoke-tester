@@ -1,0 +1,9 @@
+{"type": "meta", "game": "Sample game", "start_time": "2026-11-24T16:00:00-05:00", "settings": {"play_time_min": 0.05, "menu_timeout_min": 1, "cost_cap_usd": 2.0, "model": "gemini-3.8-flash"}, "versions": {"tester": "0.1.0", "python": "3.14.7"}}
+{"type": "step", "at_s": 0.0, "screen_type": "menu", "action": {"kind": "press", "button": "a"}, "reason": "Title screen: press A to start.", "cost_usd": 0.003, "screenshot_file": "step_0001.jpg", "problem": null}
+{"type": "step", "at_s": 1.0, "screen_type": "gameplay", "action": {"kind": "stick", "stick": "left", "direction": "up", "duration_s": 1.0}, "reason": "In the game: walk forward <toward the door> & look around.", "cost_usd": 0.003, "screenshot_file": "step_0002.jpg", "problem": null}
+{"type": "step", "at_s": 2.0, "screen_type": "gameplay", "action": {"kind": "wait", "duration_s": 1}, "reason": "", "cost_usd": 0.0, "screenshot_file": null, "problem": "no frame: window minimised"}
+{"type": "fps", "at_s": 1.0, "fps": 59.8, "worst_frame_ms": 18.2}
+{"type": "fps", "at_s": 2.0, "fps": 27.5, "worst_frame_ms": 61.0}
+{"type": "issue", "at_s": 1.5, "kind": "hang", "detail": {"duration_s": 1.2}}
+{"type": "issue", "at_s": 2.2, "kind": "stutter", "detail": {"frame_ms": 61.0}}
+{"type": "result", "outcome": "played", "calls": 2, "spent_usd": 0.006, "reached_gameplay_after_s": 1.0, "played_s": 2.0, "video": "video.mp4", "fps": {"average": 43.7, "low_1pct": 27.5, "stutters": 1}}

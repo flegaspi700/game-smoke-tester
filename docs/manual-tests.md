@@ -146,3 +146,38 @@ Costs money (about $0.10-0.20 a full run).
 | 2026-11-24 | d3c78be | Pass | F1.5 Done when, **South of Midnight**: `uv run --env-file .env python -m game_smoke_tester games.toml` (run by Claude in the background, owner watching). Exit 0, outcome `played`: gameplay after 48 s (Continue from the earlier save), played 180 s; `runs/20261124-152605/` with `tester.log` and `1-south-of-midnight/` (run log: meta, 33 steps with no problems, result; 33 screenshots). 33 calls, $0.107 at the cap's prices. Closing took exactly 15 s: the game ignores the close request mid-game and was ended (a warning is now logged when that happens). |
 | 2026-11-24 | d3c78be | Not run | Ctrl+C step: pressed Ctrl+C on a `!` command in Claude Code, which ended the tester outright instead of delivering Ctrl+C, so no cleanup ran: no result line, South of Midnight left running (closed afterwards, forced). The virtual pad was gone anyway: ViGEmBus drops it when the process dies. To repeat from a real terminal (PowerShell). The killed-outright gap is S1.5.3. |
 | 2026-11-24 | cc86ee7 | Pass | Ctrl+C step, from a real PowerShell terminal (owner): Ctrl+C 13 s into play; "Ctrl+C: stopping", the game ignored the close request and was ended after 15 s (warning logged), "Stopped with Ctrl+C: game closed, controller unplugged". Run log ends with `stopped by user` (2 calls, $0.006); no game process left, no XInput controller left. |
+
+---
+
+## F3.2 — Run report
+
+**What to check:** F3.2 Done when, S3.2.2 AC2, S3.2.3 AC1 and AC3, and the
+accessibility pass (NFR5, `docs/accessibility.md`). Uses a real run of
+South of Midnight (about $0.10) and the sample run (issues and FPS chart,
+which real runs don't have until F2.1 and F2.2).
+
+**Steps:**
+1. Real run: `uv run --env-file .env python -m game_smoke_tester games.toml`.
+   Open `runs/<time>/report.html` by double-click (offline). It should show
+   the game, its verdict and reason, the facts, the video with the agent's
+   steps beside it, "No issues found." and "FPS not recorded" with a reason.
+   Play the video: the highlighted step should follow it, and the list keep
+   it in view. Click a few steps: the video jumps to each. Check what the
+   steps and verdict claim against the video.
+2. Sample run: copy `tests/data/sample_run` to `runs/sample-report`, run
+   `uv run python -m game_smoke_tester.report runs/sample-report`, open its
+   `report.html`. Click each issue: the video jumps to its time. The FPS
+   chart and its table show 2 seconds with a dip below the dashed 30 FPS line.
+3. A report with 500 steps (S3.2.3 AC3) opens and is usable (scrolls, plays)
+   within 3 s.
+4. Accessibility: keyboard only (Tab through steps and issues, Enter/Space
+   to jump, video controls), focus always visible; browser zoom 200%;
+   a quick Narrator pass over the headings, verdict and a step.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-24 | fed57fd | Pass | F3.2 Done when, real run on **South of Midnight** (`runs/20261124-171800/`, $0.128, played: gameplay after 71 s, 183 s of play): `report.html` opened offline and showed the game, verdict, facts, "FPS not recorded" with the reason, and the video (254.9 s, 1728 x 1080, NVENC; matches the session) with the agent's steps beside it; the highlighted step followed the video, clicking steps jumped it, and the steps matched the video (owner). Finding: the video is 230 MB for 255 s at 8 Mbit/s, more than the design's estimate; to be lowered as a follow-up. |
+| 2026-11-24 | fed57fd | Pass | Sample run (`runs/sample-report/`): S3.2.2 AC2, clicking "hang at 0:01 for 1.2 s" jumped the video to 0:01; the FPS chart dips below the dashed 30 FPS line (owner). The sample's verdict is Fail on purpose (it has a hang). |
+| 2026-11-24 | fed57fd | Pass | S3.2.3 AC3: the 500-step report (`runs/sample-500-steps/`, 165 KB) opened and was usable within about 3 s (owner). |

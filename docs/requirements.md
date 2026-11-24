@@ -452,38 +452,38 @@ record them; changed 2026-11-24.)
 
 **Story:** As the owner, I want one verdict per game, so that I can see
 at a glance whether it runs well.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
-- [ ] AC2 [unit] Given only frame-drop, stutter or black-screen issues, when the verdict is worked out, then it's Warning.
-- [ ] AC3 [unit] Given gameplay wasn't reached, or the game stopped for the cost cap, an agent error or the user, with no Fail issue, when the verdict is worked out, then it's Inconclusive with the reason.
-- [ ] AC4 [unit] Given gameplay was reached and played for the full time with no issues, when the verdict is worked out, then it's Pass.
-- [ ] AC5 [unit] Given an empty run log or one with no result line, when the verdict is worked out, then it's Inconclusive, "run incomplete".
+- [x] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
+- [x] AC2 [unit] Given only frame-drop, stutter or black-screen issues, when the verdict is worked out, then it's Warning.
+- [x] AC3 [unit] Given gameplay wasn't reached, or the game stopped for the cost cap, an agent error or the user, with no Fail issue, when the verdict is worked out, then it's Inconclusive with the reason.
+- [x] AC4 [unit] Given gameplay was reached and played for the full time with no issues, when the verdict is worked out, then it's Pass.
+- [x] AC5 [unit] Given an empty run log or one with no result line, when the verdict is worked out, then it's Inconclusive, "run incomplete".
 
 #### S3.2.2 — Report page
 
 **Story:** As the owner, I want a report page per run, so that I can show
 the results and the evidence together.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
-- [ ] AC2 [manual] Given an issue in the list, when it's clicked, then the video jumps to that time.
-- [ ] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
-- [ ] AC4 [e2e] Given the run command finishes, is stopped with Ctrl+C, or hits an unexpected error, when it ends, then `report.html` is in the run folder and shows each game's outcome and any error. (Added 2026-11-24 from F1.5.)
+- [x] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
+- [x] AC2 [manual] Given an issue in the list, when it's clicked, then the video jumps to that time.
+- [x] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
+- [x] AC4 [e2e] Given the run command finishes, is stopped with Ctrl+C, or hits an unexpected error, when it ends, then `report.html` is in the run folder and shows each game's outcome and any error. (Added 2026-11-24 from F1.5.)
 
 #### S3.2.3 — The agent's reasoning beside the video
 
 **Story:** As the owner, I want to see what the agent saw and why it
 pressed what it pressed as the video plays, so that I can show how it
 works.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
-- [ ] AC2 [integration] Given a run log with 500 agent steps, when the report is built, then it's built in under 1 s and every thumbnail loads lazily. (Changed 2026-11-24: the browser timing is AC3.)
-- [ ] AC3 [manual] Given that report, when it's opened in a browser, then it's usable within 3 s.
+- [x] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
+- [x] AC2 [integration] Given a run log with 500 agent steps, when the report is built, then it's built in under 1 s and every thumbnail loads lazily. (Changed 2026-11-24: the browser timing is AC3.)
+- [x] AC3 [manual] Given that report, when it's opened in a browser, then it's usable within 3 s.
 
 ### F3.3 — Results across games (Phase 2)
 
@@ -509,7 +509,7 @@ I can compare them at a glance.
 | NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Not met yet |
 | NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Not met yet |
 | NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S1.4.5 AC3 | Not met yet |
-| NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Not met yet |
+| NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Met 2026-11-24 (F3.2 pass, `docs/accessibility.md`); recheck at the end of the phase |
 
 ## Bugs
 
