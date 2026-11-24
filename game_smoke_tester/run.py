@@ -167,7 +167,9 @@ def run_game(
             )
         finally:
             log.info("Closing %s", game.name)
-            close(launched)
+            closed = close(launched)
+            if closed.forced:
+                log.warning("%s ignored the close request: ended it after 15 s", game.name)
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
     return outcome

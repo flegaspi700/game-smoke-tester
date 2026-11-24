@@ -143,3 +143,5 @@ Costs money (about $0.10-0.20 a full run).
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-24 | d3c78be | Pass | F1.5 Done when, **South of Midnight**: `uv run --env-file .env python -m game_smoke_tester games.toml` (run by Claude in the background, owner watching). Exit 0, outcome `played`: gameplay after 48 s (Continue from the earlier save), played 180 s; `runs/20261124-152605/` with `tester.log` and `1-south-of-midnight/` (run log: meta, 33 steps with no problems, result; 33 screenshots). 33 calls, $0.107 at the cap's prices. Closing took exactly 15 s: the game ignores the close request mid-game and was ended (a warning is now logged when that happens). |
+| 2026-11-24 | d3c78be | Not run | Ctrl+C step: pressed Ctrl+C on a `!` command in Claude Code, which ended the tester outright instead of delivering Ctrl+C, so no cleanup ran: no result line, South of Midnight left running (closed afterwards, forced). The virtual pad was gone anyway: ViGEmBus drops it when the process dies. To repeat from a real terminal (PowerShell). The killed-outright gap is S1.5.3. |

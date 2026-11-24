@@ -264,6 +264,26 @@ and still leave a report, so that I can see what happened.
 - [x] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
 - [x] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
 
+#### S1.5.3 — Close the game even if the tester is killed
+
+**Story:** As the owner, I want a launched game to be closed even when the
+tester itself is killed outright (Task Manager, closing its console, an
+external kill), so that a crashed or killed run doesn't leave a game
+running.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the stand-in game launched by command, when the tester's process is killed outright, then the game's processes have ended within 5 s.
+- [ ] AC2 [manual] Given South of Midnight launched by the run command, when the tester's process is ended from Task Manager, then the game is closed within 5 s, or at the latest when the next run starts; recorded in `docs/manual-tests.md`.
+
+**Notes:** Found 2026-11-24: Ctrl+C on a `!` command in Claude Code ended
+the tester outright, and South of Midnight kept running (the virtual pad
+was dropped by the driver). Needs an addition to the F1.5 design before
+building: command launches can keep their job object open with "end
+processes when the job closes"; Game Pass games are started by Windows
+outside the tester, so they need another way (for example a small helper
+that outlives the tester, or adding the game to a job once found).
+
 ### F1.6 — Multi-game runs (Phase 2)
 
 **Done when:** [manual] one command runs 3 to 5 games from the config one
