@@ -6,6 +6,48 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Vision model: Gemini 3.8 Flash through google-genai
+
+**Status:** Accepted
+
+**Context:** The agent (F1.4) sends a screenshot each step and needs back
+a screen type, a reason and one controller action. The stack decision
+approved the `anthropic` SDK for this, but no model was chosen and no
+Claude API key exists. A Claude subscription doesn't include API access.
+The owner has a prepaid Gemini API balance. Each game is about 160 steps
+(about 2,500 tokens in and 150 out each).
+
+**Options considered:** (Google's prices, read on 2026-11-24 from
+aistudio.google.com/docs/pricing, partly summarised by the fetch tool;
+Anthropic's from its model table)
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| `gemini-3.8-flash` (Stable) | Prepaid balance already there and a hard spend ceiling; newest stable Flash | New dependency (`google-genai`); image input not stated on Google's page | $0.75 / $3.75 per M tokens to 31 Dec 2026, then $1.50 / $7.50: about $0.40, then $0.80, a game |
+| `gemini-3.5-flash-lite` (Stable) | Cheapest | Weaker at menus and play | $0.30 / $2.50: about $0.15 a game |
+| `gemini-4-hydrogen` | Newer generation | Stage not stated on Google's page | $1.50 / $7.50: about $0.80 a game |
+| Claude Haiku 5.5 / Sonnet 5.5 (`anthropic`, already approved) | Already in the stack decision | Needs a new Console API key and spend limit | About $0.05 / $1 a game |
+| Compare Gemini and Claude in a spike first | Picks on evidence | Needs both keys; more work before F1.4 | A few cents |
+
+**Decision:** `gemini-3.8-flash` through Google's `google-genai` SDK
+(3.6.1, released 2026-11-18, checked on PyPI 2026-11-24), structured JSON
+output, thinking kept low, output capped at 1,024 tokens. The key comes
+from `GEMINI_API_KEY`. The cost cap prices calls at the 2027 rates. This
+replaces the `anthropic` line of *Language and stack* (2026-11-24); the
+rest of that entry stands.
+
+**Why:** Uses the owner's prepaid balance, which also caps spending, on
+the model the owner asked for. The owner's call.
+
+**Trade-offs accepted:** A tool built with Claude Code runs on Gemini.
+Prices double on 1 January 2027. Image input is confirmed only by S1.4.2
+AC4's real call.
+
+**Revisit if:** S1.4.2 AC4 fails, the agent can't get through South of
+Midnight's menus, or the prices change again.
+
+---
+
 ## 2026-11-24 - The controller doesn't report its XInput slot
 
 **Status:** Accepted
@@ -273,7 +315,7 @@ needs.
 
 ## 2026-11-24 - Language and stack: Python 3.14 with uv, windows-capture for screen capture
 
-**Status:** Accepted
+**Status:** Accepted. Its `anthropic` package is superseded by *Vision model: Gemini 3.8 Flash through google-genai* (2026-11-24).
 
 **Context:** The first significant choice of the project (`/stack`). The
 tester glues together a virtual controller, screen capture of a game
