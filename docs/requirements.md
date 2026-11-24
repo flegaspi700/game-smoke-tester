@@ -170,13 +170,13 @@ it.
 **Story:** As the owner, I want the vision model to look at the screen and
 pick the next controller action with a reason, so that the agent can get
 through menus and play.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [x] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
 - [x] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
 - [x] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
-- [ ] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
+- [x] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
 
 #### S1.4.3 — Get to gameplay, then play
 
