@@ -443,8 +443,10 @@ Moved to **S1.4.5** (2026-11-24), so the agent (F1.4) can write to it.
 **Done when:** [manual] after a one-game run, `report.html` opens offline
 in a browser and shows the verdict, the video with the agent's decisions
 beside it in step, an issue list where clicking an issue jumps the video
-to it, and an FPS chart; every claim checked against the video.
-**Design:** docs/design/F3.2.md (Draft)
+to it, and an FPS chart; every claim checked against the video. (The issue
+list and FPS chart are checked with a sample run folder until F2.1 and F2.2
+record them; changed 2026-11-24.)
+**Design:** docs/design/F3.2.md (Approved 2026-11-24)
 
 #### S3.2.1 — Verdict
 
@@ -480,7 +482,8 @@ works.
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
-- [ ] AC2 [integration] Given a run with 500 agent steps, when the report is opened, then it's usable within 3 s.
+- [ ] AC2 [integration] Given a run log with 500 agent steps, when the report is built, then it's built in under 1 s and every thumbnail loads lazily. (Changed 2026-11-24: the browser timing is AC3.)
+- [ ] AC3 [manual] Given that report, when it's opened in a browser, then it's usable within 3 s.
 
 ### F3.3 — Results across games (Phase 2)
 
