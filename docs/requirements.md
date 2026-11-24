@@ -426,7 +426,7 @@ give or take 1 s).
 
 **Story:** As the owner, I want a video of each game session, so that I
 can check what the report says.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
