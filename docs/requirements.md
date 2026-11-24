@@ -153,7 +153,7 @@ PC.
 **Done when:** [manual] from the Phase 1 game's title screen, the agent
 reaches gameplay within 5 minutes, plays for 3, and every decision it made
 (screenshot, action, reason) is in the run log.
-**Design:** docs/design/F1.4.md (Draft)
+**Design:** docs/design/F1.4.md (Approved 2026-11-24)
 
 #### S1.4.1 — Capture the game window
 
@@ -190,6 +190,7 @@ tested where it matters.
 - [ ] AC2 [unit] Given a single "gameplay" reading between menu readings, when the loop runs, then gameplay isn't counted as reached (it takes 2 in a row).
 - [ ] AC3 [unit] Given gameplay is never reached, when the menu timeout passes, then the loop stops and records "didn't reach gameplay".
 - [ ] AC4 [unit] Given a watchdog reports a crash or hang, when the loop is running, then it stops within one step.
+- [ ] AC5 [unit] Given the agent is playing, when the model asks for Start or Back, then the safe default is used instead and the refusal is logged.
 
 #### S1.4.4 — Cost cap
 
@@ -201,6 +202,20 @@ has spent the cap, so that a run can't run up a bill.
 - [ ] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
 - [ ] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
 - [ ] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
+
+#### S1.4.5 — Run log
+
+**Story:** As the owner, I want a log of everything the tester saw and
+did, so that the report can be built from it and checked against it.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
+- [ ] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
+- [ ] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
+
+**Notes:** Moved from S3.1.2 (2026-11-24): F1.4's Done when needs the run
+log. Built before S1.4.3.
 
 ### F1.5 — One-game run command (Phase 1)
 
@@ -381,14 +396,7 @@ can check what the report says.
 
 #### S3.1.2 — Run log
 
-**Story:** As the owner, I want a log of everything the tester saw and
-did, so that the report can be built from it and checked against it.
-**Status:** Ready
-
-**Acceptance criteria:**
-- [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
-- [ ] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
-- [ ] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
+Moved to **S1.4.5** (2026-11-24), so the agent (F1.4) can write to it.
 
 ### F3.2 — Run report (Phase 1)
 
@@ -456,7 +464,7 @@ I can compare them at a glance.
 | NFR1 | Cost | A run never spends more than its cost cap (default $2) on model calls, and the provider has a spend alert at or below the monthly budget. | S1.4.4 and S1.6.3 tests; provider setting checked at the end of each phase | Not met yet |
 | NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Not met yet |
 | NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Not met yet |
-| NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S3.1.2 AC3 | Not met yet |
+| NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S1.4.5 AC3 | Not met yet |
 | NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Not met yet |
 
 ## Bugs
