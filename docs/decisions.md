@@ -6,6 +6,105 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Stand-in game: pygame-ce, built in S1.2.2
+
+**Status:** Accepted
+
+**Context:** Most automated tests run against a stand-in game (see
+`docs/requirements.md`), but no story builds it. F1.2's integration tests
+are the first to need it. Later it has to react to controller input
+(F1.3), render at a known frame rate that the frame-time tool can measure
+(F2.2), and freeze or go black on demand (F2.3).
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| `pygame-ce`, a test helper started in S1.2.2 and grown by later features | One stand-in for every feature; draws through Direct3D, so the frame-time tool can see its frames; reads controllers | A new dev dependency | $0 |
+| `tkinter` now, replaced later | Standard library; enough for F1.2 | Can't render frames the frame-time tool sees or read the controller well, so it gets thrown away at F1.3 or F2.2 | $0 |
+| `pygame-ce` as its own new story before S1.2.2 | The tests' foundation tracked separately | One more story for a test helper | $0 |
+
+**Decision:** `tests/stand_in_game.py`, built with `pygame-ce` 2.5.8 as a
+dev dependency, started in S1.2.2 with only what F1.2's tests need.
+
+**Why:** One stand-in that grows with the features, and the owner's call
+to keep it inside S1.2.2.
+
+**Checked:** PyPI JSON API on 2026-11-24: `pygame-ce` 2.5.8, released
+2026-08-09, Windows wheels for Python 3.10-3.15 (3.14 included); the
+maintained community fork of pygame (`pygame-community/pygame-ce`).
+
+**Trade-offs accepted:** A dev dependency, and S1.2.2 is a little bigger.
+
+**Revisit if:** `pygame-ce`'s frames aren't visible to the frame-time tool
+(F2.2).
+
+---
+
+## 2026-11-24 - Launching Game Pass games: shell:AppsFolder and a process name
+
+**Status:** Accepted
+
+**Context:** F1.2 has to start PC Game Pass games and find the game's own
+process and window. Store games can't be started from their exe: they need
+the package identity Windows gives them when launched by app ID. On this
+PC, South of Midnight's app ID
+(`Microsoft.XGSMidnight_8wekyb3d8bbwe!AppUE4GameShipping`, from
+`Get-StartApps`) runs `GameLaunchHelper.exe`, which then starts the real
+game, `SouthOfMidnight.exe` (named in the package's `MicrosoftGame.config`).
+So whatever starts the game, the process it starts isn't the game.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| `explorer.exe shell:AppsFolder\<app ID>`, and the config names the game's exe | Simplest; it's how the Start menu launches; no dependency | No process ID back, so the game is found by name; the owner looks up each game's exe once | $0 |
+| `IApplicationActivationManager` (COM) to launch | Returns a process ID | Needs `comtypes` or a lot of `ctypes`; the ID is the launch helper's, not the game's | $0 |
+| Read the game's exe from its `MicrosoftGame.config` | Nothing for the owner to fill in | Needs the install folder through a PowerShell `Get-AppxPackage` call per game; more code | $0 |
+
+**Decision:** Launch app IDs with `explorer.exe shell:AppsFolder\<app ID>`.
+Each such game in the config names its `process` (exe name). The launcher
+looks for the game among processes created at or after launch.
+
+**Why:** The fewest moving parts, and the owner's call.
+
+**Trade-offs accepted:** One extra field per game for the owner to fill
+in. Matching by name could catch another program with the same exe name;
+the design guards against it (see `docs/design/F1.2.md`, Risks).
+
+**Revisit if:** a game's process can't be told apart by name, or looking
+up exe names by hand gets tedious across 3 to 5 games (then read
+`MicrosoftGame.config`).
+
+---
+
+## 2026-11-24 - Games config format: TOML
+
+**Status:** Accepted
+
+**Context:** The owner lists the games to test in a config file (S1.2.1).
+It's edited by hand and read once per run.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| TOML (`games.toml`), read with `tomllib` | Standard library; allows comments; easy to hand-edit | Arrays of tables (`[[games]]`) are new to some people | $0 |
+| JSON | Standard library | No comments; fussy to hand-edit | $0 |
+| YAML | Readable, allows comments | Needs PyYAML (a new dependency); surprising parsing rules | $0 |
+
+**Decision:** TOML, read with `tomllib`. A commented
+`games.example.toml` is committed. Unknown keys are an error.
+
+**Why:** No dependency, and it's the friendliest to edit by hand.
+
+**Trade-offs accepted:** None worth noting.
+
+**Revisit if:** the config needs to be written by a program as well as by
+hand.
+
+---
+
 ## 2026-11-24 - Formatter, linter and test runner: ruff, pytest, pip-audit
 
 **Status:** Accepted

@@ -81,7 +81,7 @@ later with the same script, if a run turns one up.
 **Done when:** [integration] given a config listing one game, the launcher
 starts it, finds its window within the launch timeout, and closes it,
 leaving no game process running.
-**Design:** docs/design/F1.2.md (Draft)
+**Design:** docs/design/F1.2.md (Approved 2026-11-24)
 
 #### S1.2.1 — Read the games config
 
@@ -91,8 +91,8 @@ file, so that a run tests exactly those games.
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a config with one game (name, launch target, optional play time and menu timeout), when it's loaded, then the game is returned with the defaults filled in (play 3 min, menu timeout 5 min).
-- [ ] AC2 [unit] Given a missing file, an empty game list, or a game with no name or launch target, when it's loaded, then loading fails with a message naming the file and the problem, and nothing is launched.
-- [ ] AC3 [unit] Given a play time, menu timeout or cost cap that's zero, negative or not a number, when it's loaded, then loading fails naming the game and the field.
+- [ ] AC2 [unit] Given a missing file, an empty game list, a game with no name or launch target, or a game with an app ID but no process name, when it's loaded, then loading fails with a message naming the file and the problem, and nothing is launched.
+- [ ] AC3 [unit] Given a play time, menu timeout or cost cap that's zero, negative or not a number, when it's loaded, then loading fails naming the field, and the game when the field belongs to one.
 
 #### S1.2.2 — Launch a game and find its window
 
@@ -104,6 +104,9 @@ window, so that it knows what to capture and watch.
 - [ ] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
 - [ ] AC2 [manual] Given the Phase 1 game's launch target, when it's launched, then the window found is the game's own, not a launcher's or splash screen's.
 - [ ] AC3 [integration] Given a launch target that doesn't exist, or a program that shows no window before the timeout, when it's launched, then launching fails with the reason and no process it started is left running.
+
+**Notes:** Builds the first version of the stand-in game
+(`tests/stand_in_game.py`).
 
 #### S1.2.3 — Close the game
 
