@@ -124,16 +124,23 @@ owned by the game, stable for 3 s.
 
 ### Screen capture (F1.4)
 
-Grabs the game window's picture and scales it down for the model. Returns
-an image, or "no frame" with the reason. The picture watchdogs (F2.3) also
-use these frames.
+Built (F1.4): `game_smoke_tester/capture.py`. Windows Graphics Capture
+(`windows-capture`) on the launcher's window handle, about 10 frames a
+second, keeping only the latest. Grabs the window's content area (no title
+bar) and scales it to at most 1,024 px wide. Returns an image, or "no
+frame" with the reason. The picture watchdogs (F2.3) can use these frames.
 
 ### Agent loop (F1.4)
 
-Captures a screenshot, sends it with the goal and recent actions to the
-vision model, turns the reply into an action, a reason and a screen type,
-and has the controller perform the action. Tracks whether gameplay has
-been reached, the menu timeout, the play time and the cost cap.
+Built (F1.4): `game_smoke_tester/agent.py` (the loop, `Budget`,
+`StopSignal`) and `vision.py` (the model call). Captures a screenshot,
+sends it with the goal and the last 5 steps to Gemini 3.8 Flash, turns the
+JSON reply into an action, a reason and a screen type (anything unusable
+becomes a 1 s wait), and has the controller perform the action. Two
+gameplay readings in a row switch the goal from reaching gameplay to
+playing; Start and Back are refused while playing. Tracks the menu
+timeout, the play time and the cost cap, and stops when a watchdog sets the
+stop signal.
 
 ### Controller (F1.3)
 
@@ -157,9 +164,10 @@ second, average FPS, 1% low, frame drops and stutters for the play period.
 
 ### Recorder (F3.1)
 
-Records video of the game window, and writes the run log as JSON lines (a
-meta line, then step, issue and FPS lines, then a result line), flushing
-each line as it's written.
+Records video of the game window (F3.1). The run log is built (F1.4,
+`game_smoke_tester/run_log.py`): JSON lines (a meta line, then step and
+issue lines, then a result line with the calls and spend), each flushed as
+it's written, with the API key redacted.
 
 ### Report builder (F3.2, F3.3)
 
@@ -188,8 +196,14 @@ feature is done.
   anything is pressed. The run holds `with Controller() as pad:` for the
   whole run; `ControllerError` if it can't plug in. Names and rules:
   `docs/design/F1.3.md`.
-- **Agent loop ↔ Vision model:** screenshot, goal and recent actions out;
-  action, reason and screen type back (F1.4 design).
+- **Agent loop ↔ Vision model:** `Decider.decide(screenshot, goal, recent)
+  -> Decision(action, reason, screen_type, cost_usd, problem)`; 3 failed
+  calls in a row raise `AgentError`. Model, prompt and reply schema:
+  `docs/design/F1.4.md`.
+- **Run command → Agent loop:** `run_agent(game, capture, controller,
+  budget, run_log, stop, decider) -> AgentResult(outcome,
+  reached_gameplay_after_s, played_s)`; it writes the step lines and the
+  game's result line.
 - **Everything → Recorder → Report builder:** the run log line format and
   the run folder layout (F3.1 design).
 
@@ -199,4 +213,5 @@ feature is done.
 |---|---|---|---|---|
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
 | Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
+| Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

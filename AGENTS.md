@@ -26,6 +26,7 @@ commands.
 | Lint | `uv run ruff check .` |
 | Format | `uv run ruff format .` |
 | Dependency audit | `uv run pip-audit` |
+| Tests that cost money (real model) | `uv run --env-file .env pytest -m costs_money` |
 
 ## Core rules
 
@@ -75,5 +76,12 @@ The rules that always apply, even without opening the standard:
   - `spikes/`: throwaway spike code. The app never imports it.
   - `docs/`: requirements, decisions, architecture, designs, logs.
   - `runs/`: one folder per run (video, run log, report). Git-ignored.
+
+- **Secrets:** the Gemini key is `GEMINI_API_KEY` in `.env` (git-ignored;
+  `.env.example` lists the variables). Python doesn't read `.env` by
+  itself: commands that call the model use `uv run --env-file .env ...`.
+  Never print or log the key.
+- **Tests that cost money** are marked `costs_money` and left out of the
+  normal test command. Ask the owner before running them.
 
 **Learning mode: off**

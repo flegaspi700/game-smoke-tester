@@ -1,0 +1,154 @@
+"""Capture the game window's picture for the vision model.
+
+The agent loop (agent.py) opens a WindowCapture on the window the launcher
+found and calls grab() once per step. Frames come from Windows Graphics
+Capture through windows-capture (decisions 2026-11-24, language and stack),
+which keeps delivering them on its own thread; this keeps only the latest.
+grab() crops it to the window's content area (no title bar or borders) and
+scales it down for the model. A minimised or closed window gives a NoFrame
+with the reason instead of an error. Design: docs/design/F1.4.md.
+
+Built for S1.4.1.
+"""
+
+import contextlib
+import ctypes
+import threading
+from ctypes import wintypes
+from dataclasses import dataclass
+
+import numpy
+from PIL import Image
+from windows_capture import WindowsCapture
+
+DEFAULT_MAX_WIDTH = 1024
+FRAME_INTERVAL_MS = 100  # about 10 frames a second: plenty for one step every few seconds
+FIRST_FRAME_WAIT_S = 2
+DWMWA_EXTENDED_FRAME_BOUNDS = 9
+PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+
+user32 = ctypes.WinDLL("user32")
+user32.IsWindow.argtypes = [wintypes.HWND]
+user32.IsIconic.argtypes = [wintypes.HWND]
+user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+dwmapi = ctypes.WinDLL("dwmapi")
+dwmapi.DwmGetWindowAttribute.argtypes = [
+    wintypes.HWND,
+    wintypes.DWORD,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+]
+
+
+@dataclass(frozen=True)
+class NoFrame:
+    """No picture this time, and why: window minimised, window closed, no frame yet."""
+
+    reason: str
+
+
+class WindowCapture:
+    """Captures one window while the with block runs. grab() returns its latest picture."""
+
+    def __init__(self, hwnd: int, max_width: int = DEFAULT_MAX_WIDTH):
+        self.hwnd = hwnd
+        self.max_width = max_width
+        self._lock = threading.Lock()
+        self._latest: numpy.ndarray | None = None  # BGRA, height x width x 4
+        self._first_frame = threading.Event()
+        self._closed = False
+        self._failure: str | None = None
+        self._control = None
+
+    def __enter__(self) -> WindowCapture:
+        if not user32.IsWindow(self.hwnd):
+            self._failure = "window closed"
+            return self
+        capture = WindowsCapture(
+            cursor_capture=False,
+            draw_border=False,
+            minimum_update_interval=FRAME_INTERVAL_MS,
+            window_hwnd=self.hwnd,
+        )
+
+        @capture.event
+        def on_frame_arrived(frame, capture_control):
+            # The buffer belongs to the capture thread: copy it before returning.
+            with self._lock:
+                self._latest = frame.frame_buffer.copy()
+            self._first_frame.set()
+
+        @capture.event
+        def on_closed():
+            self._closed = True
+
+        try:
+            self._control = capture.start_free_threaded()
+        except Exception as error:  # windows-capture raises on a window it can't capture
+            self._failure = f"capture failed: {error}"
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._control is not None:
+            # stop() raises if the capture already ended because the window closed.
+            with contextlib.suppress(Exception):
+                self._control.stop()
+
+    def grab(self) -> Image.Image | NoFrame:
+        """The window's content area as an RGB image at most max_width wide, or a NoFrame."""
+        if self._failure:
+            return NoFrame(self._failure)
+        if self._closed or not user32.IsWindow(self.hwnd):
+            return NoFrame("window closed")
+        if user32.IsIconic(self.hwnd):
+            return NoFrame("window minimised")
+        if not self._first_frame.wait(FIRST_FRAME_WAIT_S):
+            return NoFrame("no frame yet")
+        with self._lock:
+            frame = self._latest
+        return scale_down(crop_to_content(frame, self.hwnd), self.max_width)
+
+
+def crop_to_content(frame: numpy.ndarray, hwnd: int) -> Image.Image:
+    """Cut the title bar and borders off a BGRA window frame; returns an RGB image.
+
+    A window capture covers the window's visible bounds. The content (client)
+    area's offset inside them is measured in physical pixels, like the frame,
+    by making this thread DPI-aware just for the measurement.
+    """
+    left, top, width, height = content_box(hwnd)
+    frame_height, frame_width = frame.shape[:2]
+    right, bottom = min(left + width, frame_width), min(top + height, frame_height)
+    left, top = max(left, 0), max(top, 0)
+    if right <= left or bottom <= top:  # couldn't measure: keep the whole frame
+        left, top, right, bottom = 0, 0, frame_width, frame_height
+    rgb = numpy.ascontiguousarray(frame[top:bottom, left:right, 2::-1])  # BGRA -> RGB
+    return Image.fromarray(rgb, "RGB")
+
+
+def content_box(hwnd: int) -> tuple[int, int, int, int]:
+    """(left, top, width, height) of hwnd's content area inside its visible bounds, physical px."""
+    previous = user32.SetThreadDpiAwarenessContext(PER_MONITOR_AWARE_V2)
+    try:
+        bounds = wintypes.RECT()
+        dwmapi.DwmGetWindowAttribute(
+            hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(bounds), ctypes.sizeof(bounds)
+        )
+        client = wintypes.RECT()
+        user32.GetClientRect(hwnd, ctypes.byref(client))
+        origin = wintypes.POINT(0, 0)
+        user32.ClientToScreen(hwnd, ctypes.byref(origin))
+    finally:
+        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(previous))
+    return origin.x - bounds.left, origin.y - bounds.top, client.right, client.bottom
+
+
+def scale_down(image: Image.Image, max_width: int) -> Image.Image:
+    """image shrunk to max_width wide, keeping its shape; never scaled up."""
+    if image.width <= max_width:
+        return image
+    height = max(1, round(image.height * max_width / image.width))
+    return image.resize((max_width, height), Image.Resampling.LANCZOS)

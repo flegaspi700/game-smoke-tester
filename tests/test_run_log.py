@@ -1,0 +1,140 @@
+"""Tests for game_smoke_tester.run_log: the run log as JSON lines (S1.4.5)."""
+
+import json
+
+import pytest
+
+from game_smoke_tester.controller import Action
+from game_smoke_tester.run_log import RunLog
+
+KEY = "AIza-test-key-not-real-123"
+
+
+def lines(path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def write_session(log: RunLog) -> None:
+    log.meta(game="Stand-in game", settings={"play_time_min": 3}, versions={"tester": "0.1.0"})
+    log.step(
+        at_s=1.25,
+        screen_type="menu",
+        action=Action(kind="press", button="a"),
+        reason="Title screen",
+        cost_usd=0.004,
+        screenshot_file="step_0001.jpg",
+        problem=None,
+    )
+    log.issue(at_s=5.0, kind="hang", detail={"duration_s": 6.5})
+    log.result(outcome="played", calls=1, spent_usd=0.004, reached_gameplay_after_s=1.25)
+
+
+# --- S1.4.5 AC1: meta line first, a line per step and issue, result line last ---
+
+
+def test_session_is_logged_as_meta_steps_issues_then_result(tmp_path):
+    """S1.4.5 AC1"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        write_session(log)
+
+    meta, step, issue, result = lines(path)
+    assert meta["type"] == "meta" and meta["game"] == "Stand-in game"
+    assert meta["settings"] == {"play_time_min": 3} and meta["versions"] == {"tester": "0.1.0"}
+    assert "T" in meta["start_time"]  # ISO 8601
+    assert step == {
+        "type": "step",
+        "at_s": 1.25,
+        "screen_type": "menu",
+        "action": {"kind": "press", "button": "a"},
+        "reason": "Title screen",
+        "cost_usd": 0.004,
+        "screenshot_file": "step_0001.jpg",
+        "problem": None,
+    }
+    assert issue == {"type": "issue", "at_s": 5.0, "kind": "hang", "detail": {"duration_s": 6.5}}
+    assert result == {
+        "type": "result",
+        "outcome": "played",
+        "calls": 1,
+        "spent_usd": 0.004,
+        "reached_gameplay_after_s": 1.25,
+    }
+
+
+def test_lines_before_the_meta_line_are_refused(tmp_path):
+    """S1.4.5 AC1 (edge: the log always starts with the meta line)"""
+    with RunLog(tmp_path / "run_log.jsonl") as log, pytest.raises(ValueError, match="meta"):
+        log.step(1, "menu", Action(kind="press", button="a"), "x", 0.0, "s.jpg", None)
+
+
+def test_a_thousand_steps_and_unicode_reasons_are_logged(tmp_path):
+    """S1.4.5 AC1 (largest realistic input: a long run; non-ASCII text)"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="Ōkami — 大神", settings={}, versions={})
+        for n in range(1000):
+            log.step(
+                n,
+                "gameplay",
+                Action(kind="wait", duration_s=1),
+                "→ keep going",
+                0.0,
+                f"step_{n:04}.jpg",
+                None,
+            )
+
+    logged = lines(path)
+    assert len(logged) == 1001
+    assert logged[0]["game"] == "Ōkami — 大神" and logged[-1]["reason"] == "→ keep going"
+
+
+# --- S1.4.5 AC2: every line written so far is complete if the run stops abruptly ---
+
+
+def test_every_line_is_on_disk_as_soon_as_it_is_written(tmp_path):
+    """S1.4.5 AC2 (read while the log is still open, as after a crash)"""
+    path = tmp_path / "run_log.jsonl"
+    log = RunLog(path).__enter__()
+    try:
+        log.meta(game="G", settings={}, versions={})
+        log.step(1, "menu", Action(kind="press", button="a"), "x", 0.0, "step_0001.jpg", None)
+
+        assert [line["type"] for line in lines(path)] == ["meta", "step"]
+    finally:
+        log.__exit__(None, None, None)
+
+
+# --- S1.4.5 AC3: no line contains the API key ---
+
+
+def test_no_line_contains_the_api_key(tmp_path, monkeypatch):
+    """S1.4.5 AC3 (the key turns up in a reason, a problem, settings and a result)"""
+    monkeypatch.setenv("GEMINI_API_KEY", KEY)
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="G", settings={"note": f"key={KEY}"}, versions={})
+        log.step(
+            1,
+            "menu",
+            Action(kind="press", button="a"),
+            f"saw {KEY}",
+            0.0,
+            "s.jpg",
+            f"401 for key {KEY}",
+        )
+        log.result(outcome="agent error", calls=1, spent_usd=0.0, error=f"bad key {KEY}")
+
+    text = path.read_text(encoding="utf-8")
+    assert KEY not in text
+    assert text.count("[redacted]") == 4
+
+
+def test_no_key_set_changes_nothing(tmp_path, monkeypatch):
+    """S1.4.5 AC3 (edge: without a key nothing is redacted)"""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="G", settings={}, versions={})
+
+    assert "[redacted]" not in path.read_text(encoding="utf-8")

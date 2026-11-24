@@ -159,60 +159,78 @@ reaches gameplay within 5 minutes, plays for 3, and every decision it made
 
 **Story:** Technical — grab the game window's picture so the model can see
 it.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
-- [ ] AC2 [integration] Given the window is minimised or closed, when it's captured, then "no frame" is returned with the reason, without raising an error.
+- [x] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
+- [x] AC2 [integration] Given the window is minimised or closed, when it's captured, then "no frame" is returned with the reason, without raising an error.
 
 #### S1.4.2 — Decide the next action from a screenshot
 
 **Story:** As the owner, I want the vision model to look at the screen and
 pick the next controller action with a reason, so that the agent can get
 through menus and play.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
-- [ ] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
-- [ ] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
-- [ ] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
+- [x] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
+- [x] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
+- [x] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
+- [x] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
 
 #### S1.4.3 — Get to gameplay, then play
 
 **Story:** As the owner, I want the agent to get from the title screen into
 gameplay and then keep playing for the play time, so that the game is
 tested where it matters.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a faked game whose screens go title, menu, loading, gameplay, when the loop runs, then it records "reached gameplay" with the time taken and then plays for the play time.
-- [ ] AC2 [unit] Given a single "gameplay" reading between menu readings, when the loop runs, then gameplay isn't counted as reached (it takes 2 in a row).
-- [ ] AC3 [unit] Given gameplay is never reached, when the menu timeout passes, then the loop stops and records "didn't reach gameplay".
-- [ ] AC4 [unit] Given a watchdog reports a crash or hang, when the loop is running, then it stops within one step.
-- [ ] AC5 [unit] Given the agent is playing, when the model asks for Start or Back, then the safe default is used instead and the refusal is logged.
+- [x] AC1 [unit] Given a faked game whose screens go title, menu, loading, gameplay, when the loop runs, then it records "reached gameplay" with the time taken and then plays for the play time.
+- [x] AC2 [unit] Given a single "gameplay" reading between menu readings, when the loop runs, then gameplay isn't counted as reached (it takes 2 in a row).
+- [x] AC3 [unit] Given gameplay is never reached, when the menu timeout passes, then the loop stops and records "didn't reach gameplay".
+- [x] AC4 [unit] Given a watchdog reports a crash or hang, when the loop is running, then it stops within one step.
+- [x] AC5 [unit] Given the agent is playing, when the model asks for Start or Back, then the safe default is used instead and the refusal is logged.
 
 #### S1.4.4 — Cost cap
 
 **Story:** As the owner, I want a run to stop calling the model once it
 has spent the cap, so that a run can't run up a bill.
+**Status:** Done
+
+**Acceptance criteria:**
+- [x] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
+- [x] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
+- [x] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
+
+#### S1.4.6 — Play with purpose
+
+**Story:** As the owner, I want the agent to follow the game's objectives
+and on-screen prompts while it plays, so that a demo shows it playing like
+a player, not wandering.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
-- [ ] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
-- [ ] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
+- [ ] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to look first for objective markers, waypoints and button prompts and head for them, and to press the button an on-screen prompt shows.
+- [ ] AC2 [unit] Given earlier replies that included a note (such as "Y = inspect" or "B closes popups"), when the next step is decided, then the notes so far (up to 10, newest kept) are sent with the prompt.
+- [ ] AC3 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then the run log shows it heading for an on-screen objective or prompt more than once, and the owner judges the play purposeful; recorded with the cost per game.
+
+**Notes:** From the owner's observations of the first F1.4 run
+(2026-11-24): it wandered after its first interaction and ignored the
+game's indicators. Build after F1.5. Changes the F1.4 design (a notes
+field in the reply; possibly medium thinking while playing, if the cost
+and speed allow), through its Changes list.
 
 #### S1.4.5 — Run log
 
 **Story:** As the owner, I want a log of everything the tester saw and
 did, so that the report can be built from it and checked against it.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
-- [ ] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
-- [ ] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
+- [x] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
+- [x] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
+- [x] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
 
 **Notes:** Moved from S3.1.2 (2026-11-24): F1.4's Done when needs the run
 log. Built before S1.4.3.

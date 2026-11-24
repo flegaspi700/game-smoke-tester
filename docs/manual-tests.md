@@ -85,3 +85,35 @@ criterion): ending the process outright still removes the pad.
 | Date | Commit | Result | Notes |
 |---|---|---|---|
 | 2026-11-24 | bb985e8 | Pass | S1.3.2 AC2: `joy.cpl` empty before; "Controller (XBOX 360 For Windows)" listed while the demo ran; gone almost instantly after Ctrl+C (well within 2 s). Step 4 (ending the process from Task Manager) not run. |
+
+---
+
+## F1.4 — Vision agent
+
+**What to check:** F1.4 Done when: from South of Midnight's title screen,
+the agent reaches gameplay within 5 minutes, plays for 3, and every
+decision (screenshot, action, reason) is in the run log. Also S1.4.2 AC4
+(the real model on a saved title screen). Both cost money (prepaid Gemini).
+
+**Steps:**
+1. Close games, and make sure South of Midnight isn't running.
+   `GEMINI_API_KEY` must be in `.env`.
+2. Run `uv run --env-file .env python -m game_smoke_tester.agent games.example.toml`
+   and leave the PC alone. It plugs in the controller, launches the game,
+   and runs the agent (at most about 8 minutes; about $0.40 now).
+3. You should see the agent get through the title and menus into the game,
+   then move around and interact for about 3 minutes; then the game closes
+   and it prints the outcome, the model calls and the spend.
+4. In the printed run folder, `run_log.jsonl` should have a meta line, a
+   step line per screenshot (`step_0001.jpg` ...) with an action and a
+   reason, and a result line with outcome `played`.
+5. For S1.4.2 AC4: copy that run's title-screen screenshot (usually
+   `step_0001.jpg`) to `tests/data/local/title_screen.jpg` (git-ignored),
+   then run `uv run --env-file .env pytest -m costs_money`.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-24 | a37f437 | Pass | F1.4 Done when, **South of Midnight**, run by the agent (Claude ran the command; owner watching). Outcome `played`: gameplay reached after 139 s (limit 5 min), played 185 s. 57 steps, 57 screenshots, a reason for each, no safe defaults needed. Skipped the intro (held B at "(B) to skip"), New Game, default difficulty, closed a tutorial popup; in play mostly moved (22 left-stick) and looked around (6 right-stick) with a few X/Y/RB presses. About 5.7 s a step. 57 calls, $0.187 at the cap's 2027 prices (about half at today's). Run folder `runs/20261124-145015-south-of-midnight/`. Owner's observations: skippable screens were skipped, but slowly (the intro's hold-to-skip took several tries; a 3-page tutorial popup took 9 steps, about 45 s). In play, only the first interaction worked (it guessed A, X, then Y before reading "Y Inspect"); after that it explored rooms at random and never followed the game's objective indicators. Follow-up: S1.4.6. Note: screenshots show the owner's Xbox gamertag; they stay local but are sent to Google with each call. |
+| 2026-11-24 | a37f437 | Pass | S1.4.2 AC4: `step_0004.jpg` (title screen and main menu) saved as `tests/data/local/title_screen.jpg`; `uv run --env-file .env pytest -m costs_money`: 1 passed in 4.09 s. Confirms gemini-3.8-flash accepts image input. |
