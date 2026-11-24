@@ -6,6 +6,46 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Video: H.264 MP4 at 30 fps up to 1080p, from the window capture, through imageio-ffmpeg
+
+**Status:** Accepted
+
+**Context:** Each game session needs a video (F3.1) that the report
+(F3.2) plays in a browser beside the agent's decisions, so it has to be
+H.264 in an MP4. ffmpeg isn't installed. The PC has an NVIDIA RTX 4060
+Laptop GPU (hardware H.264 encoding) and an i9-14900HX. NFR3 limits the
+tester's cost to the game's frame rate to 10%.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| ffmpeg from the `imageio-ffmpeg` package (0.8.1, 2026-11-03, Windows wheels) | Ships `ffmpeg.exe` inside the venv; pinned in `uv.lock`; no installer | Its build's encoders aren't known until checked; NVENC may be missing | $0 |
+| `winget install Gyan.FFmpeg` by the owner | Full build with every encoder | System-wide install by hand; version not pinned | $0 |
+| A static ffmpeg zip in a git-ignored `tools/` | No installer | Manual download per PC; no pin | $0 |
+| Frames from the existing window capture, piped to ffmpeg | Only the game window; works if covered; matches the screenshots | CPU to copy, scale and convert each frame | $0 |
+| ffmpeg's own `ddagrab` screen capture | All on the GPU: the cheapest | Records whatever is on screen there; the game must stay uncovered | $0 |
+| 30 fps up to 1080p / 15 fps up to 720p / 60 fps up to 1080p | 30: smooth enough to judge stutter / 15: cheapest / 60: matches many games | 30: moderate cost / 15: stutter hard to see / 60: double the cost | $0 |
+
+**Decision:** `imageio-ffmpeg`'s ffmpeg; frames from the window capture
+(raised to 30 fps), scaled to fit 1920 × 1080 and converted to YUV 4:2:0
+before the pipe; H.264 with `h264_nvenc` if the build has it, else
+`libx264` `ultrafast`; fragmented MP4 so a cut-short video still plays;
+30 fps constant frame rate tied to wall time; no audio.
+
+**Why:** No installer and a pinned version; the video shows only the
+game and lines up with the screenshots and the run log. The owner's call
+on all three.
+
+**Trade-offs accepted:** CPU work per frame in the tester's process;
+NVENC unconfirmed until the package is added; frames repeated if the
+writer falls behind.
+
+**Revisit if:** NFR3's measurement (F2.2) shows recording costs the game
+more than 10%, or the bundled build lacks a usable H.264 encoder.
+
+---
+
 ## 2026-11-24 - Run command: run folder per run, exit codes, a fake model injected in tests
 
 **Status:** Accepted
