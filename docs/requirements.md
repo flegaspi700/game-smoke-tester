@@ -517,6 +517,21 @@ I can compare them at a glance.
 |---|---|---|---|---|---|
 | B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
+| B3 | A stand-in game sometimes shows no window in time, and one was left running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Open | Not yet reproduced on demand; full output in the session log |
+
+**B3 — A stand-in game sometimes shows no window in time, and one was left running**
+- **Steps:** run the full suite (`uv run pytest`) several times. On
+  2026-11-24, 2 of about 9 full runs had "1 error".
+- **Expected:** every stand-in game opens its window and is ended by its
+  test's cleanup.
+- **Actual:** once, setup of
+  `test_recorder.py::test_missing_encoder_records_nothing_and_the_session_runs_on[ffmpeg won't start]`
+  failed with `LaunchError: Stand-in game: no window from the game within
+  30 s`. Separately, a tagged stand-in game (`--tag eaaeb170...`) started at
+  16:56 was still running 45 minutes later; no test's cleanup had ended it.
+- **Fix:** not known yet. Start by finding which test starts a tagged game
+  without ending it, and why a window can take over 30 s (load from the
+  suite's own capture and encoding?).
 
 **B2 — Window capture's crop takes in a line of window border**
 - **Steps:** at 150% display scaling, move the stand-in game's window

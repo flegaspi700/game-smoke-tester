@@ -6,6 +6,25 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-24 — F3.1 video and F3.2 report built; B2 fixed; B3 found
+
+**Worked on:** F3.1 (S3.1.1), F3.2 (S3.2.1-S3.2.3), B2, B3
+**Time spent:** 2h (estimated from timestamps, after the previous entry)
+**Changed:**
+- F3.1 session recording (PRs #15 design, #16): `recorder.py` pipes the window capture (now 30 fps) to ffmpeg from `imageio-ffmpeg` (bundles ffmpeg 9.0.2; `h264_nvenc` works on the RTX 4060), H.264 fragmented MP4 up to 1080p, video time = wall time and the run log's zero. `run.py` records every game.
+- F3.2 run report (PRs #17 design, #19): `report.py` writes one self-contained `report.html` per run (verdict, facts, video beside the agent's steps with highlighting and click-to-jump, issue list, FPS chart and table, "not recorded" with reasons; everything escaped; offline). Built at the end of every run; `python -m game_smoke_tester.report <run folder>` rebuilds it. Run-log formats for F2.1/F2.2 fixed in `docs/design/F3.2.md`. `docs/accessibility.md` created; NFR5 met (owner's keyboard, zoom and Narrator pass; contrast calculated).
+- B2 (PR #18): the capture crop took in a row of window border at 150% scaling depending on window position; trimmed 2 px off every edge.
+- Manual checks: real South of Midnight run with video and report checked against the video by the owner ($0.128); sample and 500-step reports checked.
+- B3 logged (open): see Stopped at.
+
+**Stopped at:** On `docs/session-log-2026-11-24-f3` (this entry, B3 and the portfolio's open bug count, uncommitted). `main` at 83fbdd6 has F3.1, B2 and F3.2 merged. Full suite: 208 passed, 1 error (B3) in the last run; 209 passed in the three runs before. **A leftover stand-in game (PIDs 16972 and 44472, `--tag eaaeb170...`, started 16:56) may still be running**: the agent wasn't allowed to end it; the owner can run `taskkill /PID 16972 /T /F`. Phase 1 still needs F2.1, F2.2, S1.4.6 and S1.5.3.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester` with `/fix-bug B3`: find which test starts a tagged stand-in game without ending it (the tags come from `test_launcher.py` and `test_run.py`), and why a stand-in window can take over 30 s. Then `/design F2.2` (frame times: PresentMon or similar; must write the `fps` lines and summary fixed in the F3.2 design; also measures NFR3).
+**Open questions:**
+- Video size: 230 MB for 255 s at 8 Mbit/s. Lower it (constant quality, about 4 Mbit/s) as a small change to the F3.1 encoder options?
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank.
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+- When to build S1.4.6 (play with purpose) and S1.5.3 (tester killed).
+
 ## 2026-11-24 — F1.5 run command designed and built; S1.5.3 found
 
 **Worked on:** F1.5 (S1.5.1, S1.5.2; S1.5.3 added)
