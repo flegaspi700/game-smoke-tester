@@ -463,3 +463,16 @@ I can compare them at a glance.
 
 | ID | Title | Found in | Severity | Status | Test |
 |---|---|---|---|---|---|
+| B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
+
+**B1 — Launcher close tests fail now and then**
+- **Steps:** run `uv run pytest` a few times (on 2026-11-24, 2 of 4 runs
+  failed).
+- **Expected:** after `close()`, no process tagged by the test is running.
+- **Actual:** one tagged `python.exe` is sometimes listed, already
+  `terminated` by the time the failure is printed. It's the venv's
+  `python.exe` launcher, the stand-in game's parent, which exits a few
+  milliseconds after the game. The test checks the instant `close()`
+  returns. The game's own process is gone every time.
+- **Fix:** the tests wait up to 5 s for tagged processes to finish
+  exiting, then assert none is still running (S1.2.3 allows a game 15 s).
