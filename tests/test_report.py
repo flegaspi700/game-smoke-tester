@@ -8,6 +8,7 @@ HTML. Built for S3.2.2 and S3.2.3.
 import json
 import re
 import shutil
+import time
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -185,3 +186,69 @@ def test_game_folder_without_a_run_log_still_builds_a_report(tmp_path):
     text = text_of(build(run))
 
     assert "1-sample-game" in text and "run incomplete" in text
+
+
+# --- S3.2.3: the agent's steps beside the video ---
+
+
+def test_steps_panel_lists_every_step_with_time_thumbnail_screen_action_and_reason(tmp_path):
+    """S3.2.3 AC1 (the panel's content; the highlighting while it plays is checked by hand)"""
+    html = build(copy_sample(tmp_path))
+
+    steps = re.findall(r'<button[^>]*class="step"[^>]*>.*?</button>', html, re.S)
+    assert len(steps) == 3
+    first, second, third = steps
+    assert 'data-seek="0"' in first and 'data-video="video-1"' in first
+    assert '<img src="1-sample-game/step_0001.jpg"' in first and 'loading="lazy"' in first
+    assert "0:00" in text_of(first) and "menu" in first and "press a" in first
+    assert "Title screen: press A to start." in first
+    assert "stick left up 1 s" in text_of(second)
+    assert "walk forward &lt;toward the door&gt; &amp; look around." in second
+    assert "<img" not in third and "no frame: window minimised" in third
+
+
+def test_step_reasons_are_escaped(tmp_path):
+    """S3.2.3 AC1 (edge: a reason holding HTML stays text)"""
+
+    def poison(lines):
+        lines[1]["reason"] = "<script>alert('x')</script>"
+        return lines
+
+    html = build(copy_sample(tmp_path, poison))
+
+    assert "<script>alert" not in html and "&lt;script&gt;alert" in html
+
+
+def test_steps_without_a_video_are_listed_but_not_buttons(tmp_path):
+    """S3.2.3 AC1 (edge: no video to jump in)"""
+    run = copy_sample(tmp_path)
+    (run / "1-sample-game" / "video.mp4").unlink()
+
+    html = build(run)
+
+    assert 'class="step"' in html and 'data-seek="' not in html
+
+
+def test_a_report_with_500_steps_builds_fast_with_lazy_thumbnails(tmp_path):
+    """S3.2.3 AC2 (built in under 1 s; every thumbnail loads lazily)"""
+
+    def many_steps(lines):
+        meta, *rest = lines
+        steps = [
+            {"type": "step", "at_s": n * 0.5, "screen_type": "gameplay",
+             "action": {"kind": "wait", "duration_s": 0.5}, "reason": f"step {n}",
+             "cost_usd": 0.001, "screenshot_file": f"step_000{1 + n % 2}.jpg", "problem": None}
+            for n in range(500)
+        ]  # fmt: skip
+        return [meta, *steps, *[line for line in rest if line["type"] != "step"]]
+
+    run = copy_sample(tmp_path, many_steps)
+
+    started = time.perf_counter()
+    html = build(run)
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 1, elapsed
+    images = re.findall(r"<img [^>]*>", html)
+    assert len(images) == 500
+    assert all('loading="lazy"' in image for image in images)

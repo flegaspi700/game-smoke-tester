@@ -182,8 +182,11 @@ def game_section(number: int, game: GameReport) -> str:
 <p class="reason">{escape(game.verdict.reason)}</p>
 {facts_part(game)}
 {error_html}
-<h3>Video</h3>
+<h3>Video and the agent's steps</h3>
+<div class="player">
 {video_html}
+{steps_part(game, video_id if has_video else None)}
+</div>
 <h3>Issues</h3>
 {issues_part(game, video_id if has_video else None)}
 <h3>Frame rate</h3>
@@ -224,6 +227,51 @@ def video_part(game: GameReport, video_id: str) -> tuple[str, bool]:
     else:
         reason = result.get("video_not_recorded") or "no video in the run log"
     return f'<p class="missing">Video not recorded: {escape(reason)}</p>', False
+
+
+def describe_action(action: dict) -> str:
+    """ "press a", "hold b 1 s", "stick left up-left 1.5 s", "wait 1 s"."""
+    words = [action.get("kind", "?")]
+    if action.get("button"):
+        words.append(action["button"])
+    if action.get("stick"):
+        words += [action["stick"], action.get("direction", "").replace("_", "-")]
+    if action.get("duration_s") is not None:
+        words.append(f"{action['duration_s']:g} s")
+    return " ".join(words)
+
+
+def steps_part(game: GameReport, video_id: str | None) -> str:
+    """The agent's steps; with a video, each is a button that jumps the video to it."""
+    steps = game.of_type("step")
+    if not steps:
+        return '<p class="missing">No agent steps in the run log.</p>'
+    items = []
+    for step in steps:
+        at = step.get("at_s", 0)
+        shot = step.get("screenshot_file")
+        if shot:
+            src = escape(f"{game.folder.name}/{shot}")
+            picture = (
+                f'<img src="{src}" alt="Screenshot at {clock_time(at)}" loading="lazy" width="160">'
+            )
+        else:
+            problem = escape(step.get("problem") or "none")
+            picture = f'<span class="step-missing">no screenshot: {problem}</span>'
+        body = (
+            f"{picture}"
+            f'<span class="step-meta">{clock_time(at)} · {escape(step.get("screen_type", ""))} · '
+            f"{escape(describe_action(step.get('action', {})))}</span>"
+            f'<span class="step-reason">{escape(step.get("reason") or "")}</span>'
+        )
+        if video_id:
+            items.append(
+                f'<li><button type="button" class="step" data-video="{video_id}" '
+                f'data-seek="{at:g}">{body}</button></li>'
+            )
+        else:
+            items.append(f'<li><div class="step">{body}</div></li>')
+    return f'<ol class="steps" aria-label="Agent steps">{"".join(items)}</ol>'
 
 
 def issues_part(game: GameReport, video_id: str | None) -> str:
@@ -372,6 +420,18 @@ button:hover { border-color: var(--focus); }
 .chart .floor { stroke: var(--fail); stroke-dasharray: 6 4; }
 .chart .fps { fill: none; stroke: var(--focus); stroke-width: 2; }
 .chart text { fill: var(--muted); font-size: 12px; }
+.player { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1rem;
+  align-items: start; }
+@media (max-width: 50rem) { .player { grid-template-columns: 1fr; } }
+.steps { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto;
+  position: relative; border: 1px solid var(--line); border-radius: .25rem; }
+.step { display: grid; grid-template-columns: 5.5rem 1fr; gap: .15rem .6rem; width: 100%;
+  text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: transparent; padding: .45rem; }
+.step img, .step-missing { grid-row: span 2; width: 5.5rem; height: auto; }
+.step-missing { font-size: .8rem; color: var(--muted); font-style: italic; }
+.step-meta { font-size: .85rem; color: var(--muted); }
+.step[aria-current="step"] { background: var(--panel); box-shadow: inset 4px 0 0 var(--focus); }
 table { border-collapse: collapse; margin-top: .5rem; }
 th, td { border: 1px solid var(--line); padding: .15rem .6rem; text-align: right; }
 """
@@ -385,6 +445,32 @@ document.addEventListener("click", (event) => {
   video.currentTime = parseFloat(button.dataset.seek);
   video.focus();
 });
+
+// Highlight the step the video has reached, and keep it in view in its list.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+for (const video of document.querySelectorAll("video[id]")) {
+  const steps = [...document.querySelectorAll(`.step[data-video="${video.id}"]`)];
+  const times = steps.map((step) => parseFloat(step.dataset.seek));
+  let current = null;
+  video.addEventListener("timeupdate", () => {
+    let low = 0, high = times.length - 1, found = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (times[middle] <= video.currentTime) { found = middle; low = middle + 1; }
+      else high = middle - 1;
+    }
+    const step = found >= 0 ? steps[found] : null;
+    if (step === current) return;
+    if (current) current.removeAttribute("aria-current");
+    current = step;
+    if (!step) return;
+    step.setAttribute("aria-current", "step");
+    const list = step.closest(".steps");
+    const item = step.parentElement;
+    list.scrollTo({ top: item.offsetTop - list.clientHeight / 3,
+                    behavior: reduceMotion ? "auto" : "smooth" });
+  });
+}
 """
 
 PAGE = """<!doctype html>

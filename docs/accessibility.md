@@ -1,0 +1,39 @@
+# Accessibility
+
+The project's one user interface is the run report, `report.html` (F3.2).
+Target: **WCAG 2.2 level AA** (NFR5), using the standard's "Apps and
+websites" checklist (`accessibility.md`). The games under test are other
+people's, so the "Games" checklist doesn't apply.
+
+## Checklist for report.html
+
+| Item | How the report meets it | Checked by |
+|---|---|---|
+| Keyboard | Steps and issues are `<button>`s; the video has the browser's own controls; no custom key handling to get stuck in | Owner, by hand (keyboard only) |
+| Visible focus | `:focus-visible` draws a 3 px outline in the focus colour | Owner, by hand |
+| Contrast | All text 4.5:1 or more on its background, light and dark (see below) | Calculated |
+| Not colour alone | Verdicts are a word plus an icon (✔ ⚠ ✖ ?); the current step is also marked with a bar and `aria-current` | Design |
+| Text alternatives | Screenshots have alt text ("Screenshot at 0:12"); the FPS chart has a title and description, and a data table with every value | Tests (S3.2.2, S3.2.3) |
+| Labels | No form inputs | Not applicable |
+| Zoom | Layout reflows; the video and step list stack under 50rem wide | Owner, by hand (200%) |
+| Motion | Step scrolling is instant when "reduce motion" is set; nothing flashes | Design |
+| Target size | Buttons are at least 24 px tall | Design |
+| Structure | One `<h1>`, an `<h2>` per game, `<h3>` per part; lists are `<ol>`; the steps list is labelled | Tests and design |
+
+Contrast, calculated with the WCAG formula on 2026-11-24 (ratio against
+the page background):
+
+| Colour | Light (#ffffff) | Dark (#0d1117) |
+|---|---|---|
+| Text | 15.8 | 16.0 |
+| Muted text | 6.1 | 6.5 |
+| Pass | 5.1 | 7.4 |
+| Warning | 4.9 | 7.5 |
+| Fail | 5.4 | 5.6 |
+| Inconclusive | 6.1 | 6.5 |
+| Focus outline | 5.2 | 6.1 |
+
+## Test passes
+
+| Date | Commit | Check | Result | Notes |
+|---|---|---|---|---|
