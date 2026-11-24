@@ -1,0 +1,98 @@
+"""The run log: everything the tester saw and did, as JSON lines.
+
+The agent loop (agent.py) writes a line per step and per issue; the run
+command (F1.5) writes the meta line first and the result line last. The
+report (F3.2) is built from it and can be checked against it. Each line is
+flushed as it's written, so a run that stops abruptly still leaves complete
+lines. The Gemini API key is replaced with "[redacted]" wherever it appears,
+before anything is written (NFR4). Design: docs/design/F1.4.md.
+
+Built for S1.4.5 (was S3.1.2).
+"""
+
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+from game_smoke_tester.controller import Action
+from game_smoke_tester.vision import API_KEY_VARIABLE
+
+REDACTED = "[redacted]"
+
+
+class RunLog:
+    """One run's log file, open while the with block runs. meta() must come first."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._file = None
+        self._started = False
+
+    def __enter__(self) -> RunLog:
+        self._file = open(self.path, "w", encoding="utf-8", newline="\n")  # noqa: SIM115
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._file.close()
+
+    def meta(self, game: str, settings: dict, versions: dict) -> None:
+        """The first line: which game, with what settings and versions, starting when."""
+        if self._started:
+            raise ValueError("the meta line is already written")
+        self._started = True
+        start_time = datetime.now().astimezone().isoformat(timespec="seconds")
+        self._write(
+            {
+                "type": "meta",
+                "game": game,
+                "settings": settings,
+                "versions": versions,
+                "start_time": start_time,
+            }
+        )
+
+    def step(
+        self,
+        at_s: float,
+        screen_type: str,
+        action: Action,
+        reason: str,
+        cost_usd: float,
+        screenshot_file: str,
+        problem: str | None,
+    ) -> None:
+        """One agent step. at_s is seconds since the game's session started."""
+        fields = {k: v for k, v in vars(action).items() if v is not None}
+        self._write(
+            {
+                "type": "step",
+                "at_s": at_s,
+                "screen_type": screen_type,
+                "action": fields,
+                "reason": reason,
+                "cost_usd": cost_usd,
+                "screenshot_file": screenshot_file,
+                "problem": problem,
+            }
+        )
+
+    def issue(self, at_s: float, kind: str, detail: dict) -> None:
+        """A problem found in the game (crash, hang, frame drop...)."""
+        self._write({"type": "issue", "at_s": at_s, "kind": kind, "detail": detail})
+
+    def result(self, outcome: str, calls: int, spent_usd: float, **detail) -> None:
+        """The last line: how the game's session ended, the model calls made and their cost."""
+        self._write(
+            {"type": "result", "outcome": outcome, "calls": calls, "spent_usd": spent_usd, **detail}
+        )
+
+    def _write(self, record: dict) -> None:
+        if not self._started:
+            raise ValueError("write the meta line first")
+        line = json.dumps(record, ensure_ascii=False)
+        secret = os.environ.get(API_KEY_VARIABLE)
+        if secret:
+            line = line.replace(secret, REDACTED)
+        self._file.write(line + "\n")
+        self._file.flush()

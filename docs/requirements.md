@@ -183,7 +183,7 @@ through menus and play.
 **Story:** As the owner, I want the agent to get from the title screen into
 gameplay and then keep playing for the play time, so that the game is
 tested where it matters.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a faked game whose screens go title, menu, loading, gameplay, when the loop runs, then it records "reached gameplay" with the time taken and then plays for the play time.
@@ -207,12 +207,12 @@ has spent the cap, so that a run can't run up a bill.
 
 **Story:** As the owner, I want a log of everything the tester saw and
 did, so that the report can be built from it and checked against it.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
-- [ ] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
-- [ ] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
+- [x] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.
+- [x] AC2 [unit] Given a run that stops abruptly, when the log is read, then every line written so far is complete (each line is flushed as it's written).
+- [x] AC3 [unit] Given any run, when the log is written, then no line contains the API key.
 
 **Notes:** Moved from S3.1.2 (2026-11-24): F1.4's Done when needs the run
 log. Built before S1.4.3.
