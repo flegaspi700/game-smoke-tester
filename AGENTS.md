@@ -19,13 +19,13 @@ commands.
 
 | Task | Command |
 |---|---|
-| Run | `<command>` |
-| Run all tests | `<command>` |
-| Run one test file | `<command>` |
-| Coverage report | `<command>` |
-| Lint | `<command>` |
-| Format | `<command>` |
-| Dependency audit | `<command>` |
+| Run | `uv run python -m game_smoke_tester` (the entry point arrives with S1.5.1) |
+| Run all tests | `uv run pytest` |
+| Run one test file | `uv run pytest tests/test_<name>.py` |
+| Coverage report | `uv run pytest --cov --cov-report=term-missing` |
+| Lint | `uv run ruff check .` |
+| Format | `uv run ruff format .` |
+| Dependency audit | `uv run pip-audit` |
 
 ## Core rules
 
@@ -59,5 +59,21 @@ The rules that always apply, even without opening the standard:
 - **`vgamepad`:** always install it with
   `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true`. ViGEmBus 1.22.0 is already
   installed, and the package otherwise launches its bundled 1.17 installer.
+  `pyproject.toml` sets it for uv builds too, but set it in the shell as
+  well until that's proven: `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true uv add vgamepad==0.2.0`.
+- **Stack:** Python 3.14 with uv (decisions 2026-11-24). Add a dependency
+  with `uv add <package>` only after its decision is logged; `uv.lock` is
+  committed.
+- **Naming:** PEP 8. `snake_case` for modules, functions and variables,
+  `PascalCase` for classes, `UPPER_CASE` for constants. Units in names
+  (`timeout_s`, `elapsed_ms`). Test files `tests/test_<module>.py`; each
+  test's name or docstring names its criterion (`S1.2.1 AC2`).
+- **Layout:**
+  - `game_smoke_tester/`: the app, one module per component (flat layout,
+    run from the repo root; no build step).
+  - `tests/`: all tests; the stand-in game lives here too.
+  - `spikes/`: throwaway spike code. The app never imports it.
+  - `docs/`: requirements, decisions, architecture, designs, logs.
+  - `runs/`: one folder per run (video, run log, report). Git-ignored.
 
 **Learning mode: off**
