@@ -124,7 +124,7 @@ done, so that the PC is left as it was.
 **Done when:** [integration] a scripted sequence (press A, hold B for 1 s,
 left stick up for 2 s) is read back by Windows as input from a virtual
 Xbox controller, and the controller is gone afterwards.
-**Design:** docs/design/F1.3.md (Draft)
+**Design:** docs/design/F1.3.md (Approved 2026-11-24)
 
 #### S1.3.1 — Controller actions
 
@@ -135,6 +135,7 @@ a button, hold a button, push a stick in a direction for a time, wait.
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
 - [ ] AC2 [unit] Given an unknown button, an unknown stick direction, or a duration of 0 or less or over 10 s, when the action is asked for, then it's rejected with the reason and nothing is pressed.
+- [ ] AC3 [unit] Given the controller can't be plugged in (driver missing, or plug-in fails 3 times), when a controller is started, then it fails with the reason.
 
 #### S1.3.2 — Never leave inputs stuck
 
@@ -145,7 +146,7 @@ PC.
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
-- [ ] AC2 [manual] Given a run in progress, when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
+- [ ] AC2 [manual] Given the controller in use (a run, or the controller demo), when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
 
 ### F1.4 — Vision agent (Phase 1)
 
