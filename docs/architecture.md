@@ -137,9 +137,11 @@ been reached, the menu timeout, the play time and the cost cap.
 
 ### Controller (F1.3)
 
-A virtual Xbox controller with a small set of actions: press, hold, push a
-stick, wait. Checks every action before performing it. Releases all
-inputs and unplugs itself however the program ends.
+Built (F1.3): `game_smoke_tester/controller.py`. A virtual Xbox 360 pad
+(`vgamepad` on ViGEmBus) with a small set of actions: press, hold, push a
+stick (8 directions), wait. Checks every action before performing it.
+Plugged in once per run, with up to 3 tries; releases all inputs and
+unplugs itself however the program ends.
 
 ### Watchdogs (F2.1, F2.3)
 
@@ -180,8 +182,12 @@ feature is done.
   (`name`, `pid`, `hwnd`, `started_at`) or `LaunchError`;
   `close(launched, timeout_s=15) -> CloseResult` (`forced`,
   `already_exited`).
-- **Agent loop → Controller:** an action (button or stick, direction,
-  duration) (F1.3 design).
+- **Agent loop → Controller:** `Controller.perform(Action)`, where
+  `Action(kind, button, stick, direction, duration_s)` has kind `press`,
+  `hold`, `stick` or `wait`; a bad action raises `ActionError` before
+  anything is pressed. The run holds `with Controller() as pad:` for the
+  whole run; `ControllerError` if it can't plug in. Names and rules:
+  `docs/design/F1.3.md`.
 - **Agent loop ↔ Vision model:** screenshot, goal and recent actions out;
   action, reason and screen type back (F1.4 design).
 - **Everything → Recorder → Report builder:** the run log line format and

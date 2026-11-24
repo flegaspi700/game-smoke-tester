@@ -84,3 +84,4 @@ criterion): ending the process outright still removes the pad.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-24 | bb985e8 | Pass | S1.3.2 AC2: `joy.cpl` empty before; "Controller (XBOX 360 For Windows)" listed while the demo ran; gone almost instantly after Ctrl+C (well within 2 s). Step 4 (ending the process from Task Manager) not run. |

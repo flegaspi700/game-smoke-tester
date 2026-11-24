@@ -142,11 +142,11 @@ a button, hold a button, push a stick in a direction for a time, wait.
 **Story:** As the owner, I want every input released and the controller
 unplugged however a run ends, so that nothing keeps pressing buttons on my
 PC.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [x] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
-- [ ] AC2 [manual] Given the controller in use (a run, or the controller demo), when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
+- [x] AC2 [manual] Given the controller in use (a run, or the controller demo), when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
 
 ### F1.4 — Vision agent (Phase 1)
 
