@@ -8,7 +8,7 @@ grab() crops it to the window's content area (no title bar or borders) and
 scales it down for the model. A minimised or closed window gives a NoFrame
 with the reason instead of an error. Design: docs/design/F1.4.md.
 
-Built for S1.4.1; latest_content() and 30 frames a second for S3.1.1.
+Built for S1.4.1; latest_content() and 30 frames a second for S3.1.1; edge trim for B2.
 """
 
 import contextlib
@@ -26,6 +26,10 @@ FRAME_INTERVAL_MS = 33  # about 30 frames a second, for the video (F3.1)
 FIRST_FRAME_WAIT_S = 2
 DWMWA_EXTENDED_FRAME_BOUNDS = 9
 PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+# Pixels trimmed off every edge of the content area (B2): the window bounds and the client
+# origin can round a pixel apart under display scaling, and a game Windows stretches for
+# scaling has its outermost pixels blended with the window frame.
+EDGE_TRIM = 2
 
 user32 = ctypes.WinDLL("user32")
 user32.IsWindow.argtypes = [wintypes.HWND]
@@ -133,8 +137,9 @@ def content_pixels(frame: numpy.ndarray, hwnd: int) -> numpy.ndarray:
     """
     left, top, width, height = content_box(hwnd)
     frame_height, frame_width = frame.shape[:2]
-    right, bottom = min(left + width, frame_width), min(top + height, frame_height)
-    left, top = max(left, 0), max(top, 0)
+    right = min(left + width - EDGE_TRIM, frame_width)
+    bottom = min(top + height - EDGE_TRIM, frame_height)
+    left, top = max(left + EDGE_TRIM, 0), max(top + EDGE_TRIM, 0)
     if right <= left or bottom <= top:  # couldn't measure: keep the whole frame
         left, top, right, bottom = 0, 0, frame_width, frame_height
     return frame[top:bottom, left:right]
