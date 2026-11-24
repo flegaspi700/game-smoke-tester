@@ -60,3 +60,6 @@ runs/
 
 # Local test data that must not be committed (game screenshots)
 tests/data/local/
+
+# Your own games config (copied from games.example.toml): local, not committed
+games.toml

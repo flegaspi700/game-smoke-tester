@@ -19,7 +19,7 @@ commands.
 
 | Task | Command |
 |---|---|
-| Run | `uv run python -m game_smoke_tester` (the entry point arrives with S1.5.1) |
+| Run | `uv run --env-file .env python -m game_smoke_tester games.toml` (copy `games.example.toml` to `games.toml` first; calls the model, so it costs money) |
 | Run all tests | `uv run pytest` |
 | Run one test file | `uv run pytest tests/test_<name>.py` |
 | Coverage report | `uv run pytest --cov --cov-report=term-missing` |

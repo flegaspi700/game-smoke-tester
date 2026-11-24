@@ -247,18 +247,18 @@ the run log and screenshots. (F3.1 and F3.2 add the video and
 
 **Story:** As the owner, I want one command that runs the whole test for
 the games in my config, so that a run needs nobody at the PC.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the game's run log (meta, steps, result) and screenshots, and the exit code is 0.
-- [ ] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
-- [ ] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
+- [x] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the game's run log (meta, steps, result) and screenshots, and the exit code is 0.
+- [x] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
+- [x] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
 
 #### S1.5.2 — Stop cleanly
 
 **Story:** As the owner, I want a run that's stopped or breaks to clean up
 and still leave a report, so that I can see what happened.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
