@@ -6,6 +6,41 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Run command: run folder per run, exit codes, a fake model injected in tests
+
+**Status:** Accepted
+
+**Context:** The run command (F1.5) ties the parts together. Three choices
+outlast it: how a run's files are laid out (the video and report features,
+F3.1 and F3.2, and multi-game runs, F1.6, build on it), what the exit code
+means, and how the end-to-end tests swap in a fake model.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Run folder `runs/<time>/` with `tester.log`, `report.html` and a subfolder per game (`1-<slug>/`) | One report per run, as Phase 2 needs; each game's files together | One level deeper than one game needs | $0 |
+| A folder per game (`runs/<time>-<slug>/`), as the F1.4 manual run did | Simplest for one game | No single place for a multi-game report | $0 |
+| Exit 0 when the run finished; 1 when it couldn't start or the tester broke; 130 on Ctrl+C | A game's crash is a result, not a tool failure; matches S1.5.1 AC1 | Scripts must read the report to see game failures | $0 |
+| Also exit non-zero when any game failed | Handy in scripts | A found problem looks like the tool failing | $0 |
+| Fake model injected in-process: `main(argv, make_decider=...)` | Product code knows nothing of fakes; the rest of the run is real | The tests don't go through the command line itself | $0 |
+| A hidden `--fake-model` option | Tests run the real command line | The product ships test-only code | $0 |
+
+**Decision:** A folder per run with a subfolder per game; exit codes 0,
+1 and 130 as above; the e2e tests call `main()` with a fake
+`make_decider`.
+
+**Why:** Each is the simplest that fits Phase 2. The owner's call.
+
+**Trade-offs accepted:** The command line itself (argument parsing) is
+covered by the e2e tests calling `main()` with arguments, not by starting
+a new process.
+
+**Revisit if:** the tester is run from CI or scripts that need game
+failures in the exit code.
+
+---
+
 ## 2026-11-24 - Vision model: Gemini 3.8 Flash through google-genai
 
 **Status:** Accepted
