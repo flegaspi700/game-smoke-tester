@@ -239,8 +239,9 @@ log. Built before S1.4.3.
 
 **Done when:** [manual] one command with a one-game config runs launch,
 agent, play and close on the Phase 1 game, and leaves a run folder with
-the video, run log and `report.html` (the Phase 1 exit criteria).
-**Design:** docs/design/F1.5.md (Draft)
+the run log and screenshots. (F3.1 and F3.2 add the video and
+`report.html`; changed 2026-11-24.)
+**Design:** docs/design/F1.5.md (Approved 2026-11-24)
 
 #### S1.5.1 — Run command
 
@@ -249,7 +250,7 @@ the games in my config, so that a run needs nobody at the PC.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the run log, video and report, and the exit code is 0.
+- [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the game's run log (meta, steps, result) and screenshots, and the exit code is 0.
 - [ ] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
 - [ ] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
 
@@ -260,8 +261,8 @@ and still leave a report, so that I can see what happened.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and a partial report written with the game marked "stopped by user".
-- [ ] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs and the error is in the run log and the report.
+- [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
+- [ ] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
 
 ### F1.6 — Multi-game runs (Phase 2)
 
@@ -411,6 +412,7 @@ can check what the report says.
 - [ ] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
 - [ ] AC2 [integration] Given the window closes mid-recording, when the recording stops, then the video up to that point is kept and plays.
 - [ ] AC3 [integration] Given the video encoder is missing, when the run starts, then the run carries on without video and the report says so.
+- [ ] AC4 [e2e] Given the run command runs the stand-in game, when it finishes, then the game's folder holds `video.mp4` covering the session. (Added 2026-11-24 from F1.5.)
 
 #### S3.1.2 — Run log
 
@@ -447,6 +449,7 @@ the results and the evidence together.
 - [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
 - [ ] AC2 [manual] Given an issue in the list, when it's clicked, then the video jumps to that time.
 - [ ] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
+- [ ] AC4 [e2e] Given the run command finishes, is stopped with Ctrl+C, or hits an unexpected error, when it ends, then `report.html` is in the run folder and shows each game's outcome and any error. (Added 2026-11-24 from F1.5.)
 
 #### S3.2.3 — The agent's reasoning beside the video
 
