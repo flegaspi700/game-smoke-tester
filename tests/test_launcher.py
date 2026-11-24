@@ -6,6 +6,7 @@ the processes it caused.
 """
 
 import ctypes
+import inspect
 import sys
 import uuid
 from ctypes import wintypes
@@ -15,7 +16,7 @@ import psutil
 import pytest
 
 from game_smoke_tester.config import GameConfig
-from game_smoke_tester.launcher import LaunchError, launch
+from game_smoke_tester.launcher import CloseResult, LaunchError, close, launch
 
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
 user32 = ctypes.WinDLL("user32")
@@ -105,3 +106,49 @@ def test_game_whose_process_is_already_running_is_not_launched(tag):
         launch(stand_in(tag, process=running), timeout_s=5)
 
     assert tagged_processes(tag) == []
+
+
+# --- S1.2.3 AC1: asked to close, exits within 15 s ---
+
+
+def test_close_asks_the_game_to_close_and_it_exits(tag):
+    """S1.2.3 AC1"""
+    game = launch(stand_in(tag), timeout_s=30)
+
+    result = close(game)
+
+    assert result == CloseResult(forced=False, already_exited=False)
+    assert not psutil.pid_exists(game.pid)
+    assert tagged_processes(tag) == []
+
+
+def test_close_waits_15_s_by_default():
+    """S1.2.3 AC1 and AC2 (the 15 s limit)"""
+    assert inspect.signature(close).parameters["timeout_s"].default == 15
+
+
+# --- S1.2.3 AC2: a game that ignores the request is ended, and that's noted ---
+
+
+@pytest.mark.parametrize("options", [["--ignore-close"], ["--via-helper", "--ignore-close"]])
+def test_game_that_ignores_close_is_ended_and_noted_as_forced(tag, options):
+    """S1.2.3 AC2 (the time limit is shortened to 2 s to keep the test fast)"""
+    game = launch(stand_in(tag, *options), timeout_s=30)
+
+    result = close(game, timeout_s=2)
+
+    assert result == CloseResult(forced=True, already_exited=False)
+    assert tagged_processes(tag) == []
+
+
+# --- S1.2.3 AC3: closing a game that has already exited ---
+
+
+def test_closing_a_game_that_already_exited_succeeds(tag):
+    """S1.2.3 AC3"""
+    game = launch(stand_in(tag, "--exit-after", "5"), timeout_s=30)
+    psutil.Process(game.pid).wait(timeout=10)
+
+    result = close(game)
+
+    assert result == CloseResult(forced=False, already_exited=True)

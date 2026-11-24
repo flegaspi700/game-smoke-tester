@@ -8,12 +8,10 @@ import sys
 from pathlib import Path
 
 import psutil
-import pytest
 
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
 
 
-@pytest.mark.xfail(reason="F1.2 in progress: passes once S1.2.3 is done", strict=True)
 def test_config_game_launches_finds_window_and_closes_leaving_no_process(tmp_path):
     """F1.2 Done when: given a config listing one game, the launcher starts it,
     finds its window within the launch timeout, and closes it, leaving no game

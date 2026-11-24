@@ -39,6 +39,7 @@ END_WAIT_S = 5
 NEVER_END = {"explorer.exe"}  # launching by app ID goes through it; it's the Windows shell
 
 CREATE_SUSPENDED = 0x00000004
+WM_CLOSE = 0x0010
 PROCESS_SET_QUOTA = 0x0100
 PROCESS_TERMINATE = 0x0001
 JOB_OBJECT_BASIC_PROCESS_ID_LIST = 3
@@ -51,6 +52,7 @@ user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintyp
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
@@ -94,6 +96,35 @@ class LaunchedGame:
     pid: int
     hwnd: int
     started_at: float  # time.time() just before launch
+
+
+@dataclass(frozen=True)
+class CloseResult:
+    """How a game was closed."""
+
+    forced: bool  # True if the process tree had to be ended
+    already_exited: bool
+
+
+def close(game: LaunchedGame, timeout_s: float = 15) -> CloseResult:
+    """Ask game's window to close, then end its process tree if it's still running after timeout_s.
+
+    Posting WM_CLOSE is the same as clicking the window's X. A game that has
+    already exited (or whose process ID now belongs to a newer process) is
+    reported as already_exited, not an error.
+    """
+    try:
+        process = psutil.Process(game.pid)
+        if process.create_time() < game.started_at - CLOCK_SLACK_S:
+            return CloseResult(forced=False, already_exited=True)  # the ID was reused
+        family = [process, *process.children(recursive=True)]
+    except psutil.NoSuchProcess:
+        return CloseResult(forced=False, already_exited=True)
+
+    user32.PostMessageW(game.hwnd, WM_CLOSE, 0, 0)
+    _, still_running = psutil.wait_procs([process], timeout=timeout_s)
+    end_processes([member for member in family if member.is_running()])
+    return CloseResult(forced=bool(still_running), already_exited=False)
 
 
 def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
@@ -261,7 +292,7 @@ def window_title(hwnd: int) -> str:
 
 
 def main() -> int:
-    """Manual check (S1.2.2 AC2): launch the first game in a config and describe what was found.
+    """Manual check (S1.2.2 AC2): launch the first game in a config, describe it, close it.
 
     Usage: uv run python -m game_smoke_tester.launcher games.toml
     """
@@ -276,6 +307,9 @@ def main() -> int:
     size = f"{rect.right - rect.left} x {rect.bottom - rect.top}"
     print(f"Process: {psutil.Process(launched.pid).name()} (PID {launched.pid})")
     print(f"Window:  '{window_title(launched.hwnd)}', {size}, handle {launched.hwnd}")
+    input("Check the game's window, then press Enter to close the game ... ")
+    result = close(launched)
+    print(f"Closed:  forced={result.forced}, already exited={result.already_exited}")
     return 0
 
 

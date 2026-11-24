@@ -112,12 +112,12 @@ window, so that it knows what to capture and watch.
 
 **Story:** As the owner, I want the tester to close each game when it's
 done, so that the PC is left as it was.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a running game, when it's closed, then it's asked to close and its process has exited within 15 s.
-- [ ] AC2 [integration] Given a game that ignores the request, when 15 s pass, then its process tree is ended and the result notes it was forced.
-- [ ] AC3 [integration] Given a game that has already exited, when it's closed, then closing succeeds without an error.
+- [x] AC1 [integration] Given a running game, when it's closed, then it's asked to close and its process has exited within 15 s.
+- [x] AC2 [integration] Given a game that ignores the request, when 15 s pass, then its process tree is ended and the result notes it was forced.
+- [x] AC3 [integration] Given a game that has already exited, when it's closed, then closing succeeds without an error.
 
 ### F1.3 — Virtual controller (Phase 1)
 
