@@ -196,12 +196,12 @@ tested where it matters.
 
 **Story:** As the owner, I want a run to stop calling the model once it
 has spent the cap, so that a run can't run up a bill.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
-- [ ] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
-- [ ] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
+- [x] AC1 [unit] Given a cap of $2 and each call's cost from its token usage and the model's price, when spending reaches the cap, then no further calls are made and the game ends as "stopped: cost cap".
+- [x] AC2 [unit] Given no cap in the config, when a run starts, then the $2 default applies.
+- [x] AC3 [unit] Given a run, when it ends, then the run log has the number of calls and the total spend.
 
 #### S1.4.5 — Run log
 

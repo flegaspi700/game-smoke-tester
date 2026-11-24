@@ -13,7 +13,7 @@ from PIL import Image
 
 from game_smoke_tester.agent import Budget, StopSignal, run_agent
 from game_smoke_tester.capture import NoFrame
-from game_smoke_tester.config import GameConfig
+from game_smoke_tester.config import GameConfig, load_config
 from game_smoke_tester.controller import Action
 from game_smoke_tester.run_log import RunLog
 from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decision
@@ -224,3 +224,66 @@ def test_start_is_allowed_while_reaching_gameplay(tmp_path, clock):
     run(tmp_path, game, clock, controller=controller)
 
     assert controller.actions[0] == start
+
+
+# --- S1.4.4 AC1: at the cap, no more calls; the game ends "stopped: cost cap" ---
+
+
+def test_reaching_the_cap_stops_further_model_calls(tmp_path, clock):
+    """S1.4.4 AC1 ($2 cap, $0.40 a call: the 5th call reaches it)"""
+    game = FakeGame(["menu"], cost=0.40)
+    budget = Budget(cap_usd=2.0)
+
+    result, lines = run(tmp_path, game, clock, budget=budget)
+
+    assert result.outcome == "stopped: cost cap"
+    assert len(game.goals) == 5
+    assert budget.exhausted and budget.calls == 5
+    assert lines[-1]["outcome"] == "stopped: cost cap"
+
+
+def test_an_already_spent_budget_makes_no_calls(tmp_path, clock):
+    """S1.4.4 AC1 (edge: a run-wide budget used up by an earlier game)"""
+    budget = Budget(cap_usd=2.0)
+    budget.spend(2.5)
+    game = FakeGame(["menu"])
+
+    result, _ = run(tmp_path, game, clock, budget=budget)
+
+    assert result.outcome == "stopped: cost cap"
+    assert game.goals == []
+
+
+def test_spending_under_the_cap_is_not_exhausted():
+    """S1.4.4 AC1 (edge: just under the cap)"""
+    budget = Budget(cap_usd=2.0)
+    budget.spend(1.99)
+
+    assert not budget.exhausted
+
+
+# --- S1.4.4 AC2: no cap in the config means the $2 default ---
+
+
+def test_no_cap_in_the_config_gives_a_2_dollar_budget(tmp_path):
+    """S1.4.4 AC2"""
+    config = tmp_path / "games.toml"
+    config.write_text('[[games]]\nname = "G"\ncommand = ["g.exe"]\n', encoding="utf-8")
+
+    budget = Budget.for_run(load_config(config))
+
+    assert budget.cap_usd == 2.0
+
+
+# --- S1.4.4 AC3: the run log has the number of calls and the total spend ---
+
+
+def test_result_line_has_the_calls_and_total_spend(tmp_path, clock):
+    """S1.4.4 AC3"""
+    game = FakeGame(["menu", "gameplay", "gameplay"], cost=0.01)
+
+    _, lines = run(tmp_path, game, clock)
+
+    steps = [line for line in lines if line["type"] == "step"]
+    assert lines[-1]["calls"] == len(steps)
+    assert lines[-1]["spent_usd"] == pytest.approx(sum(step["cost_usd"] for step in steps))
