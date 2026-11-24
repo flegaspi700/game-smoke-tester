@@ -54,7 +54,9 @@ def read_pad(index):
 def xinput_index(pad):
     """The pad's XInput user index (0-3). pad.get_index() is ViGEm's bus serial, not this."""
     index = ctypes.c_ulong()
-    err = vcli.vigem_target_x360_get_user_index(pad.vbus.get_busp(), pad._devicep, ctypes.byref(index))
+    err = vcli.vigem_target_x360_get_user_index(
+        pad.vbus.get_busp(), pad._devicep, ctypes.byref(index)
+    )
     if err != 0x20000000:  # VIGEM_ERROR_NONE
         raise RuntimeError(f"vigem_target_x360_get_user_index failed: {err:#x}")
     return index.value
@@ -164,7 +166,8 @@ def main():
                 gone = read_pad(index) is None
                 if gone:
                     break
-            log(f"{'PASS' if gone else 'FAIL'}  pad unplugged (XInput index {index} {'empty' if gone else 'still connected'})")
+            state = "empty" if gone else "still connected"
+            log(f"{'PASS' if gone else 'FAIL'}  pad unplugged (XInput index {index} {state})")
     return 0
 
 

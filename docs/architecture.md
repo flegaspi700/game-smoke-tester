@@ -180,3 +180,5 @@ feature is done.
 | Area | Chosen | Main alternative rejected | Trade-off accepted | Decision |
 |---|---|---|---|---|
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
+| Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
+| Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

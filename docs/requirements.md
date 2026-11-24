@@ -64,7 +64,7 @@ the result is logged in `docs/decisions.md`.
 
 **Story:** Technical — prove a virtual Xbox controller can drive PC Game
 Pass games on this PC before anything is built on it.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [x] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.

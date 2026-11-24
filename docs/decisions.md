@@ -6,6 +6,96 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Formatter, linter and test runner: ruff, pytest, pip-audit
+
+**Status:** Accepted
+
+**Context:** The standard needs a formatter, linter, test runner, coverage
+tool and dependency audit, with their exact commands in `AGENTS.md`.
+Follows from the language choice below.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| `ruff` (format and lint), `pytest` + `pytest-cov`, `pip-audit`, run through uv | One fast tool for format and lint; pytest is the Python default; all on PyPI, active, released 2026 | None that matter here | $0 |
+| `black` + `flake8` + `isort`, `pytest`, `pip-audit` | Long-established | Three tools doing what `ruff` does alone | $0 |
+
+**Decision:** `ruff` 0.17.6 formats and lints (rules E, F, W, I, B, UP,
+SIM; line length 100). `pytest` 9.2.0 runs tests, `pytest-cov` 7.1.0
+measures coverage, `pip-audit` 2.10.1 audits dependencies. All are dev
+dependencies in `pyproject.toml`, locked in `uv.lock`, run with `uv run`.
+
+**Why:** The fewest tools that cover every job.
+
+**Trade-offs accepted:** None worth noting.
+
+**Revisit if:** `ruff`'s formatter disagrees with something the project
+needs.
+
+---
+
+## 2026-11-24 - Language and stack: Python 3.14 with uv, windows-capture for screen capture
+
+**Status:** Accepted
+
+**Context:** The first significant choice of the project (`/stack`). The
+tester glues together a virtual controller, screen capture of a game
+window, a vision model, process and window checks, and a report. The
+controller spike (S1.1.1) already works in Python with `vgamepad`. Nothing
+here needs a browser UI, a game engine or a mobile app.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Python 3.14, managed with uv | The spike already runs in it; every library below has Windows wheels for 3.14; same language as `game-ai-harness`; uv 0.12.15 already on this PC and gives a lock file | Windows APIs only through packages or `ctypes`; `vgamepad` must always build with `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` | $0 |
+| C# / .NET 9 | First-class Windows APIs; official `Anthropic` NuGet SDK; ViGEm client on NuGet; ships as one `.exe` | .NET SDK not installed; the spike would be thrown away; more code for the same result | $0 |
+
+Screen capture, with Python:
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| `windows-capture` 2.0.1 (Windows Graphics Capture) | Captures one window even when it's covered, works with GPU-rendered games (the OBS method) | Callback-based, a little more code; the smallest project of the three (527 GitHub stars) | $0 |
+| `dxcam` 0.3.0 (Desktop Duplication) | Very fast full-screen frames | Captures the screen, not a window: the game must be visible and on top | $0 |
+| `mss` 10.2.0 (GDI) | Simplest, pure Python | Some games capture as black; the window must be on screen and uncovered | $0 |
+
+**Decision:** Python 3.14 (`requires-python >=3.14`, `.python-version`),
+with uv for the environment and the lock file. Libraries, each added by the
+story that first needs it:
+
+| Package | For | Checked |
+|---|---|---|
+| `vgamepad` 0.2.0 | Virtual controller (decision of 2026-11-23) | PyPI: released 2026-10-27, source only; works on 3.14 (S1.1.1) |
+| `windows-capture` 2.0.1 | Capturing the game window | PyPI: released 2026-08-08, a Windows wheel for every Python from 3.9 up; GitHub: MIT, not archived, last push 2026-11-14 |
+| `anthropic` 2.13.0 | The vision model (Claude) | PyPI: released 2026-11-23, official SDK (`anthropics/anthropic-sdk-python`) |
+| `psutil` 7.2.2 | Finding and ending game processes | PyPI: released 2026-01-28, 3.14 Windows wheels |
+| `numpy` 2.5.5, `pillow` 13.0.0 | Image handling; freeze and black-screen checks | PyPI: released 2026-11-15 and 2026-10-16, 3.14 Windows wheels |
+
+Checked against the PyPI JSON API (version, release date, Windows wheels)
+and the GitHub API (licence, archived, last push) on 2026-11-24.
+
+Not settled here, each to get its own entry in its feature's design: the
+Claude model (F1.4, it sets the cost per run), frame timing (F2.2, likely
+PresentMon), video encoding (F3.1, likely ffmpeg), and the stand-in game's
+library (likely `pygame-ce`).
+
+**Why:** The simplest path to the demo: it builds on a spike that already
+works, and every library it needs exists and is maintained. `windows-capture`
+is the only capture option that reliably captures one window.
+
+**Trade-offs accepted:** Windows APIs through third-party packages and
+`ctypes` rather than directly. `windows-capture` is the least-used of the
+three capture libraries; `mss` is the fallback. `pyproject.toml` sets the
+`vgamepad` skip variable through uv's `extra-build-variables`, but that is
+unproven until `vgamepad` is first added, so the variable is also set in the
+shell then.
+
+**Revisit if:** `windows-capture` can't capture a test game, or a needed
+Windows API has no usable Python route.
+
+---
+
 ## 2026-11-24 - Controller spike result: keep ViGEmBus and vgamepad
 
 **Status:** Accepted

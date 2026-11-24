@@ -1,0 +1,38 @@
+[project]
+name = "game-smoke-tester"
+version = "0.1.0"
+description = "AI agent that smoke-tests PC Game Pass games: launch, play briefly, report crashes, freezes and frame drops."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+# An app, not a library: run from the repo root, no build step.
+package = false
+
+[tool.uv.extra-build-variables]
+# vgamepad's setup.py otherwise launches its bundled ViGEmBus 1.17 installer
+# (decisions 2026-11-23). ViGEmBus 1.22.0 is already installed.
+vgamepad = { VGAMEPAD_SKIP_VIGEMBUS_INSTALL = "true" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["game_smoke_tester"]
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
