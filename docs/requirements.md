@@ -452,20 +452,20 @@ record them; changed 2026-11-24.)
 
 **Story:** As the owner, I want one verdict per game, so that I can see
 at a glance whether it runs well.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
-- [ ] AC2 [unit] Given only frame-drop, stutter or black-screen issues, when the verdict is worked out, then it's Warning.
-- [ ] AC3 [unit] Given gameplay wasn't reached, or the game stopped for the cost cap, an agent error or the user, with no Fail issue, when the verdict is worked out, then it's Inconclusive with the reason.
-- [ ] AC4 [unit] Given gameplay was reached and played for the full time with no issues, when the verdict is worked out, then it's Pass.
-- [ ] AC5 [unit] Given an empty run log or one with no result line, when the verdict is worked out, then it's Inconclusive, "run incomplete".
+- [x] AC1 [unit] Given a run log with a crash, hang or freeze, when the verdict is worked out, then it's Fail.
+- [x] AC2 [unit] Given only frame-drop, stutter or black-screen issues, when the verdict is worked out, then it's Warning.
+- [x] AC3 [unit] Given gameplay wasn't reached, or the game stopped for the cost cap, an agent error or the user, with no Fail issue, when the verdict is worked out, then it's Inconclusive with the reason.
+- [x] AC4 [unit] Given gameplay was reached and played for the full time with no issues, when the verdict is worked out, then it's Pass.
+- [x] AC5 [unit] Given an empty run log or one with no result line, when the verdict is worked out, then it's Inconclusive, "run incomplete".
 
 #### S3.2.2 — Report page
 
 **Story:** As the owner, I want a report page per run, so that I can show
 the results and the evidence together.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
