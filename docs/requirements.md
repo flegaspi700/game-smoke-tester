@@ -482,7 +482,7 @@ works.
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).
-- [ ] AC2 [integration] Given a run log with 500 agent steps, when the report is built, then it's built in under 1 s and every thumbnail loads lazily. (Changed 2026-11-24: the browser timing is AC3.)
+- [x] AC2 [integration] Given a run log with 500 agent steps, when the report is built, then it's built in under 1 s and every thumbnail loads lazily. (Changed 2026-11-24: the browser timing is AC3.)
 - [ ] AC3 [manual] Given that report, when it's opened in a browser, then it's usable within 3 s.
 
 ### F3.3 — Results across games (Phase 2)
