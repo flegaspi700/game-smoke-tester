@@ -98,11 +98,11 @@ file, so that a run tests exactly those games.
 
 **Story:** As the owner, I want the tester to start a game and find its
 window, so that it knows what to capture and watch.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [x] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
-- [ ] AC2 [manual] Given the Phase 1 game's launch target, when it's launched, then the window found is the game's own, not a launcher's or splash screen's.
+- [x] AC2 [manual] Given the Phase 1 game's launch target, when it's launched, then the window found is the game's own, not a launcher's or splash screen's.
 - [x] AC3 [integration] Given a launch target that doesn't exist, or a program that shows no window before the timeout, when it's launched, then launching fails with the reason and no process it started is left running.
 
 **Notes:** Builds the first version of the stand-in game
