@@ -1,0 +1,81 @@
+"""The stand-in game: a small pygame-ce window that tests launch, watch and close.
+
+Tests start it through the launcher (game_smoke_tester/launcher.py) instead of
+a real game, and its options make it misbehave on demand. Later features add
+options (controller input, frame rate, freezing, going black).
+Decision: 2026-11-24, stand-in game. Built for S1.2.2.
+
+Options:
+    --window-delay S   wait S seconds before opening the window
+    --no-window        never open a window; just keep running
+    --ignore-close     ignore requests to close the window
+    --exit-after S     exit by itself after S seconds (exit code 3)
+    --via-helper       start a copy of itself without this option, then exit,
+                       the way GameLaunchHelper.exe starts a Game Pass game
+    --tag TEXT         ignored; lets a test find its own processes
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+WINDOW_SIZE = (800, 600)
+FRAMES_PER_SECOND = 60
+EXIT_CODE_BY_ITSELF = 3
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Stand-in game for tests.")
+    parser.add_argument("--window-delay", type=float, default=0.0)
+    parser.add_argument("--no-window", action="store_true")
+    parser.add_argument("--ignore-close", action="store_true")
+    parser.add_argument("--exit-after", type=float, default=None)
+    parser.add_argument("--via-helper", action="store_true")
+    parser.add_argument("--tag", default="")
+    args = parser.parse_args()
+
+    if args.via_helper:
+        game_args = [arg for arg in sys.argv[1:] if arg != "--via-helper"]
+        subprocess.Popen([sys.executable, __file__, *game_args])
+        return 0
+
+    started = time.monotonic()
+
+    def time_to_exit() -> bool:
+        return args.exit_after is not None and time.monotonic() - started >= args.exit_after
+
+    if args.no_window:
+        while not time_to_exit():
+            time.sleep(0.1)
+        return EXIT_CODE_BY_ITSELF
+
+    while time.monotonic() - started < args.window_delay:
+        if time_to_exit():
+            return EXIT_CODE_BY_ITSELF
+        time.sleep(0.05)
+
+    os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
+    import pygame
+
+    pygame.init()
+    screen = pygame.display.set_mode(WINDOW_SIZE)
+    pygame.display.set_caption("Stand-in game")
+    clock = pygame.time.Clock()
+    try:
+        while True:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT and not args.ignore_close:
+                    return 0
+            if time_to_exit():
+                return EXIT_CODE_BY_ITSELF
+            screen.fill((30, 60, 90))
+            pygame.display.flip()
+            clock.tick(FRAMES_PER_SECOND)
+    finally:
+        pygame.quit()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

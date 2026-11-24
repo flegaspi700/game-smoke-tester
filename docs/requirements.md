@@ -101,9 +101,9 @@ window, so that it knows what to capture and watch.
 **Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
+- [x] AC1 [integration] Given the stand-in game's launch target, when it's launched, then its process and main window are returned within the launch timeout (default 120 s).
 - [ ] AC2 [manual] Given the Phase 1 game's launch target, when it's launched, then the window found is the game's own, not a launcher's or splash screen's.
-- [ ] AC3 [integration] Given a launch target that doesn't exist, or a program that shows no window before the timeout, when it's launched, then launching fails with the reason and no process it started is left running.
+- [x] AC3 [integration] Given a launch target that doesn't exist, or a program that shows no window before the timeout, when it's launched, then launching fails with the reason and no process it started is left running.
 
 **Notes:** Builds the first version of the stand-in game
 (`tests/stand_in_game.py`).
