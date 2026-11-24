@@ -10,8 +10,6 @@ import sys
 import time
 from pathlib import Path
 
-import pytest
-
 from game_smoke_tester.capture import NoFrame, WindowCapture
 from game_smoke_tester.config import GameConfig
 from game_smoke_tester.launcher import close, launch
@@ -26,7 +24,6 @@ def looks_red(image) -> bool:
     return red > 150 and green < 90 and blue < 90
 
 
-@pytest.mark.xfail(reason="F3.1 in progress: passes once S3.1.1 is done", strict=True)
 def test_video_covers_the_session_and_lines_up_with_the_run_log(tmp_path):
     """F3.1 Done when: after a run against the stand-in game, the run folder holds a
     playable video of the whole session and a run log whose times line up with it

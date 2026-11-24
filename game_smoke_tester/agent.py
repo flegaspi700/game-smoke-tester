@@ -87,12 +87,16 @@ def run_agent(
     stop: StopSignal,
     decider: Decider,
     clock: Callable[[], float] = time.monotonic,
+    started: float | None = None,
+    result_extra: dict | None = None,
 ) -> AgentResult:
     """Run the step loop for game until it ends; writes the steps and a result line.
 
     Screenshots are saved next to the run log as step_0001.jpg, step_0002.jpg...
+    started is the clock() value step times count from (the video's start,
+    F3.1); now if not given. result_extra is added to the result line.
     """
-    started = clock()
+    started = clock() if started is None else started
     goal = "reach gameplay"
     gameplay_readings = 0
     reached_after: float | None = None
@@ -160,6 +164,7 @@ def run_agent(
     details = {"reached_gameplay_after_s": reached_after, "played_s": played_s}
     if error:
         details["error"] = error
+    details.update(result_extra or {})
     run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd, **details)
     return result
 

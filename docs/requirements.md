@@ -426,13 +426,13 @@ give or take 1 s).
 
 **Story:** As the owner, I want a video of each game session, so that I
 can check what the report says.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
-- [ ] AC2 [integration] Given the window closes mid-recording, when the recording stops, then the video up to that point is kept and plays.
-- [ ] AC3 [integration] Given the video encoder is missing, when the run starts, then the run carries on without video, and the game's result line says why. (Changed 2026-11-24: the report shows it through S3.2.2 AC3.)
-- [ ] AC4 [e2e] Given the run command runs the stand-in game, when it finishes, then the game's folder holds `video.mp4` covering the session. (Added 2026-11-24 from F1.5.)
+- [x] AC1 [integration] Given a game window, when it's recorded for 30 s, then an MP4 of 30 s (give or take 1 s) at up to 1080p plays in a standard player.
+- [x] AC2 [integration] Given the window closes mid-recording, when the recording stops, then the video up to that point is kept and plays.
+- [x] AC3 [integration] Given the video encoder is missing, when the run starts, then the run carries on without video, and the game's result line says why. (Changed 2026-11-24: the report shows it through S3.2.2 AC3.)
+- [x] AC4 [e2e] Given the run command runs the stand-in game, when it finishes, then the game's folder holds `video.mp4` covering the session. (Added 2026-11-24 from F1.5.)
 
 #### S3.1.2 — Run log
 

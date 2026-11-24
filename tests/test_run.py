@@ -3,7 +3,7 @@
 main() is called in-process with a fake model (decisions 2026-11-24, run
 command); the stand-in game, window capture, virtual pad and run folder are
 real. Keep games closed while these run: the virtual pad plugs in. Built
-for S1.5.1 and S1.5.2.
+for S1.5.1 and S1.5.2; S3.1.1 AC4 (the video).
 """
 
 import time
@@ -19,6 +19,7 @@ from tests.run_helpers import (
     tagged_still_running,
     write_config,
 )
+from tests.video_helpers import read_video
 from tests.xinput import connected_slots
 
 KEY = "AIza-test-key-not-real-456"
@@ -178,3 +179,21 @@ def test_unexpected_error_mid_run_cleans_up_and_records_the_error(tmp_path, tag,
     ).read_text(encoding="utf-8")
     assert tagged_still_running(tag) == []
     assert pads_back_to(before)
+
+
+# --- S3.1.1 AC4: the run command leaves the game's video ---
+
+
+def test_run_leaves_a_video_covering_the_session(tmp_path, tag, key):
+    """S3.1.1 AC4"""
+    runs = tmp_path / "runs"
+
+    code = main([str(write_config(tmp_path, tag))], make_decider=FakeDecider, runs_dir=runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    result = game_log(run_folder)[-1]
+    assert result["video"] == "video.mp4"
+    session_s = result["reached_gameplay_after_s"] + result["played_s"]
+    video = read_video(run_folder / "1-stand-in-game" / "video.mp4")
+    assert abs(video.duration_s - session_s) <= 1, (video.duration_s, session_s)

@@ -3,7 +3,7 @@
 Tests start it through the launcher (game_smoke_tester/launcher.py) instead of
 a real game, and its options make it misbehave on demand. Later features add
 options (controller input, frame rate, freezing, going black).
-Decision: 2026-11-24, stand-in game. Built for S1.2.2.
+Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1.
 
 Options:
     --window-delay S   wait S seconds before opening the window
@@ -13,6 +13,7 @@ Options:
     --via-helper       start a copy of itself without this option, then exit,
                        the way GameLaunchHelper.exe starts a Game Pass game
     --tag TEXT         ignored; lets a test find its own processes
+    --flash-after S    turn the window red S seconds after it opens (a visible event)
 """
 
 import argparse
@@ -22,6 +23,8 @@ import sys
 import time
 
 WINDOW_SIZE = (800, 600)
+BLUE = (30, 60, 90)
+RED = (200, 30, 30)
 FRAMES_PER_SECOND = 60
 EXIT_CODE_BY_ITSELF = 3
 
@@ -34,6 +37,7 @@ def main() -> int:
     parser.add_argument("--exit-after", type=float, default=None)
     parser.add_argument("--via-helper", action="store_true")
     parser.add_argument("--tag", default="")
+    parser.add_argument("--flash-after", type=float, default=None)
     args = parser.parse_args()
 
     if args.via_helper:
@@ -63,6 +67,7 @@ def main() -> int:
     screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("Stand-in game")
     clock = pygame.time.Clock()
+    opened = time.monotonic()
     try:
         while True:
             for event in pygame.event.get():
@@ -70,7 +75,10 @@ def main() -> int:
                     return 0
             if time_to_exit():
                 return EXIT_CODE_BY_ITSELF
-            screen.fill((30, 60, 90))
+            flashing = (
+                args.flash_after is not None and time.monotonic() - opened >= args.flash_after
+            )
+            screen.fill(RED if flashing else BLUE)
             pygame.display.flip()
             clock.tick(FRAMES_PER_SECOND)
     finally:

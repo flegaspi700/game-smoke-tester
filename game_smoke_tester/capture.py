@@ -8,7 +8,7 @@ grab() crops it to the window's content area (no title bar or borders) and
 scales it down for the model. A minimised or closed window gives a NoFrame
 with the reason instead of an error. Design: docs/design/F1.4.md.
 
-Built for S1.4.1.
+Built for S1.4.1; latest_content() and 30 frames a second for S3.1.1.
 """
 
 import contextlib
@@ -22,7 +22,7 @@ from PIL import Image
 from windows_capture import WindowsCapture
 
 DEFAULT_MAX_WIDTH = 1024
-FRAME_INTERVAL_MS = 100  # about 10 frames a second: plenty for one step every few seconds
+FRAME_INTERVAL_MS = 33  # about 30 frames a second, for the video (F3.1)
 FIRST_FRAME_WAIT_S = 2
 DWMWA_EXTENDED_FRAME_BOUNDS = 9
 PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
@@ -99,6 +99,18 @@ class WindowCapture:
 
     def grab(self) -> Image.Image | NoFrame:
         """The window's content area as an RGB image at most max_width wide, or a NoFrame."""
+        pixels = self.latest_content()
+        if isinstance(pixels, NoFrame):
+            return pixels
+        rgb = numpy.ascontiguousarray(pixels[:, :, 2::-1])  # BGRA -> RGB
+        return scale_down(Image.fromarray(rgb, "RGB"), self.max_width)
+
+    def latest_content(self) -> numpy.ndarray | NoFrame:
+        """The latest frame's content area at full size, as BGRA pixels, or a NoFrame.
+
+        The recorder (recorder.py) calls it 30 times a second. Waits up to
+        FIRST_FRAME_WAIT_S for the first frame.
+        """
         if self._failure:
             return NoFrame(self._failure)
         if self._closed or not user32.IsWindow(self.hwnd):
@@ -109,11 +121,11 @@ class WindowCapture:
             return NoFrame("no frame yet")
         with self._lock:
             frame = self._latest
-        return scale_down(crop_to_content(frame, self.hwnd), self.max_width)
+        return content_pixels(frame, self.hwnd)
 
 
-def crop_to_content(frame: numpy.ndarray, hwnd: int) -> Image.Image:
-    """Cut the title bar and borders off a BGRA window frame; returns an RGB image.
+def content_pixels(frame: numpy.ndarray, hwnd: int) -> numpy.ndarray:
+    """Cut the title bar and borders off a BGRA window frame; returns the BGRA content area.
 
     A window capture covers the window's visible bounds. The content (client)
     area's offset inside them is measured in physical pixels, like the frame,
@@ -125,8 +137,7 @@ def crop_to_content(frame: numpy.ndarray, hwnd: int) -> Image.Image:
     left, top = max(left, 0), max(top, 0)
     if right <= left or bottom <= top:  # couldn't measure: keep the whole frame
         left, top, right, bottom = 0, 0, frame_width, frame_height
-    rgb = numpy.ascontiguousarray(frame[top:bottom, left:right, 2::-1])  # BGRA -> RGB
-    return Image.fromarray(rgb, "RGB")
+    return frame[top:bottom, left:right]
 
 
 def content_box(hwnd: int) -> tuple[int, int, int, int]:
