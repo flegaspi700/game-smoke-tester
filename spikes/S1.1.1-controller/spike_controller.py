@@ -18,6 +18,7 @@ import time
 from ctypes import wintypes
 
 import vgamepad as vg
+import vgamepad.win.vigem_client as vcli
 
 ERROR_DEVICE_NOT_CONNECTED = 1167
 COUNTDOWN_S = 10
@@ -50,6 +51,15 @@ def read_pad(index):
     return state.Gamepad
 
 
+def xinput_index(pad):
+    """The pad's XInput user index (0-3). pad.get_index() is ViGEm's bus serial, not this."""
+    index = ctypes.c_ulong()
+    err = vcli.vigem_target_x360_get_user_index(pad.vbus.get_busp(), pad._devicep, ctypes.byref(index))
+    if err != 0x20000000:  # VIGEM_ERROR_NONE
+        raise RuntimeError(f"vigem_target_x360_get_user_index failed: {err:#x}")
+    return index.value
+
+
 def log(message):
     print(f"{time.strftime('%H:%M:%S')}  {message}", flush=True)
 
@@ -73,7 +83,7 @@ def stick(pad, x, y, hold_s):
 def check(pad):
     """Read the pad back through XInput: plugged in, A pressed, stick up, all released."""
     time.sleep(0.5)  # give Windows a moment to enumerate the new pad
-    index = pad.get_index()
+    index = xinput_index(pad)
     results = {"pad visible to XInput": read_pad(index) is not None}
 
     pad.press_button(button=vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
@@ -107,15 +117,19 @@ def menu(pad):
     time.sleep(COUNTDOWN_S)
     steps = [
         ("press A (title screen: 'press any button')", lambda: tap(pad, B.XUSB_GAMEPAD_A)),
-        ("wait 3 s", lambda: time.sleep(3)),
-        ("D-pad down", lambda: tap(pad, B.XUSB_GAMEPAD_DPAD_DOWN)),
-        ("wait 1 s", lambda: time.sleep(1)),
-        ("D-pad down", lambda: tap(pad, B.XUSB_GAMEPAD_DPAD_DOWN)),
-        ("wait 1 s", lambda: time.sleep(1)),
-        ("left stick up for 0.3 s", lambda: stick(pad, 0.0, 1.0, 0.3)),
-        ("wait 1 s", lambda: time.sleep(1)),
+        ("wait 6 s (let the next screen finish appearing)", lambda: time.sleep(6)),
         ("left stick down for 0.3 s", lambda: stick(pad, 0.0, -1.0, 0.3)),
-        ("wait 1 s", lambda: time.sleep(1)),
+        ("wait 2 s", lambda: time.sleep(2)),
+        ("left stick up for 0.3 s", lambda: stick(pad, 0.0, 1.0, 0.3)),
+        ("wait 2 s", lambda: time.sleep(2)),
+        ("left stick right for 0.3 s", lambda: stick(pad, 1.0, 0.0, 0.3)),
+        ("wait 2 s", lambda: time.sleep(2)),
+        ("left stick left for 0.3 s", lambda: stick(pad, -1.0, 0.0, 0.3)),
+        ("wait 2 s", lambda: time.sleep(2)),
+        ("D-pad right", lambda: tap(pad, B.XUSB_GAMEPAD_DPAD_RIGHT)),
+        ("wait 2 s", lambda: time.sleep(2)),
+        ("D-pad left", lambda: tap(pad, B.XUSB_GAMEPAD_DPAD_LEFT)),
+        ("wait 2 s", lambda: time.sleep(2)),
         ("press B (back out, if a submenu opened)", lambda: tap(pad, B.XUSB_GAMEPAD_B)),
     ]
     for name, action in steps:
@@ -132,7 +146,7 @@ def main():
     pad = vg.VX360Gamepad()
     index = None
     try:
-        index = pad.get_index()
+        index = xinput_index(pad)
         if mode == "check":
             check(pad)
         else:
@@ -144,9 +158,12 @@ def main():
         pad.update()
         del pad  # vgamepad unplugs the pad when the object is freed
         gc.collect()
-        time.sleep(0.5)
         if index is not None:
-            gone = read_pad(index) is None
+            for _ in range(30):  # unplugging can take over 0.5 s: poll for up to 3 s
+                time.sleep(0.1)
+                gone = read_pad(index) is None
+                if gone:
+                    break
             log(f"{'PASS' if gone else 'FAIL'}  pad unplugged (XInput index {index} {'empty' if gone else 'still connected'})")
     return 0
 

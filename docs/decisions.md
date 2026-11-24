@@ -6,6 +6,43 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - Controller spike result: keep ViGEmBus and vgamepad
+
+**Status:** Accepted
+
+**Context:** S1.1.1 tested the 2026-11-23 decision on this PC against
+South of Midnight (results in `docs/manual-tests.md`).
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Keep ViGEmBus 1.22.0 + `vgamepad` 0.2.0 | Proven here: A, B, left stick and D-pad all reached the game, with or without window focus; the pad unplugs cleanly, including on Ctrl+C | Same trade-offs as 2026-11-23 | $0 |
+| Switch to VIIPER | Maintained, no custom kernel driver | Nothing wrong with the current choice to fix; more setup | $0 |
+
+**Decision:** Keep ViGEmBus 1.22.0 with `vgamepad` 0.2.0. The approach
+works; go on to `/stack`.
+
+**Why:** Input reaches a Game Pass game, which is what the spike had to
+show.
+
+**Trade-offs accepted:** Only one game tested (the owner narrowed S1.1.1
+AC2 to one game; a second can be tried later). Lessons the product must
+handle:
+- The first virtual pad on a PC can fail with
+  `VIGEM_ERROR_TARGET_NOT_PLUGGED_IN` while Windows sets up its Xbox 360
+  driver: retry the plug-in.
+- `pad.get_index()` is ViGEm's bus serial, not the XInput slot: use
+  `vigem_target_x360_get_user_index`.
+- Unplugging can take over 0.5 s: poll before checking it's gone.
+- Unplugging while the game runs makes it show "reconnect game
+  controller": keep the pad plugged in until the game has closed.
+
+**Revisit if:** the second game doesn't respond, or as in the 2026-11-23
+entry.
+
+---
+
 ## 2026-11-23 - Virtual Xbox controller: ViGEmBus, driven from Python with vgamepad
 
 **Status:** Accepted

@@ -6,6 +6,24 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-24 — Chose this project as the priority; CLAUDE.md and installer notes
+
+**Worked on:** S1.1.1 (setup only), project priorities
+**Time spent:** 0.5h
+**Changed:**
+- Priorities: compared `game-ai-harness`, `game-studio` and this project. The owner chose to prioritise this one (after making the finished harness showable): it's the easiest to demo, and the controller spike is a cheap go/no-go. If the spike fails, `game-studio` moves up instead.
+- `CLAUDE.md` — new, one line `@AGENTS.md`, so Claude Code sessions load the project rules (same setup as the harness and studio repos).
+- `AGENTS.md` — the Project-specific notes placeholder replaced with the installer rule from the 2026-11-23 driver incident and the `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` install note. Before this, the rule lived only in `docs/decisions.md`.
+- Both committed and pushed on `feature/S1.1.1-controller-spike` (`a96de44`).
+
+**Stopped at:** On `feature/S1.1.1-controller-spike`, pushed. The 2026-11-23 work is in the `99b9887` wip commit. `vgamepad` is still not installed and the spike script has never been run. No PR yet.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester`. With the owner's go-ahead, create a venv in the scratch folder, install `vgamepad==0.2.0` with `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` (watch for msiexec), run `python spikes/S1.1.1-controller/spike_controller.py check`, then `menu` with South of Midnight at its title screen, then the second game. Record S1.1.1 AC1-AC3 in `docs/manual-tests.md`.
+**Open questions:**
+- Go-ahead to install `vgamepad`.
+- Second spike game: Hollow Knight: Silksong (suggested), Path of Exile 2 (online-only with anti-cheat, not on Game Pass), or South of Midnight alone for now.
+
+---
+
 ## 2026-11-23 — Breakdown, architecture draft, controller spike started
 
 **Worked on:** Breakdown (phases 1-2), architecture draft, S1.1.1

@@ -67,13 +67,14 @@ Pass games on this PC before anything is built on it.
 **Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.
-- [ ] AC2 [manual] Given two different installed Game Pass games, when the same script runs against each, then the result for each (works, partly, doesn't) is recorded, including whether the game window needs focus.
-- [ ] AC3 [manual] Given the script ends or is stopped with Ctrl+C, when Windows' Game Controllers list (`joy.cpl`) is checked, then the virtual controller is gone.
+- [x] AC1 [manual] Given a script has plugged in a virtual controller and an installed offline Game Pass game is at its title screen, when the script presses A and pushes the left stick, then the game responds (the highlight moves or the screen advances); recorded with the game's name in `docs/manual-tests.md`.
+- [x] AC2 [manual] Given an installed Game Pass game, when the script runs against it once with the game window focused and once without, then the result for each (works, partly, doesn't) is recorded. (Changed from two games on 2026-11-24, owner's call: South of Midnight only for now.)
+- [x] AC3 [manual] Given the script ends or is stopped with Ctrl+C, when Windows' Game Controllers list (`joy.cpl`) is checked, then the virtual controller is gone.
 
 **Notes:** Throwaway code. The controller driver is a new dependency:
 logged decision first. If input doesn't reach games, revisit the decision
-of 2026-11-23. The result feeds `/stack`.
+of 2026-11-23. The result feeds `/stack`. A second game can be tried
+later with the same script, if a run turns one up.
 
 ### F1.2 — Launch and close games (Phase 1)
 
