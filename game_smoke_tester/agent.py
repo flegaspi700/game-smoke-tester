@@ -14,28 +14,16 @@ Built for S1.4.3 and S1.4.4.
 """
 
 import logging
-import os
-import platform
-import sys
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
 from game_smoke_tester.capture import NoFrame, WindowCapture
-from game_smoke_tester.config import GameConfig, RunConfig, load_config
+from game_smoke_tester.config import GameConfig, RunConfig
 from game_smoke_tester.controller import Action, Controller
-from game_smoke_tester.launcher import close, launch
 from game_smoke_tester.run_log import RunLog
-from game_smoke_tester.vision import (
-    API_KEY_VARIABLE,
-    MODEL,
-    SAFE_DEFAULT,
-    AgentError,
-    Decider,
-    Step,
-)
+from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decider, Step
 
 GAMEPLAY_READINGS_NEEDED = 2
 REFUSED_WHILE_PLAYING = {"start", "back"}
@@ -178,59 +166,3 @@ def run_agent(
 
 def is_refused_while_playing(action: Action) -> bool:
     return action.kind in ("press", "hold") and action.button in REFUSED_WHILE_PLAYING
-
-
-def main() -> int:
-    """Manual check (F1.4 Done when): run the agent on the first game in a config.
-
-    Usage: uv run --env-file .env python -m game_smoke_tester.agent games.toml
-    Plugs the controller in, launches the game, runs the agent, then closes the
-    game. The run folder (runs/<time>-<game>/) gets the run log and screenshots.
-    The run command (F1.5) replaces this.
-    """
-    if len(sys.argv) != 2:
-        print(main.__doc__)
-        return 2
-    if not os.environ.get(API_KEY_VARIABLE):
-        print(f"{API_KEY_VARIABLE} isn't set: use uv run --env-file .env ...")
-        return 2
-    config = load_config(Path(sys.argv[1]))
-    game = config.games[0]
-    slug = "".join(c if c.isalnum() else "-" for c in game.name.lower()).strip("-")
-    run_folder = Path("runs") / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}"
-    run_folder.mkdir(parents=True)
-    budget = Budget.for_run(config)
-    settings = {
-        "play_time_min": game.play_time_min,
-        "menu_timeout_min": game.menu_timeout_min,
-        "cost_cap_usd": budget.cap_usd,
-        "model": MODEL,
-    }
-
-    print(f"Run folder: {run_folder}")
-    with Controller() as controller:  # plugged in before the game starts (F1.3 design)
-        print(f"Launching {game.name} ...")
-        launched = launch(game)
-        try:
-            with (
-                WindowCapture(launched.hwnd) as capture,
-                RunLog(run_folder / "run_log.jsonl") as run_log,
-            ):
-                run_log.meta(game.name, settings, {"python": platform.python_version()})
-                print("Agent running: Ctrl+C stops it.")
-                result = run_agent(
-                    game, capture, controller, budget, run_log, StopSignal(), Decider()
-                )
-        finally:
-            close(launched)
-
-    reached = (
-        f"{result.reached_gameplay_after_s:.0f} s" if result.reached_gameplay_after_s else "no"
-    )
-    print(f"Outcome: {result.outcome}; reached gameplay: {reached}; played {result.played_s:.0f} s")
-    print(f"Model calls: {budget.calls}, spent ${budget.spent_usd:.3f} (cap ${budget.cap_usd:.2f})")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

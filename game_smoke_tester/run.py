@@ -1,0 +1,217 @@
+"""The run command: one command runs the whole test for the games in a config.
+
+`uv run --env-file .env python -m game_smoke_tester games.toml` (see
+__main__.py). Checks the config and the API key before creating anything,
+makes the run folder (runs/<time>/, with tester.log), plugs the controller in
+once for the run, and runs the first game in its own folder: launch, capture,
+agent (F1.4), always close. Every way a game ends writes its result line.
+Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
+Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
+
+Built for S1.5.1 and S1.5.2.
+"""
+
+import argparse
+import logging
+import os
+import platform
+import re
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from game_smoke_tester import __version__
+from game_smoke_tester.agent import Budget, StopSignal, run_agent
+from game_smoke_tester.capture import WindowCapture
+from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
+from game_smoke_tester.controller import Controller, ControllerError
+from game_smoke_tester.launcher import LaunchError, close, launch
+from game_smoke_tester.run_log import REDACTED, RunLog
+from game_smoke_tester.vision import API_KEY_VARIABLE, MODEL, Decider
+
+EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
+RUNS_DIR = Path("runs")
+
+log = logging.getLogger("game_smoke_tester")
+
+
+class RedactingFormatter(logging.Formatter):
+    """A formatter that replaces the API key wherever it appears, tracebacks included."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        secret = os.environ.get(API_KEY_VARIABLE)
+        return text.replace(secret, REDACTED) if secret else text
+
+
+def main(
+    argv: list[str],
+    make_decider: Callable[[], Decider] = Decider,
+    runs_dir: Path = RUNS_DIR,
+) -> int:
+    """Run the games in the config named in argv; returns the exit code.
+
+    make_decider and runs_dir are for the end-to-end tests: a fake model and
+    a temporary runs folder.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m game_smoke_tester",
+        description="Smoke-test the PC Game Pass games listed in a config.",
+    )
+    parser.add_argument("config", type=Path, help="the games config, e.g. games.toml")
+    args = parser.parse_args(argv)
+
+    console = attach_handler(logging.StreamHandler(), logging.INFO, "%(asctime)s %(message)s")
+    try:
+        try:
+            config = load_config(args.config)
+        except ConfigError as error:
+            log.error("Bad config: %s", error)
+            return EXIT_FAILED
+        if not os.environ.get(API_KEY_VARIABLE):
+            log.error(
+                "%s isn't set: put it in .env and run "
+                "`uv run --env-file .env python -m game_smoke_tester %s`",
+                API_KEY_VARIABLE,
+                args.config,
+            )
+            return EXIT_FAILED
+
+        run_folder = make_run_folder(runs_dir)
+        file_log = attach_handler(
+            logging.FileHandler(run_folder / "tester.log", encoding="utf-8"),
+            logging.DEBUG,
+            "%(asctime)s %(levelname)s %(name)s: %(message)s",
+        )
+        try:
+            return run(config, run_folder, make_decider)
+        finally:
+            detach_handler(file_log)
+    finally:
+        detach_handler(console)
+
+
+def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]) -> int:
+    """Plug the controller in, run the first game, and report the spend. Returns the exit code."""
+    log.info("Run folder: %s", run_folder)
+    if len(config.games) > 1:
+        log.warning(
+            "%d games listed: only the first runs until multi-game runs (F1.6)", len(config.games)
+        )
+    budget = Budget.for_run(config)
+    try:
+        with Controller() as controller:  # once per run, before any game starts (F1.3)
+            outcome = run_game(1, config.games[0], run_folder, controller, budget, make_decider)
+    except ControllerError as error:
+        log.error("%s", error)
+        return EXIT_FAILED
+    except KeyboardInterrupt:
+        log.warning("Stopped with Ctrl+C: game closed, controller unplugged")
+        return EXIT_STOPPED
+    finally:
+        log.info(
+            "Model calls: %d, spent $%.3f (cap $%.2f)",
+            budget.calls,
+            budget.spent_usd,
+            budget.cap_usd,
+        )
+    return EXIT_FAILED if outcome == "tester error" else EXIT_OK
+
+
+def run_game(
+    number: int,
+    game: GameConfig,
+    run_folder: Path,
+    controller: Controller,
+    budget: Budget,
+    make_decider: Callable[[], Decider],
+) -> str:
+    """Launch, play and close one game in its own folder; returns its outcome.
+
+    However the game ends, it's closed and its result line written: Ctrl+C
+    ("stopped by user") is then re-raised; any other error is logged with its
+    traceback and returned as "tester error".
+    """
+    folder = run_folder / f"{number}-{slug(game.name)}"
+    folder.mkdir()
+    with RunLog(folder / "run_log.jsonl") as run_log:
+        run_log.meta(game.name, settings(game, budget), versions())
+        log.info("Launching %s", game.name)
+        try:
+            launched = launch(game)
+        except LaunchError as error:
+            outcome = f"didn't launch: {error}"
+            log.warning("%s", outcome)
+            run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd)
+            return outcome
+        try:
+            with WindowCapture(launched.hwnd) as capture:
+                log.info("Agent playing %s", game.name)
+                outcome = run_agent(
+                    game, capture, controller, budget, run_log, StopSignal(), make_decider()
+                ).outcome
+        except KeyboardInterrupt:
+            log.warning("Ctrl+C: stopping %s", game.name)
+            run_log.result(
+                outcome="stopped by user", calls=budget.calls, spent_usd=budget.spent_usd
+            )
+            raise
+        except Exception as error:
+            outcome = "tester error"
+            log.exception("Tester error while running %s", game.name)
+            run_log.result(
+                outcome=outcome,
+                calls=budget.calls,
+                spent_usd=budget.spent_usd,
+                error=f"{type(error).__name__}: {error}",
+            )
+        finally:
+            log.info("Closing %s", game.name)
+            closed = close(launched)
+            if closed.forced:
+                log.warning("%s ignored the close request: ended it after 15 s", game.name)
+            controller.release_all()
+    log.info("%s: %s", game.name, outcome)
+    return outcome
+
+
+def settings(game: GameConfig, budget: Budget) -> dict:
+    return {
+        "play_time_min": game.play_time_min,
+        "menu_timeout_min": game.menu_timeout_min,
+        "cost_cap_usd": budget.cap_usd,
+        "model": MODEL,
+    }
+
+
+def versions() -> dict:
+    return {"tester": __version__, "python": platform.python_version()}
+
+
+def slug(name: str) -> str:
+    """A folder-safe version of a game's name: "South of Midnight" -> "south-of-midnight"."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "game"
+
+
+def make_run_folder(runs_dir: Path) -> Path:
+    """runs_dir/<YYYYMMDD-HHMMSS>, with -2, -3... if a run started in the same second."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    folder, n = runs_dir / stamp, 1
+    while folder.exists():
+        n += 1
+        folder = runs_dir / f"{stamp}-{n}"
+    folder.mkdir(parents=True)
+    return folder
+
+
+def attach_handler(handler: logging.Handler, level: int, fmt: str) -> logging.Handler:
+    handler.setLevel(level)
+    handler.setFormatter(RedactingFormatter(fmt, datefmt="%H:%M:%S"))
+    log.addHandler(handler)
+    log.setLevel(logging.DEBUG)
+    return handler
+
+
+def detach_handler(handler: logging.Handler) -> None:
+    log.removeHandler(handler)
+    handler.close()

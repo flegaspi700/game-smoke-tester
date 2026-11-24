@@ -131,8 +131,9 @@ def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
     """Start game and wait for its main window, for up to timeout_s seconds.
 
     Raises LaunchError if the game is already running, its launch target
-    doesn't exist, or no window settles in time; in the last case, every
-    process the launch started is ended first.
+    doesn't exist, or no window settles in time. If no window settles, or
+    the wait is interrupted (Ctrl+C, an error), every process the launch
+    started is ended first.
     """
     if game.process and processes_named(game.process):
         raise LaunchError(f"{game.name}: {game.process} is already running; close it first")
@@ -140,7 +141,11 @@ def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
     started_at = time.time()
     job = start(game)
     try:
-        found = wait_for_main_window(game, job, started_at, time.monotonic() + timeout_s)
+        try:
+            found = wait_for_main_window(game, job, started_at, time.monotonic() + timeout_s)
+        except BaseException:  # Ctrl+C or any error mid-launch: end what was started
+            end_processes(game_processes(game, job, started_at))
+            raise
         if found is None:
             end_processes(game_processes(game, job, started_at))
             raise LaunchError(

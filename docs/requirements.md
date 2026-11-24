@@ -247,22 +247,42 @@ the run log and screenshots. (F3.1 and F3.2 add the video and
 
 **Story:** As the owner, I want one command that runs the whole test for
 the games in my config, so that a run needs nobody at the PC.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the game's run log (meta, steps, result) and screenshots, and the exit code is 0.
-- [ ] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
-- [ ] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
+- [x] AC1 [e2e] Given a config with the stand-in game and a faked model, when the command runs, then a run folder appears with the game's run log (meta, steps, result) and screenshots, and the exit code is 0.
+- [x] AC2 [e2e] Given a bad config, when the command runs, then it exits non-zero with the config error and creates no run folder.
+- [x] AC3 [e2e] Given the model API key isn't set, when the command runs, then it stops before launching anything and names the missing environment variable.
 
 #### S1.5.2 — Stop cleanly
 
 **Story:** As the owner, I want a run that's stopped or breaks to clean up
 and still leave a report, so that I can see what happened.
+**Status:** Done
+
+**Acceptance criteria:**
+- [x] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
+- [x] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
+
+#### S1.5.3 — Close the game even if the tester is killed
+
+**Story:** As the owner, I want a launched game to be closed even when the
+tester itself is killed outright (Task Manager, closing its console, an
+external kill), so that a crashed or killed run doesn't leave a game
+running.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
-- [ ] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
+- [ ] AC1 [integration] Given the stand-in game launched by command, when the tester's process is killed outright, then the game's processes have ended within 5 s.
+- [ ] AC2 [manual] Given South of Midnight launched by the run command, when the tester's process is ended from Task Manager, then the game is closed within 5 s, or at the latest when the next run starts; recorded in `docs/manual-tests.md`.
+
+**Notes:** Found 2026-11-24: Ctrl+C on a `!` command in Claude Code ended
+the tester outright, and South of Midnight kept running (the virtual pad
+was dropped by the driver). Needs an addition to the F1.5 design before
+building: command launches can keep their job object open with "end
+processes when the job closes"; Game Pass games are started by Windows
+outside the tester, so they need another way (for example a small helper
+that outlives the tester, or adding the game to a job once found).
 
 ### F1.6 — Multi-game runs (Phase 2)
 
