@@ -2,14 +2,16 @@
 
 main() is called in-process with a fake model (decisions 2026-11-24, run
 command); the stand-in game, window capture, virtual pad and run folder are
-real. Keep games closed while these run: the virtual pad plugs in.
+real. Keep games closed while these run: the virtual pad plugs in. Built
+for S1.5.1 and S1.5.2.
 """
 
+import time
 import uuid
 
 import pytest
 
-from game_smoke_tester.run import EXIT_FAILED, EXIT_OK, main
+from game_smoke_tester.run import EXIT_FAILED, EXIT_OK, EXIT_STOPPED, main
 from tests.run_helpers import (
     FakeDecider,
     game_log,
@@ -17,6 +19,7 @@ from tests.run_helpers import (
     tagged_still_running,
     write_config,
 )
+from tests.xinput import connected_slots
 
 KEY = "AIza-test-key-not-real-456"
 
@@ -126,3 +129,52 @@ def test_missing_api_key_stops_before_launching_and_names_the_variable(
     assert "GEMINI_API_KEY" in capsys.readouterr().err
     assert run_folders(runs) == []
     assert tagged_still_running(tag, wait_s=0) == []
+
+
+# --- S1.5.2: a stopped or broken run cleans up and still records what happened ---
+
+
+def pads_back_to(before: set[int], timeout_s: float = 2) -> bool:
+    """True once no XInput slot is in use beyond those in before (the run's pad is gone)."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if connected_slots() <= before:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_ctrl_c_mid_run_cleans_up_and_marks_the_game_stopped_by_user(tmp_path, tag, key):
+    """S1.5.2 AC1 (Ctrl+C raised at step 3, as the console would)"""
+    runs, before = tmp_path / "runs", connected_slots()
+    stop_at_3 = lambda: FakeDecider(raise_at_step=(3, KeyboardInterrupt()))  # noqa: E731
+
+    code = main([str(write_config(tmp_path, tag))], make_decider=stop_at_3, runs_dir=runs)
+
+    assert code == EXIT_STOPPED
+    [run_folder] = run_folders(runs)
+    result = game_log(run_folder)[-1]
+    assert result["type"] == "result" and result["outcome"] == "stopped by user"
+    assert tagged_still_running(tag) == []
+    assert pads_back_to(before)
+
+
+def test_unexpected_error_mid_run_cleans_up_and_records_the_error(tmp_path, tag, key):
+    """S1.5.2 AC2 (the error's message even contains the key: it must be redacted)"""
+    runs, before = tmp_path / "runs", connected_slots()
+    boom = RuntimeError(f"capture exploded near {KEY}")
+    explode_at_3 = lambda: FakeDecider(raise_at_step=(3, boom))  # noqa: E731
+
+    code = main([str(write_config(tmp_path, tag))], make_decider=explode_at_3, runs_dir=runs)
+
+    assert code == EXIT_FAILED
+    [run_folder] = run_folders(runs)
+    result = game_log(run_folder)[-1]
+    assert result["outcome"] == "tester error" and "capture exploded" in result["error"]
+    tester_log = (run_folder / "tester.log").read_text(encoding="utf-8")
+    assert "capture exploded" in tester_log and "Traceback" in tester_log
+    assert KEY not in tester_log and KEY not in (
+        run_folder / "1-stand-in-game" / "run_log.jsonl"
+    ).read_text(encoding="utf-8")
+    assert tagged_still_running(tag) == []
+    assert pads_back_to(before)

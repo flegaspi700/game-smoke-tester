@@ -258,11 +258,11 @@ the games in my config, so that a run needs nobody at the PC.
 
 **Story:** As the owner, I want a run that's stopped or breaks to clean up
 and still leave a report, so that I can see what happened.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
-- [ ] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
+- [x] AC1 [e2e] Given a run in progress, when Ctrl+C is pressed, then the controller is unplugged, the game closed, and the game's run log ends with a result line marking it "stopped by user"; the exit code is 130.
+- [x] AC2 [e2e] Given an unexpected error in any component mid-run, when it happens, then the same cleanup runs, the error is in the game's result line and in `tester.log`, and the exit code is 1.
 
 ### F1.6 — Multi-game runs (Phase 2)
 

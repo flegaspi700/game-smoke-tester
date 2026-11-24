@@ -117,3 +117,29 @@ decision (screenshot, action, reason) is in the run log. Also S1.4.2 AC4
 |---|---|---|---|
 | 2026-11-24 | a37f437 | Pass | F1.4 Done when, **South of Midnight**, run by the agent (Claude ran the command; owner watching). Outcome `played`: gameplay reached after 139 s (limit 5 min), played 185 s. 57 steps, 57 screenshots, a reason for each, no safe defaults needed. Skipped the intro (held B at "(B) to skip"), New Game, default difficulty, closed a tutorial popup; in play mostly moved (22 left-stick) and looked around (6 right-stick) with a few X/Y/RB presses. About 5.7 s a step. 57 calls, $0.187 at the cap's 2027 prices (about half at today's). Run folder `runs/20261124-145015-south-of-midnight/`. Owner's observations: skippable screens were skipped, but slowly (the intro's hold-to-skip took several tries; a 3-page tutorial popup took 9 steps, about 45 s). In play, only the first interaction worked (it guessed A, X, then Y before reading "Y Inspect"); after that it explored rooms at random and never followed the game's objective indicators. Follow-up: S1.4.6. Note: screenshots show the owner's Xbox gamertag; they stay local but are sent to Google with each call. |
 | 2026-11-24 | a37f437 | Pass | S1.4.2 AC4: `step_0004.jpg` (title screen and main menu) saved as `tests/data/local/title_screen.jpg`; `uv run --env-file .env pytest -m costs_money`: 1 passed in 4.09 s. Confirms gemini-3.8-flash accepts image input. |
+
+---
+
+## F1.5 — One-game run command
+
+**What to check:** F1.5 Done when: one command with a one-game config runs
+launch, agent, play and close on South of Midnight, and leaves a run folder
+with the run log and screenshots. Also a real Ctrl+C from the keyboard.
+Costs money (about $0.10-0.20 a full run).
+
+**Steps:**
+1. Close games. Copy `games.example.toml` to `games.toml` (git-ignored).
+2. Run `uv run --env-file .env python -m game_smoke_tester games.toml` and
+   leave the PC alone. The console shows progress (run folder, launching,
+   agent playing, closing, outcome, model calls and spend); exit code 0.
+3. Check `runs/<time>/`: `tester.log`, and `1-south-of-midnight/` with
+   `run_log.jsonl` (meta, steps, result) and the screenshots.
+4. Ctrl+C: run it again and press Ctrl+C in the console once the agent is
+   playing. The game should close, the console say it stopped, the exit
+   code be 130, and the run log end with "stopped by user". (`joy.cpl`
+   shows no virtual controller afterwards.)
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

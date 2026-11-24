@@ -101,14 +101,21 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
     budget = Budget.for_run(config)
     try:
         with Controller() as controller:  # once per run, before any game starts (F1.3)
-            run_game(1, config.games[0], run_folder, controller, budget, make_decider)
+            outcome = run_game(1, config.games[0], run_folder, controller, budget, make_decider)
     except ControllerError as error:
         log.error("%s", error)
         return EXIT_FAILED
-    log.info(
-        "Model calls: %d, spent $%.3f (cap $%.2f)", budget.calls, budget.spent_usd, budget.cap_usd
-    )
-    return EXIT_OK
+    except KeyboardInterrupt:
+        log.warning("Stopped with Ctrl+C: game closed, controller unplugged")
+        return EXIT_STOPPED
+    finally:
+        log.info(
+            "Model calls: %d, spent $%.3f (cap $%.2f)",
+            budget.calls,
+            budget.spent_usd,
+            budget.cap_usd,
+        )
+    return EXIT_FAILED if outcome == "tester error" else EXIT_OK
 
 
 def run_game(
@@ -119,7 +126,12 @@ def run_game(
     budget: Budget,
     make_decider: Callable[[], Decider],
 ) -> str:
-    """Launch, play and close one game in its own folder; returns its outcome."""
+    """Launch, play and close one game in its own folder; returns its outcome.
+
+    However the game ends, it's closed and its result line written: Ctrl+C
+    ("stopped by user") is then re-raised; any other error is logged with its
+    traceback and returned as "tester error".
+    """
     folder = run_folder / f"{number}-{slug(game.name)}"
     folder.mkdir()
     with RunLog(folder / "run_log.jsonl") as run_log:
@@ -135,15 +147,30 @@ def run_game(
         try:
             with WindowCapture(launched.hwnd) as capture:
                 log.info("Agent playing %s", game.name)
-                result = run_agent(
+                outcome = run_agent(
                     game, capture, controller, budget, run_log, StopSignal(), make_decider()
-                )
+                ).outcome
+        except KeyboardInterrupt:
+            log.warning("Ctrl+C: stopping %s", game.name)
+            run_log.result(
+                outcome="stopped by user", calls=budget.calls, spent_usd=budget.spent_usd
+            )
+            raise
+        except Exception as error:
+            outcome = "tester error"
+            log.exception("Tester error while running %s", game.name)
+            run_log.result(
+                outcome=outcome,
+                calls=budget.calls,
+                spent_usd=budget.spent_usd,
+                error=f"{type(error).__name__}: {error}",
+            )
         finally:
             log.info("Closing %s", game.name)
             close(launched)
             controller.release_all()
-    log.info("%s: %s", game.name, result.outcome)
-    return result.outcome
+    log.info("%s: %s", game.name, outcome)
+    return outcome
 
 
 def settings(game: GameConfig, budget: Budget) -> dict:

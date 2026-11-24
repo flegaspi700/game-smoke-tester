@@ -107,9 +107,12 @@ Ctrl+C or an unexpected error from any state also goes to Closing
 
 ### Run command (F1.5, F1.6)
 
-Reads and checks the games config, creates the run folder, runs each game
-through its session in turn, and makes sure cleanup happens however the
-run ends. Takes a config file path. Leaves a run folder.
+Built (F1.5): `game_smoke_tester/run.py` (`python -m game_smoke_tester
+games.toml`). Checks the config and the API key before creating anything,
+creates the run folder (`runs/<time>/` with `tester.log` and a folder per
+game), plugs the controller in once, runs the first game (all of them in
+turn: F1.6), and makes sure cleanup happens however the run ends. Exit
+codes: 0 finished, 1 couldn't start or broke, 130 Ctrl+C.
 
 ### Launcher (F1.2)
 
@@ -186,6 +189,11 @@ feature is done.
   (`name`, `app_id` or `command`, `process`, `play_time_min`,
   `menu_timeout_min`). Format and rules: `docs/design/F1.2.md`,
   `games.example.toml`.
+- **Run folder:** `runs/<YYYYMMDD-HHMMSS>/` holds `tester.log`, (F3.2)
+  `report.html`, and `<n>-<game-slug>/` per game with `run_log.jsonl`,
+  `step_NNNN.jpg` screenshots and (F3.1) `video.mp4`. Outcomes the run
+  command adds: `didn't launch: <reason>`, `stopped by user`, `tester
+  error` (with `error`).
 - **Run command → Launcher:** `launch(game, timeout_s=120) -> LaunchedGame`
   (`name`, `pid`, `hwnd`, `started_at`) or `LaunchError`;
   `close(launched, timeout_s=15) -> CloseResult` (`forced`,

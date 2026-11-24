@@ -162,3 +162,18 @@ def test_closing_a_game_that_already_exited_succeeds(tag):
     result = close(game)
 
     assert result == CloseResult(forced=False, already_exited=True)
+
+
+def test_ctrl_c_while_launching_ends_what_the_launch_started(tag, monkeypatch):
+    """S1.5.2 AC1 (edge: Ctrl+C before the window is found; the game is still closed)"""
+    from game_smoke_tester import launcher
+
+    def interrupted(pids):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(launcher, "largest_window", interrupted)
+
+    with pytest.raises(KeyboardInterrupt):
+        launch(stand_in(tag), timeout_s=30)
+
+    assert left_running(tag) == []
