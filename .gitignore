@@ -57,3 +57,6 @@ htmlcov/
 
 # Run output: video, run logs and reports from each run
 runs/
+
+# Local test data that must not be committed (game screenshots)
+tests/data/local/

@@ -173,9 +173,9 @@ through menus and play.
 **Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
-- [ ] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
-- [ ] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
+- [x] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
+- [x] AC2 [unit] Given a reply that's empty, malformed or names an unknown action, when it's parsed, then a safe default (wait 1 s) is returned and the problem is logged.
+- [x] AC3 [unit] Given the model call fails or takes longer than 30 s, when deciding, then the safe default is returned and the error logged; after 3 failures in a row the game ends as "agent error".
 - [ ] AC4 [integration] Given a saved screenshot of a real title screen, when the real model is called, then a valid action is returned. (Costs money: run on demand, not in every test run.)
 
 #### S1.4.3 — Get to gameplay, then play
@@ -207,7 +207,7 @@ has spent the cap, so that a run can't run up a bill.
 
 **Story:** As the owner, I want a log of everything the tester saw and
 did, so that the report can be built from it and checked against it.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a session, when it's logged, then the run log (JSON lines) starts with a meta line (game, settings, start time, versions), has a line per agent step (time, screen type, action, reason, cost, screenshot file) and per issue, and ends with a result line.

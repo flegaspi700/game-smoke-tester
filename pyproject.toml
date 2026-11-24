@@ -34,6 +34,9 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 testpaths = ["tests"]
 pythonpath = ["."]
 # A dropped process or file handle is a bug: fail the test instead of warning.
+# Tests that call the real model cost money: left out unless asked for with -m costs_money.
+addopts = ["-m", "not costs_money"]
+markers = ["costs_money: calls the real model API (paid); run with -m costs_money"]
 filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]
 
 [tool.coverage.run]
