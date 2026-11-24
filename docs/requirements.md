@@ -159,18 +159,18 @@ reaches gameplay within 5 minutes, plays for 3, and every decision it made
 
 **Story:** Technical — grab the game window's picture so the model can see
 it.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
-- [ ] AC2 [integration] Given the window is minimised or closed, when it's captured, then "no frame" is returned with the reason, without raising an error.
+- [x] AC1 [integration] Given the stand-in game's window, when it's captured, then an image of its content area is returned, scaled down to the size sent to the model.
+- [x] AC2 [integration] Given the window is minimised or closed, when it's captured, then "no frame" is returned with the reason, without raising an error.
 
 #### S1.4.2 — Decide the next action from a screenshot
 
 **Story:** As the owner, I want the vision model to look at the screen and
 pick the next controller action with a reason, so that the agent can get
 through menus and play.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a screenshot, a goal ("reach gameplay" or "play") and the last few actions, when the (faked) model replies in the expected format, then an action, a reason and a screen type (menu, loading, cutscene, gameplay, other) are returned.
