@@ -89,6 +89,54 @@ def read_pad(index: int) -> PadState | None:
     )
 
 
+def connected_slots() -> set[int]:
+    """The XInput slots (0-3) that have a controller in them now."""
+    return {index for index in range(4) if read_pad(index) is not None}
+
+
+def find_slot(controller, timeout_s: float = 2.0) -> int:
+    """The XInput slot a plugged-in Controller's pad is in, found by a marker.
+
+    Pulls both triggers fully, finds the slot that reads them, then releases
+    and waits until that slot reads neutral. Done this way because ViGEm's
+    own answer is wrong when another controller is plugged in, and other
+    software on this PC (the Xbox app's GameInput services) can add XInput
+    controllers of its own at any moment (decisions 2026-11-24).
+    """
+    deadline = time.monotonic() + timeout_s
+    try:
+        slot = marked_slot(controller, deadline)
+    finally:
+        controller.release_all()
+    return wait_until_neutral(slot, deadline)
+
+
+def marked_slot(controller, deadline: float) -> int:
+    """The slot reading both triggers fully pulled.
+
+    The marker is sent again on every poll: a report sent before Windows has
+    finished setting up a just-plugged-in pad is lost (seen 2026-11-24).
+    """
+    while time.monotonic() < deadline:
+        controller._set_button("lt", pressed=True)
+        controller._set_button("rt", pressed=True)
+        for slot in connected_slots():
+            state = read_pad(slot)
+            if state and state.left_trigger == 255 and state.right_trigger == 255:
+                return slot
+        time.sleep(0.02)
+    raise AssertionError("the pad's marker (both triggers pulled) didn't show in any XInput slot")
+
+
+def wait_until_neutral(slot: int, deadline: float) -> int:
+    """Wait until slot reads neutral (the marker released); returns slot."""
+    while read_pad(slot) != NEUTRAL:
+        if time.monotonic() > deadline:
+            raise AssertionError(f"XInput slot {slot} didn't return to neutral")
+        time.sleep(0.02)
+    return slot
+
+
 def wait_until_gone(index: int, timeout_s: float = 3.0) -> bool:
     """Poll until slot index is empty. True if it emptied within timeout_s."""
     deadline = time.monotonic() + timeout_s

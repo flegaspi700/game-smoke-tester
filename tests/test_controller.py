@@ -1,12 +1,14 @@
 """Tests for game_smoke_tester.controller: actions, checks, plug-in and cleanup.
 
-Unit tests use FakeGamepad, which records every call (and being freed, which
-is how a vgamepad pad unplugs). Integration tests plug in a real virtual pad
-and read it back through XInput (tests/xinput.py): keep games closed while
-they run. Built for S1.3.1 and S1.3.2.
+S1.3.1 (actions and checks, plug-in). Unit tests use the fake gamepad
+(tests/fake_gamepad.py). Integration tests plug in one real virtual pad and
+read it back through XInput (tests/xinput.py): keep games closed while they
+run. S1.3.2's tests are in test_controller_cleanup.py, so their pads never
+overlap with this module's. Built for S1.3.1.
 """
 
 import math
+from typing import NamedTuple
 
 import pytest
 
@@ -21,36 +23,22 @@ from game_smoke_tester.controller import (
     ControllerError,
     check_action,
 )
-from tests.xinput import BUTTON_BITS, NEUTRAL, Recorder, read_pad
+from tests.fake_gamepad import fake_factory
+from tests.xinput import (
+    BUTTON_BITS,
+    NEUTRAL,
+    Recorder,
+    find_slot,
+    read_pad,
+    wait_until_gone,
+)
 
 
-class FakeGamepad:
-    """Stands in for vgamepad.VX360Gamepad: logs calls, and 'unplug' when freed."""
+class Plugged(NamedTuple):
+    """A real virtual pad and the XInput slot it landed in."""
 
-    def __init__(self, log: list):
-        self.log = log
-        log.append("plug_in")
-
-    def __getattr__(self, name):
-        def record(*args, **kwargs):
-            self.log.append((name, kwargs or args))
-
-        return record
-
-    def __del__(self):
-        self.log.append("unplug")
-
-
-def fake_factory(log: list, failures: list[Exception] | None = None):
-    """A make_gamepad that raises each of failures in turn, then makes FakeGamepads."""
-    pending = list(failures or [])
-
-    def make():
-        if pending:
-            raise pending.pop(0)
-        return FakeGamepad(log)
-
-    return make
+    controller: Controller
+    slot: int
 
 
 @pytest.fixture
@@ -160,14 +148,21 @@ def test_missing_driver_raises_naming_vigembus(no_retry_wait):
 
 @pytest.fixture(scope="module")
 def pad():
-    """One real virtual pad for the module's integration tests."""
+    """One real virtual pad for the module's integration tests.
+
+    Waits for it to unplug at the end: a pad still unplugging when the next one
+    plugs in gets a new device number, and Windows' first-time setup of that
+    device is slow (seen 2026-11-24), which made later tests flaky.
+    """
     with Controller() as controller:
-        yield controller
+        slot = find_slot(controller)
+        yield Plugged(controller, slot)
+    wait_until_gone(slot)
 
 
 def perform_recorded(pad, action):
-    with Recorder(pad.xinput_index) as recording:
-        pad.perform(action)
+    with Recorder(pad.slot) as recording:
+        pad.controller.perform(action)
     return recording
 
 
@@ -178,7 +173,7 @@ def test_press_is_read_back_as_a_tap(pad, button):
 
     held = recording.seconds_where(lambda s: s.buttons & BUTTON_BITS[button])
     assert 0.08 <= held <= 0.35
-    assert read_pad(pad.xinput_index) == NEUTRAL
+    assert read_pad(pad.slot) == NEUTRAL
 
 
 @pytest.mark.parametrize(("button", "field"), [("lt", "left_trigger"), ("rt", "right_trigger")])
@@ -189,7 +184,7 @@ def test_trigger_hold_is_read_back_as_a_full_pull(pad, button, field):
 
     pulled = recording.seconds_where(lambda s: getattr(s, field) == 255)
     assert 0.4 <= pulled <= 0.75
-    assert read_pad(pad.xinput_index) == NEUTRAL
+    assert read_pad(pad.slot) == NEUTRAL
 
 
 def test_hold_is_read_back_for_its_duration(pad):
@@ -198,7 +193,7 @@ def test_hold_is_read_back_for_its_duration(pad):
 
     held = recording.seconds_where(lambda s: s.buttons & BUTTON_BITS["x"])
     assert 0.4 <= held <= 0.75
-    assert read_pad(pad.xinput_index) == NEUTRAL
+    assert read_pad(pad.slot) == NEUTRAL
 
 
 SIGNS = {
@@ -233,7 +228,7 @@ def test_stick_push_is_read_back_in_its_direction_for_its_duration(pad, stick, d
 
     pushed = recording.seconds_where(lambda s: points(s, stick, direction))
     assert 0.22 <= pushed <= 0.5
-    assert read_pad(pad.xinput_index) == NEUTRAL
+    assert read_pad(pad.slot) == NEUTRAL
 
 
 def test_wait_presses_nothing_for_its_duration(pad):

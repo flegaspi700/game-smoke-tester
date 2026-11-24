@@ -6,6 +6,39 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-24 - The controller doesn't report its XInput slot
+
+**Status:** Accepted
+
+**Context:** The F1.3 design gave `Controller` an `xinput_index` property,
+read from ViGEm (`vigem_target_x360_get_user_index`), for tests and logs.
+Building S1.3.2 showed it's wrong: with two virtual pads plugged in, ViGEm
+reported slot 0 for both, though pressing buttons showed the second in
+slot 1. The Xbox app's GameInput services on this PC also add an XInput
+controller from time to time, so "the slot that appeared" isn't reliable
+either.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Remove `xinput_index`; tests find the slot themselves by a marker (both triggers pulled) | Simplest product code; the tester doesn't need the slot, since games read any | The run log won't say which slot the pad used | $0 |
+| Keep `xinput_index`, worked out by the tester from what appears on plug-in | Plug-in confirmed end to end | The product grows an XInput reader only tests and logs use; still fooled by other software adding controllers | $0 |
+| Keep ViGEm's answer | No change | Wrong whenever another controller is present | $0 |
+
+**Decision:** Remove `xinput_index`. Tests find the pad's slot in
+`tests/xinput.py` by pulling both triggers (re-sent until seen, since
+input sent before Windows has set a new pad up is lost) and looking for
+the slot that reads them.
+
+**Why:** Nothing in the tester needs the slot. The owner's call.
+
+**Trade-offs accepted:** No slot in the run log.
+
+**Revisit if:** a feature needs to read the virtual pad back at run time.
+
+---
+
 ## 2026-11-24 - Controller lifetime: plugged in once per run
 
 **Status:** Accepted

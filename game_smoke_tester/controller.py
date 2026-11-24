@@ -10,12 +10,13 @@ Two rules keep inputs from sticking: an error during an action releases
 everything before it goes on up, and leaving the Controller (however that
 happens) releases everything and unplugs the pad. vgamepad unplugs a pad
 when its object is freed, so the Controller holds the only reference and
-drops it to unplug.
+drops it to unplug. It doesn't report which XInput slot the pad got: ViGEm's
+answer is wrong when another controller is plugged in (decisions 2026-11-24),
+and games read any slot.
 
 Built for S1.3.1 and S1.3.2.
 """
 
-import ctypes
 import math
 import sys
 import time
@@ -82,7 +83,6 @@ XUSB_NAMES = {
     "dpad_left": "XUSB_GAMEPAD_DPAD_LEFT",
     "dpad_right": "XUSB_GAMEPAD_DPAD_RIGHT",
 }
-VIGEM_ERROR_NONE = 0x20000000
 
 
 class ActionError(ValueError):
@@ -242,22 +242,6 @@ class Controller:
             self._pad.right_joystick_float(x_value_float=x, y_value_float=y)
         self._pad.update()
 
-    @property
-    def xinput_index(self) -> int:
-        """The pad's XInput slot (0-3), as games see it.
-
-        Not pad.get_index(): that's ViGEm's bus serial number (found in S1.1.1).
-        """
-        import vgamepad.win.vigem_client as vcli
-
-        index = ctypes.c_ulong()
-        error = vcli.vigem_target_x360_get_user_index(
-            self._pad.vbus.get_busp(), self._pad._devicep, ctypes.byref(index)
-        )
-        if error != VIGEM_ERROR_NONE:
-            raise ControllerError(f"couldn't read the pad's XInput slot (error {error:#x})")
-        return index.value
-
 
 def sleep(seconds: float) -> None:
     """time.sleep, as a module function so tests can make an action fail partway."""
@@ -270,7 +254,7 @@ def demo() -> int:
     Usage: uv run python -m game_smoke_tester.controller demo
     """
     with Controller() as pad:
-        print(f"Virtual controller plugged in (XInput slot {pad.xinput_index}). Ctrl+C to stop.")
+        print("Virtual controller plugged in. Ctrl+C to stop.")
         try:
             while True:
                 pad.perform(Action(kind="press", button="a"))

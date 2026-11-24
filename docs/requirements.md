@@ -145,7 +145,7 @@ PC.
 **Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
+- [x] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
 - [ ] AC2 [manual] Given the controller in use (a run, or the controller demo), when it's stopped with Ctrl+C, then `joy.cpl` shows no virtual controller within 2 s.
 
 ### F1.4 — Vision agent (Phase 1)

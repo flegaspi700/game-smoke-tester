@@ -60,3 +60,27 @@ cleanly.
 | Date | Commit | Result | Notes |
 |---|---|---|---|
 | 2026-11-24 | 51a84fe | Pass | S1.2.2 AC2, **South of Midnight**, launched by app ID from `games.example.toml` without the Xbox app open. Found `SouthOfMidnight.exe` (not `GameLaunchHelper.exe`), window "SouthOfMidnight", 1707 x 1067: the game's main window, no splash or launcher picked. Enter: closed by itself (`forced=False`), gone from Task Manager. The size is in scaled units (probably 2560 x 1600 at 150%): the tester isn't DPI-aware, which screen capture (F1.4) must allow for. |
+
+---
+
+## F1.3 — Virtual controller
+
+**What to check:** S1.3.2 AC2: stopped with Ctrl+C, the virtual controller
+is gone from Windows' Game Controllers list within 2 s. Also (not a
+criterion): ending the process outright still removes the pad.
+
+**Steps:**
+1. Close any games. Open `joy.cpl` (Win+R, `joy.cpl`) and leave it open.
+2. Run `uv run python -m game_smoke_tester.controller demo`. Within a few
+   seconds `joy.cpl` should list "Controller (XBOX 360 For Windows)".
+3. Press Ctrl+C. The demo prints the time it unplugged. Within 2 s,
+   `joy.cpl` should no longer list the controller (close and reopen it if
+   it doesn't refresh).
+4. Run the demo again, then end its `python.exe` from Task Manager
+   (Details tab, the one using the most CPU, or the newest). `joy.cpl`
+   should drop the controller too.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
