@@ -6,6 +6,27 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-24 — Controller spike passed; stack chosen; F1.2, F1.3 and F1.4 built
+
+**Worked on:** S1.1.1, /stack, F1.2 (S1.2.1-S1.2.3), F1.3 (S1.3.1-S1.3.2), B1, F1.4 (S1.4.1-S1.4.5; S1.4.6 added)
+**Time spent:** 4.5h (estimated from the session's timestamps)
+**Changed:**
+- S1.1.1 spike (PR #3): the virtual controller drives South of Midnight (A, B, stick, D-pad; focus not needed; gone after Ctrl+C). AC2 narrowed to one game (owner). Lessons logged: first plug-in can fail, unplug takes time, unplugging mid-game prompts "reconnect controller".
+- Stack (PR #4): Python 3.14 with uv; ruff, pytest, pytest-cov, pip-audit; `windows-capture`. `AGENTS.md` commands, naming and layout filled in.
+- F1.2 launch and close (PRs #5 design, #6): TOML config (`config.py`, `games.example.toml`); `launcher.py` launches Game Pass app IDs via `explorer shell:AppsFolder` and finds the game by exe name, tracks commands with a Windows job object (design change), finds the main window, closes with WM_CLOSE then forces after 15 s. Stand-in game (`tests/stand_in_game.py`, pygame-ce).
+- F1.3 virtual controller (PRs #7 design, #8): `controller.py` (Action, check_action, Controller with plug-in retries, release and unplug however it ends, demo). `xinput_index` removed: ViGEm reports the wrong slot with two pads (design change). Tests find the pad by a trigger marker.
+- B1 (in PR #8): flaky launcher close tests (the venv's python.exe launcher still exiting); tests now wait up to 5 s.
+- F1.4 vision agent (PRs #9 design, #10): `capture.py`, `vision.py` (gemini-3.8-flash via google-genai, prepaid; decided over Claude since a subscription has no API access), `run_log.py` (moved from S3.1.2 to S1.4.5), `agent.py` (loop, Budget, StopSignal, manual entry point). Real run on South of Midnight: gameplay after 139 s, played 185 s, 57 steps, $0.187 at the cap's prices. Real-model test passed.
+- New S1.4.6 Play with purpose, from the owner's observations: the agent wandered after its first interaction and ignored objective indicators.
+- `.env` holds `GEMINI_API_KEY` (git-ignored); paid commands use `uv run --env-file .env ...`; tests marked `costs_money` run only on demand.
+
+**Stopped at:** On `main` at b99d25b, clean; all PRs (#3-#10) merged. 159 tests pass (plus 1 `costs_money`, passed). The remote branch `feature/F1.4-vision-agent` still exists (the agent isn't allowed to delete remote branches unasked). Phase 1 still needs F1.5 (run command), F2.1 (crash and hang watchdogs), F2.2 (frame rate), F3.1 (video), F3.2 (report) and S1.4.6. None of those features has a design yet.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester`, delete the remote branch (`git push origin --delete feature/F1.4-vision-agent`), then run `/design F1.5` (the run command: run folder, controller plugged in once per run, launch, agent, close, cleanup on Ctrl+C or errors, the missing-key check of S1.5.1 AC3). The F1.4 manual entry point in `agent.py` is the starting point it replaces.
+**Open questions:**
+- Budget: `docs/budget.md` is still blank, and NFR1 asks for a spend alert at the provider (Google AI Studio) at or below a monthly budget. What monthly budget?
+- Phase 2 demo: at about $0.80 a game from 1 January 2027, a 5-game run needs `cost_cap_usd` above the $2 default.
+- When to build S1.4.6 (play with purpose): after F1.5, or before the first demo recording?
+
 ## 2026-11-24 — Chose this project as the priority; CLAUDE.md and installer notes
 
 **Worked on:** S1.1.1 (setup only), project priorities
