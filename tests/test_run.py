@@ -42,7 +42,7 @@ def key(monkeypatch):
 
 
 def test_run_leaves_a_run_folder_with_the_run_log_and_screenshots(tmp_path, tag, key):
-    """S1.5.1 AC1"""
+    """S1.5.1 AC1; S3.2.2 AC4 (the report, after a finished run)"""
     runs = tmp_path / "runs"
     config = write_config(tmp_path, tag)
 
@@ -59,6 +59,8 @@ def test_run_leaves_a_run_folder_with_the_run_log_and_screenshots(tmp_path, tag,
     )
     assert lines[-1]["type"] == "result" and lines[-1]["outcome"] == "played"
     assert tagged_still_running(tag) == []
+    report = (run_folder / "report.html").read_text(encoding="utf-8")  # S3.2.2 AC4
+    assert "Stand-in game" in report and "played" in report
 
 
 def test_a_game_that_does_not_launch_is_recorded_and_the_run_still_finishes(tmp_path, key):
@@ -146,7 +148,7 @@ def pads_back_to(before: set[int], timeout_s: float = 2) -> bool:
 
 
 def test_ctrl_c_mid_run_cleans_up_and_marks_the_game_stopped_by_user(tmp_path, tag, key):
-    """S1.5.2 AC1 (Ctrl+C raised at step 3, as the console would)"""
+    """S1.5.2 AC1 (Ctrl+C raised at step 3, as the console would); S3.2.2 AC4 (report)"""
     runs, before = tmp_path / "runs", connected_slots()
     stop_at_3 = lambda: FakeDecider(raise_at_step=(3, KeyboardInterrupt()))  # noqa: E731
 
@@ -156,12 +158,14 @@ def test_ctrl_c_mid_run_cleans_up_and_marks_the_game_stopped_by_user(tmp_path, t
     [run_folder] = run_folders(runs)
     result = game_log(run_folder)[-1]
     assert result["type"] == "result" and result["outcome"] == "stopped by user"
+    assert "stopped by user" in (run_folder / "report.html").read_text(encoding="utf-8")
     assert tagged_still_running(tag) == []
     assert pads_back_to(before)
 
 
 def test_unexpected_error_mid_run_cleans_up_and_records_the_error(tmp_path, tag, key):
-    """S1.5.2 AC2 (the error's message even contains the key: it must be redacted)"""
+    """S1.5.2 AC2 (the error's message even contains the key: it must be redacted);
+    S3.2.2 AC4 (the report shows the outcome and the error)"""
     runs, before = tmp_path / "runs", connected_slots()
     boom = RuntimeError(f"capture exploded near {KEY}")
     explode_at_3 = lambda: FakeDecider(raise_at_step=(3, boom))  # noqa: E731
@@ -174,6 +178,8 @@ def test_unexpected_error_mid_run_cleans_up_and_records_the_error(tmp_path, tag,
     assert result["outcome"] == "tester error" and "capture exploded" in result["error"]
     tester_log = (run_folder / "tester.log").read_text(encoding="utf-8")
     assert "capture exploded" in tester_log and "Traceback" in tester_log
+    report = (run_folder / "report.html").read_text(encoding="utf-8")
+    assert "tester error" in report and "capture exploded" in report and KEY not in report
     assert KEY not in tester_log and KEY not in (
         run_folder / "1-stand-in-game" / "run_log.jsonl"
     ).read_text(encoding="utf-8")

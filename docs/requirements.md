@@ -468,17 +468,17 @@ the results and the evidence together.
 **Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
+- [x] AC1 [integration] Given a run folder, when the report is built, then `report.html` shows the game, verdict, time to gameplay, play time, FPS summary and chart, cost, issue list and video, and works offline from the folder.
 - [ ] AC2 [manual] Given an issue in the list, when it's clicked, then the video jumps to that time.
-- [ ] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
-- [ ] AC4 [e2e] Given the run command finishes, is stopped with Ctrl+C, or hits an unexpected error, when it ends, then `report.html` is in the run folder and shows each game's outcome and any error. (Added 2026-11-24 from F1.5.)
+- [x] AC3 [integration] Given the video or FPS data is missing, when the report is built, then it shows "not recorded" and why instead of breaking.
+- [x] AC4 [e2e] Given the run command finishes, is stopped with Ctrl+C, or hits an unexpected error, when it ends, then `report.html` is in the run folder and shows each game's outcome and any error. (Added 2026-11-24 from F1.5.)
 
 #### S3.2.3 — The agent's reasoning beside the video
 
 **Story:** As the owner, I want to see what the agent saw and why it
 pressed what it pressed as the video plays, so that I can show how it
 works.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the video playing, when it reaches each agent step, then the decision panel highlights that step (screenshot thumbnail, screen type, action, reason).

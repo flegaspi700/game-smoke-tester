@@ -4,18 +4,34 @@ The run command (run.py) builds it at the end of every run, however it
 ended; `uv run python -m game_smoke_tester.report runs/<time>` rebuilds it.
 It reads each game's run log (run_log.py) and links the game's video
 (recorder.py) and screenshots by relative path, so it works offline.
-Decisions 2026-11-24 (report); design docs/design/F3.2.md, which also fixes
-the run-log formats the watchdogs (F2.1) and frame times (F2.2) write.
+Everything taken from a run log is HTML-escaped: the model's reasons are
+untrusted text. Decisions 2026-11-24 (report); design docs/design/F3.2.md,
+which also fixes the run-log formats the watchdogs (F2.1) and frame times
+(F2.2) write.
 
-Built for S3.2.1 (verdict), S3.2.2 and S3.2.3.
+Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video).
 """
 
+import argparse
+import json
+import logging
+import re
+import sys
 from collections import Counter
 from dataclasses import dataclass
+from html import escape
+from pathlib import Path
 
 FAIL_KINDS = ("crash", "hang", "freeze")
 WARNING_KINDS = ("frame_drop", "stutter", "black_screen")
 FAIL_OUTCOMES = ("stopped: crash", "stopped: hang")
+REPORT_FILE = "report.html"
+RUN_LOG_FILE = "run_log.jsonl"
+GAME_FOLDER = re.compile(r"^\d+-")
+FPS_FLOOR = 30
+VERDICT_ICONS = {"Pass": "✔", "Warning": "⚠", "Fail": "✖", "Inconclusive": "?"}
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -73,3 +89,323 @@ def clock_time(seconds: float) -> str:
     """ "1:02" from 62.0 seconds."""
     whole = int(seconds)
     return f"{whole // 60}:{whole % 60:02}"
+
+
+@dataclass(frozen=True)
+class GameReport:
+    """One game's run log, read back, with its folder and verdict."""
+
+    folder: Path
+    lines: list[dict]
+    verdict: Verdict
+
+    @property
+    def name(self) -> str:
+        meta = next((line for line in self.lines if line.get("type") == "meta"), {})
+        return meta.get("game") or self.folder.name
+
+    @property
+    def result(self) -> dict:
+        results = self.of_type("result")
+        return results[-1] if results else {}
+
+    def of_type(self, kind: str) -> list[dict]:
+        return [line for line in self.lines if line.get("type") == kind]
+
+
+def read_run_log(path: Path) -> list[dict]:
+    """The run log's lines, up to the first one that isn't complete JSON (a run cut short)."""
+    lines: list[dict] = []
+    if not path.exists():
+        return lines
+    for text in path.read_text(encoding="utf-8").splitlines():
+        try:
+            lines.append(json.loads(text))
+        except json.JSONDecodeError:
+            break
+    return lines
+
+
+def read_games(run_folder: Path) -> list[GameReport]:
+    """Every game folder (1-<slug>, 2-<slug>...) in run_folder, in order."""
+    folders = sorted(
+        (f for f in run_folder.iterdir() if f.is_dir() and GAME_FOLDER.match(f.name)),
+        key=lambda f: int(f.name.split("-", 1)[0]),
+    )
+    games = []
+    for folder in folders:
+        lines = read_run_log(folder / RUN_LOG_FILE)
+        games.append(GameReport(folder, lines, verdict(lines)))
+    return games
+
+
+def build_report(run_folder: Path) -> Path:
+    """Write run_folder/report.html from the run's game folders; returns its path."""
+    run_folder = Path(run_folder)
+    games = read_games(run_folder)
+    sections = "\n".join(game_section(n, game) for n, game in enumerate(games, start=1))
+    spent = max((game.result.get("spent_usd", 0) for game in games), default=0)
+    meta = next((g.of_type("meta")[0] for g in games if g.of_type("meta")), {})
+    started = meta.get("start_time", "")[:19].replace("T", " ")
+    tester = meta.get("versions", {}).get("tester", "")
+    plural = "s" if len(games) != 1 else ""
+    summary = f"{len(games)} game{plural} · model spend ${spent:.3f}"
+    if tester:
+        summary += f" · tester {tester}"
+    summary += f" · run folder {run_folder.name}"
+    page = PAGE.format(
+        title=escape(f"Smoke test report: {run_folder.name}"),
+        heading=escape(f"Smoke test report, {started or run_folder.name}"),
+        summary=escape(summary),
+        sections=sections or "<p>No games in this run folder.</p>",
+        style=STYLE,
+        script=SCRIPT,
+    )
+    path = run_folder / REPORT_FILE
+    path.write_text(page, encoding="utf-8")
+    log.info("Report: %s", path)
+    return path
+
+
+def game_section(number: int, game: GameReport) -> str:
+    """One game's part of the page."""
+    level = game.verdict.level
+    video_id = f"video-{number}"
+    video_html, has_video = video_part(game, video_id)
+    error = game.result.get("error")
+    error_html = f'<p class="error">Error: {escape(error)}</p>' if error else ""
+    return f"""
+<section aria-labelledby="game-{number}">
+<h2 id="game-{number}">{escape(game.name)}
+<span class="verdict verdict-{level.lower()}"><span aria-hidden="true">{VERDICT_ICONS[level]}</span>
+{escape(level)}</span></h2>
+<p class="reason">{escape(game.verdict.reason)}</p>
+{facts_part(game)}
+{error_html}
+<h3>Video</h3>
+{video_html}
+<h3>Issues</h3>
+{issues_part(game, video_id if has_video else None)}
+<h3>Frame rate</h3>
+{fps_part(game)}
+</section>"""
+
+
+def facts_list(facts: list[tuple[str, str]]) -> str:
+    items = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts)
+    return f'<dl class="facts">{items}</dl>'
+
+
+def facts_part(game: GameReport) -> str:
+    result = game.result
+    reached = result.get("reached_gameplay_after_s")
+    played = result.get("played_s")
+    calls = result.get("calls", 0)
+    cost = f"${result.get('spent_usd', 0):.3f} ({calls} model call{'s' if calls != 1 else ''})"
+    return facts_list(
+        [
+            ("Outcome", result.get("outcome", "run incomplete")),
+            ("Time to gameplay", clock_time(reached) if reached is not None else "not reached"),
+            ("Play time", clock_time(played) if played else "0:00"),
+            ("Cost", cost),
+        ]
+    )
+
+
+def video_part(game: GameReport, video_id: str) -> tuple[str, bool]:
+    """The video element, or "Video not recorded" and why. Returns (html, has_video)."""
+    result = game.result
+    name = result.get("video")
+    if name and (game.folder / name).exists():
+        src = escape(f"{game.folder.name}/{name}")
+        return f'<video src="{src}" id="{video_id}" controls preload="metadata"></video>', True
+    if name:
+        reason = f"{name} is missing"
+    else:
+        reason = result.get("video_not_recorded") or "no video in the run log"
+    return f'<p class="missing">Video not recorded: {escape(reason)}</p>', False
+
+
+def issues_part(game: GameReport, video_id: str | None) -> str:
+    """The issue list; with a video, each issue is a button that jumps the video to it."""
+    issues = sorted(game.of_type("issue"), key=lambda issue: issue.get("at_s", 0))
+    if not issues:
+        return "<p>No issues found.</p>"
+    items = []
+    for issue in issues:
+        label = escape(describe_issue(issue))
+        if video_id:
+            at = f"{issue.get('at_s', 0):g}"
+            items.append(
+                f'<li><button type="button" class="seek" data-video="{video_id}" '
+                f'data-seek="{at}">{label}</button></li>'
+            )
+        else:
+            items.append(f"<li>{label}</li>")
+    return f'<ol class="issues">{"".join(items)}</ol>'
+
+
+def fps_part(game: GameReport) -> str:
+    """FPS summary, chart and data table, or "FPS not recorded" and why."""
+    result = game.result
+    summary = result.get("fps")
+    seconds = game.of_type("fps")
+    if not summary and not seconds:
+        reason = result.get("fps_not_recorded") or "no frame-time data in the run log"
+        return f'<p class="missing">FPS not recorded: {escape(reason)}</p>'
+    parts = []
+    if summary:
+        parts.append(
+            facts_list(
+                [
+                    ("Average FPS", f"{summary.get('average', 0):g}"),
+                    ("1% low", f"{summary.get('low_1pct', 0):g}"),
+                    ("Stutters", f"{summary.get('stutters', 0)}"),
+                ]
+            )
+        )
+    if seconds:
+        rows = "".join(
+            f"<tr><td>{clock_time(line.get('at_s', 0))}</td><td>{line.get('fps', 0):g}</td></tr>"
+            for line in seconds
+        )
+        parts.append(fps_chart(seconds))
+        parts.append(
+            "<details><summary>FPS per second (table)</summary><table>"
+            '<thead><tr><th scope="col">Time</th><th scope="col">FPS</th></tr></thead>'
+            f"<tbody>{rows}</tbody></table></details>"
+        )
+    return "\n".join(parts)
+
+
+def fps_chart(seconds: list[dict]) -> str:
+    """An inline SVG line chart of FPS per second, with the FPS floor dashed."""
+    width, height, pad = 640, 180, 32
+    top = max(FPS_FLOOR * 2, max(line.get("fps", 0) for line in seconds))
+    last = max(line.get("at_s", 0) for line in seconds) or 1
+
+    def x(at_s: float) -> float:
+        return pad + (width - 2 * pad) * at_s / last
+
+    def y(fps: float) -> float:
+        return height - pad - (height - 2 * pad) * min(fps, top) / top
+
+    points = " ".join(f"{x(ln.get('at_s', 0)):.1f},{y(ln.get('fps', 0)):.1f}" for ln in seconds)
+    low = min(line.get("fps", 0) for line in seconds)
+    description = (
+        f"{len(seconds)} seconds measured; lowest {low:g} FPS; the dashed line is "
+        f"{FPS_FLOOR} FPS. The table below has every value."
+    )
+    floor = f"{y(FPS_FLOOR):.1f}"
+    return f"""<svg class="chart" role="img" viewBox="0 0 {width} {height}"
+ aria-labelledby="fps-title fps-desc">
+<title id="fps-title">Frames per second over the session</title>
+<desc id="fps-desc">{escape(description)}</desc>
+<line class="axis" x1="{pad}" y1="{height - pad}" x2="{width - pad}" y2="{height - pad}"/>
+<line class="axis" x1="{pad}" y1="{pad}" x2="{pad}" y2="{height - pad}"/>
+<line class="floor" x1="{pad}" y1="{floor}" x2="{width - pad}" y2="{floor}"/>
+<text x="{width - pad}" y="{float(floor) - 4:.1f}" text-anchor="end">{FPS_FLOOR} FPS</text>
+<text x="{pad - 4}" y="{pad + 4}" text-anchor="end">{top:g}</text>
+<text x="{pad - 4}" y="{height - pad}" text-anchor="end">0</text>
+<text x="{width - pad}" y="{height - 8}" text-anchor="end">{clock_time(last)}</text>
+<polyline class="fps" points="{points}"/>
+</svg>"""
+
+
+def main(argv: list[str]) -> int:
+    """Rebuild a run's report: python -m game_smoke_tester.report <run folder>."""
+    parser = argparse.ArgumentParser(
+        prog="python -m game_smoke_tester.report", description="Rebuild a run's report.html."
+    )
+    parser.add_argument("run_folder", type=Path, help="e.g. runs/20261124-150000")
+    args = parser.parse_args(argv)
+    console = logging.StreamHandler()
+    console.setFormatter(logging.Formatter("%(message)s"))
+    log.addHandler(console)
+    log.setLevel(logging.INFO)
+    try:
+        if not args.run_folder.is_dir():
+            log.error("No run folder at %s", args.run_folder)
+            return 1
+        build_report(args.run_folder)
+        return 0
+    finally:
+        log.removeHandler(console)
+
+
+STYLE = """
+:root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --bg: #ffffff;
+  --panel: #f6f8fa; --line: #d1d9e0; --focus: #0969da; --pass: #1a7f37; --warning: #9a6700;
+  --fail: #cf222e; --inconclusive: #59636e; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e6edf3; --muted: #9198a1; --bg: #0d1117; --panel: #151b23; --line: #3d444d;
+    --focus: #4493f8; --pass: #3fb950; --warning: #d29922; --fail: #f85149;
+    --inconclusive: #9198a1; }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 72rem; padding: 1.5rem; font: 1rem/1.5 system-ui, sans-serif;
+  color: var(--text); background: var(--bg); }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.35rem; margin: 2rem 0 .25rem; display: flex; gap: .75rem;
+  align-items: baseline; flex-wrap: wrap; }
+h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+.summary, .reason { color: var(--muted); margin: 0; }
+section { border-top: 1px solid var(--line); }
+.verdict { font-size: 1rem; font-weight: 600; border: 2px solid currentColor;
+  border-radius: 1rem; padding: 0 .6rem; }
+.verdict-pass { color: var(--pass); } .verdict-warning { color: var(--warning); }
+.verdict-fail { color: var(--fail); } .verdict-inconclusive { color: var(--inconclusive); }
+.facts { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 1rem 0; }
+.facts dt { color: var(--muted); font-size: .85rem; }
+.facts dd { margin: 0; font-weight: 600; }
+.error { color: var(--fail); font-weight: 600; }
+.missing { color: var(--muted); font-style: italic; }
+video { width: 100%; max-height: 60vh; background: #000; border-radius: .25rem; }
+.issues { padding-left: 1.25rem; }
+button { font: inherit; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: .25rem; padding: .25rem .6rem;
+  min-height: 24px; cursor: pointer; }
+button:hover { border-color: var(--focus); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.chart { width: 100%; max-width: 40rem; height: auto; }
+.chart .axis { stroke: var(--muted); }
+.chart .floor { stroke: var(--fail); stroke-dasharray: 6 4; }
+.chart .fps { fill: none; stroke: var(--focus); stroke-width: 2; }
+.chart text { fill: var(--muted); font-size: 12px; }
+table { border-collapse: collapse; margin-top: .5rem; }
+th, td { border: 1px solid var(--line); padding: .15rem .6rem; text-align: right; }
+"""
+
+SCRIPT = """
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-seek]");
+  if (!button) return;
+  const video = document.getElementById(button.dataset.video);
+  if (!video) return;
+  video.currentTime = parseFloat(button.dataset.seek);
+  video.focus();
+});
+"""
+
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>{style}</style>
+</head>
+<body>
+<main>
+<h1>{heading}</h1>
+<p class="summary">{summary}</p>
+{sections}
+</main>
+<script>{script}</script>
+</body>
+</html>
+"""
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
