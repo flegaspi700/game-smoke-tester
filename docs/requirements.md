@@ -130,19 +130,19 @@ Xbox controller, and the controller is gone afterwards.
 
 **Story:** Technical — a small set of actions the agent can ask for: press
 a button, hold a button, push a stick in a direction for a time, wait.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
-- [ ] AC2 [unit] Given an unknown button, an unknown stick direction, or a duration of 0 or less or over 10 s, when the action is asked for, then it's rejected with the reason and nothing is pressed.
-- [ ] AC3 [unit] Given the controller can't be plugged in (driver missing, or plug-in fails 3 times), when a controller is started, then it fails with the reason.
+- [x] AC1 [integration] Given a virtual controller, when each action is performed, then Windows reads back the matching input state for as long as the action lasts.
+- [x] AC2 [unit] Given an unknown button, an unknown stick direction, or a duration of 0 or less or over 10 s, when the action is asked for, then it's rejected with the reason and nothing is pressed.
+- [x] AC3 [unit] Given the controller can't be plugged in (driver missing, or plug-in fails 3 times), when a controller is started, then it fails with the reason.
 
 #### S1.3.2 — Never leave inputs stuck
 
 **Story:** As the owner, I want every input released and the controller
 unplugged however a run ends, so that nothing keeps pressing buttons on my
 PC.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a button held and a stick pushed, when the program raises an error mid-action, then all inputs are released and the controller is unplugged.
