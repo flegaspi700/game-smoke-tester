@@ -41,6 +41,14 @@ from a previous employer.
 | 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Active | 2026-11-25 | |
 
+**Phase 2 plan (owner, 2026-11-25):** planned end 2026-12-02. Games: South
+of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors, and
+Indiana Jones and the Great Circle as a GPU stress test (Towerborne left
+out: online services conflict with the offline-only constraint). Order:
+S1.6.4 (configure the games), S1.7.2 (the offline replay check), F1.6, F1.7
+(design first), F3.3 and F3.4 (with B8), then F2.3. B4 and B7 are fixed
+when they recur; B5's CPU encoding is later than Phase 2.
+
 ## Epics, features and stories
 
 Defaults used below, all configurable: play time 3 minutes, menu timeout
@@ -232,7 +240,7 @@ and speed allow), through its Changes list.
 **Story:** As the owner, I want the agent to reach the objective markers
 it sees, not just head for them, so that a demo shows it playing like a
 player.
-**Status:** Backlog
+**Status:** Dropped (2026-11-25: moved to F1.7, stories S1.7.1-S1.7.5)
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then it reaches the objective markers it sees, and the owner judges the play purposeful; recorded with the cost per game.
@@ -345,6 +353,92 @@ that 5 games still can't spend more than the cap.
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
+
+#### S1.6.4 — Configure the Phase 2 games
+
+**Story:** Technical — the five Phase 2 games in `games.toml`, each ready
+for unattended runs.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given South of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones and the Great Circle, each launched once by hand (first-run prompts done, a save to continue from where needed), when each has its `app_id` and `process` in `games.toml`, then the launcher starts and closes each one; recorded per game in `docs/manual-tests.md`.
+- [ ] AC2 [manual] Given `games.example.toml`, when it's updated, then it lists the five games' `app_id` and `process` as examples, with no keys or personal data.
+
+**Notes:** Chosen 2026-11-25 by the owner from the installed games;
+Towerborne left out (online services). `app_id` from `Get-StartApps`;
+`process` from Task Manager or the game's `MicrosoftGame.config`.
+
+### F1.7 — Reach the game's objectives (Phase 2)
+
+**Done when:** [manual] on South of Midnight from its title screen, the
+agent reaches the objective markers it sees and uses their prompts, and
+the owner judges the play purposeful; recorded with the cost per game.
+**Design:** docs/design/F1.7.md (Draft)
+
+From the S1.4.7 brainstorm (decisions 2026-11-25, reaching objectives):
+optional per-game text hints, a target kept across steps, and a rule for
+noticing it's stuck. Replaces S1.4.7.
+
+#### S1.7.1 — Per-game play hint
+
+**Story:** As the owner, I want to give each game a short hint about what
+its objectives look like and how to use them, so that the agent knows what
+to head for.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a game with a `play_hint` in `games.toml`, when the play prompt is built, then it includes the hint as that game's hint.
+- [ ] AC2 [unit] Given a game with no hint, when the play prompt is built, then it's unchanged.
+- [ ] AC3 [unit] Given a hint that's empty, not text, or longer than 500 characters, when the config loads, then it fails with a message naming the game and the field.
+
+#### S1.7.2 — Offline replay check
+
+**Story:** Technical — check the hint changes what the model does at an
+objective marker, before building the stuck rule.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given the saved frames at South of Midnight's circle marker (`runs/20261125-135155/`), when each is sent to the model with and without the hint, then the replies are recorded side by side with their cost, and the owner judges whether the hint makes it approach until a prompt shows. About $0.05.
+
+**Notes:** Tests the brainstorm's riskiest assumption (recognition vs
+steering). Can run on S1.7.1's hint before the rest of F1.7.
+
+#### S1.7.3 — Keep a target across steps
+
+**Story:** As the owner, I want the agent to keep heading for the same
+objective until it reaches it or gives up, so that it doesn't wander off
+halfway.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a reply that names a target, when the next step is decided, then the prompt says "Current target:" with it.
+- [ ] AC2 [unit] Given a reply that marks the target reached or abandoned, when the next step is decided, then no target is sent.
+- [ ] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
+
+#### S1.7.4 — Notice when stuck
+
+**Story:** As the owner, I want the agent to notice when it's repeating
+itself without effect, so that it tries something else instead of getting
+stuck.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given 3 steps in play pressing buttons at the same target while the screen barely changes, when the next step is decided, then the prompt says it seems stuck and lists those actions.
+- [ ] AC2 [unit] Given steps in play where the screen changes, when the next step is decided, then nothing about being stuck is added.
+- [ ] AC3 [unit] Given steps while reaching gameplay (menus, loading), when the next step is decided, then the stuck check doesn't apply.
+- [ ] AC4 [unit] Given identical screenshots, and a black or blank frame, when the change between frames is measured, then identical frames count as no change and a black frame as no change, without an error.
+
+#### S1.7.5 — Reach objectives on South of Midnight
+
+**Story:** As the owner, I want to see the agent reach and use South of
+Midnight's objectives, so that the demo shows it playing like a player.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given South of Midnight from its title screen with its hint, when the agent reaches gameplay and plays for 3 minutes, then it reaches objective markers it sees and uses their prompts more than once, and the owner judges the play purposeful; recorded with the cost per game.
+
+**Notes:** S1.4.7's check, now with the hint, the kept target and the
+stuck rule.
 
 ### E2 — Watch for problems
 
@@ -527,6 +621,49 @@ I can compare them at a glance.
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a run of several games, when the report is built, then the table has one row per game: name, verdict, time to gameplay, average FPS, 1% low, issue count, cost; plus the run's total cost and duration.
 - [ ] AC2 [integration] Given a game that was skipped or didn't launch, when the report is built, then its row shows the reason and no numbers.
+
+### F3.4 — Report refinements (Phase 2)
+
+**Done when:** [manual] on a real multi-game report, a recovered hang
+shows as a Warning, stutters show their counts, and clicking a second on
+the FPS chart (or pressing Enter on its table row) jumps the video there.
+**Design:** not needed
+
+#### S3.4.1 — A recovered hang is a Warning
+
+**Story:** As the owner, I want a hang the game recovered from to be a
+Warning, not a Fail, so that a short stall doesn't fail a game that then
+played fine.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a run log whose only problem is a hang with `"recovered": true`, when the verdict is worked out, then it's Warning with the reason "1 hang (recovered)".
+- [ ] AC2 [unit] Given a hang with `"recovered": false`, when the verdict is worked out, then it's Fail, as before.
+- [ ] AC3 [unit] Given an older run log whose hang has no `recovered` field, when the verdict is worked out, then it's Fail, as before.
+
+**Notes:** Changes F3.2's verdict rules (decisions 2026-11-24, report;
+2026-11-25, hangs): log a decision when built.
+
+#### S3.4.2 — Stutter counts in the issue list
+
+**Story:** As the owner, I want each listed stutter to say how many frames
+it covers, so that I can tell a single hitch from a rough patch.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a stutter issue with `"count": 3`, when the issue list is built, then it reads "stutter at 2:21 (3 frames)".
+- [ ] AC2 [unit] Given a stutter with a count of 1, or none (an older run log), when the issue list is built, then it reads "stutter at 2:21".
+
+#### S3.4.3 — Jump the video from the FPS chart
+
+**Story:** As the owner, I want to click a moment on the FPS chart and see
+the video there, so that I can see what caused a dip.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
+- [ ] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
+- [ ] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
 
 ## Non-functional requirements
 
