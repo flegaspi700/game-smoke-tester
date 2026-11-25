@@ -26,6 +26,7 @@ commands.
 | Lint | `uv run ruff check .` |
 | Format | `uv run ruff format .` |
 | Dependency audit | `uv run pip-audit` |
+| Outdated dependencies | `uv tree --outdated --depth 1` (the ones we chose; `uv pip list --outdated` lists everything installed) |
 | Tests that cost money (real model) | `uv run --env-file .env pytest -m costs_money` |
 
 ## Core rules

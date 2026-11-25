@@ -6,10 +6,13 @@
   "owner": "Frederick Legaspi",
   "sponsor": "Frederick Legaspi",
   "program": "Games",
-  "lifecycle": "planning",
-  "health": "not-reported",
-  "health_reason": null,
-  "phase": null,
+  "lifecycle": "active",
+  "health": "green",
+  "health_reason": "Phase 1 done on time, all non-functional requirements met, $1.25 of $15 spent.",
+  "phase": {
+    "current": 2,
+    "name": "3 to 5 games, demo-ready"
+  },
   "progress": {
     "stories_done": 23,
     "stories_total": 30,
@@ -17,9 +20,32 @@
     "as_of": "2026-11-25"
   },
   "next_milestone": null,
-  "risks": [],
+  "risks": [
+    {
+      "title": "Video lags under heavy GPU load (B5)",
+      "severity": "medium",
+      "mitigation": "Lag is flagged in the report; CPU encoding after Phase 1"
+    },
+    {
+      "title": "The agent doesn't reach objectives, which weakens the demo (S1.4.7)",
+      "severity": "medium",
+      "mitigation": "Brainstorm and build in Phase 2"
+    },
+    {
+      "title": "Spend rises with 3-5 games a run",
+      "severity": "low",
+      "mitigation": "Per-run cap, run-wide cap (S1.6.3), $15 a month budget"
+    }
+  ],
   "blockers": [],
   "callouts": [],
-  "budget": null,
-  "updated": "2026-11-23"
+  "budget": {
+    "month": "2026-11",
+    "currency": "USD",
+    "spend": 1.25,
+    "limit": 15,
+    "hours_phase": 0,
+    "hours_phase_estimate": null
+  },
+  "updated": "2026-11-25"
 }

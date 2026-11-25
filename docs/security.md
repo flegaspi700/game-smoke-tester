@@ -43,13 +43,19 @@ report with video, run on the owner's own PC.
 - **Report:** everything from the run log is HTML-escaped; nothing loads
   from the network (S3.2.2 tests).
 - **Dependencies:** each one has a logged decision; `uv.lock` committed;
-  `pip-audit` at the end of each phase (NFR4).
+  `pip-audit` at the end of each phase (NFR4); an outdated check at the
+  end of each phase too (`uv tree --outdated --depth 1`, and
+  `uv pip list --outdated` for everything installed). An upgrade goes
+  through its own PR with the full suite; `vgamepad` stays pinned at
+  0.2.0, since its install can launch a driver installer (AGENTS.md).
 
 **4. Did it work?** Checked 2026-11-25 (Phase 1 exit): `pip-audit` found no
 known vulnerabilities; the key pattern is in no tracked file and nowhere in
 the git history (only the tests' obvious fakes), and the real key is in no
 run log, `tester.log` or report under `runs/`; the redaction, escaping,
-cleanup and kill-on-close tests pass (271 passed).
+cleanup and kill-on-close tests pass (271 passed). Outdated check: all 11
+direct dependencies current; one indirect one behind (`tenacity` 9.1.4,
+9.2.1 out, via `google-genai`), with no known vulnerability: left as is.
 
 ## Personal data
 

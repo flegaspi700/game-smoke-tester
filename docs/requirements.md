@@ -32,8 +32,8 @@ code taken from a previous employer.
 
 | Phase | Goal | Exit criteria | Status | Started | Finished |
 |---|---|---|---|---|---|
-| 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Active | 2026-11-23 | |
-| 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Planned | | |
+| 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
+| 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Active | 2026-11-25 | |
 
 ## Epics, features and stories
 
@@ -530,7 +530,7 @@ I can compare them at a glance.
 | NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Met 2026-11-25 (those tests pass: the pad is gone within 2 s after a finished run, Ctrl+C and an error) |
 | NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Met 2026-11-25: 4.3% (3.7-5.2% over 4 pairs) on South of Midnight's GPU-limited title scene; PresentMon's own cost not included |
 | NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S1.4.5 AC3 | Met 2026-11-25: `pip-audit` clean; key in no tracked file, history or run output |
-| NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Met 2026-11-24 (F3.2 pass, `docs/accessibility.md`); recheck at the end of the phase |
+| NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Met 2026-11-25 (Phase 1 recheck by the owner on the exit run's report; first pass 2026-11-24, `docs/accessibility.md`) |
 
 ## Bugs
 
