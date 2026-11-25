@@ -17,6 +17,7 @@ import pytest
 
 from game_smoke_tester.config import GameConfig
 from game_smoke_tester.launcher import CloseResult, LaunchError, close, launch
+from tests.tagged import end_tagged, tagged_processes
 
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
 user32 = ctypes.WinDLL("user32")
@@ -27,16 +28,7 @@ def tag():
     """A unique tag for this test's stand-in processes; ends any left running afterwards."""
     value = uuid.uuid4().hex
     yield value
-    for process in tagged_processes(value):
-        process.kill()
-
-
-def tagged_processes(tag: str) -> list[psutil.Process]:
-    found = []
-    for process in psutil.process_iter(["cmdline"]):
-        if tag in (process.info["cmdline"] or []):
-            found.append(process)
-    return found
+    end_tagged(value)
 
 
 def left_running(tag: str, wait_s: float = 5) -> list[psutil.Process]:

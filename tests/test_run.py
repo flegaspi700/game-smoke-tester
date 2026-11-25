@@ -19,6 +19,7 @@ from tests.run_helpers import (
     tagged_still_running,
     write_config,
 )
+from tests.tagged import end_tagged
 from tests.video_helpers import read_video
 from tests.xinput import connected_slots
 
@@ -29,8 +30,7 @@ KEY = "AIza-test-key-not-real-456"
 def tag():
     value = uuid.uuid4().hex
     yield value
-    for process in tagged_still_running(value, wait_s=0):
-        process.kill()
+    end_tagged(value)
 
 
 @pytest.fixture
