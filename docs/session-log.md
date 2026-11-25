@@ -6,6 +6,24 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — B3 fixed, B4 diagnostics, F2.2 designed
+
+**Worked on:** B3, B4, F2.2 (design)
+**Time spent:** 0.9h (estimated from the session's timestamps)
+**Changed:**
+- B3 (PR #21): the leftover stand-in game came from the test fixtures' cleanup. A bare kill loop stopped at the first tagged process that had already exited (`NoSuchProcess`) and left the rest running; that run ended "209 passed, 1 error". New `tests/tagged.py` `end_tagged()` (skips gone processes, waits, lists again) is used by both `tag` fixtures; regression test `tests/test_tagged.py`. Not reproduced live: the test makes the race certain.
+- B4 split from B3 (owner): the "no window within 30 s" error is a different test and run. No crash event or captured stderr was found. PR #22: a launch timeout now says which of its processes were running (or none) and their visible windows; 3 tests. B4 stays open until it happens again.
+- F2.2 design (PR #23, approved): PresentMon console 2.6.0.0 from winget, the owner in Performance Log Users, `MsBetweenPresents` with QPC timestamps on the run log's clock. FPS charted for the whole session; average, 1% low (99th-percentile frame time), stutters (over 50 ms, one issue per second) and frame drops (fixed 30 floor) for the play period only. Two decisions logged; `architecture.md` updated. S2.2.1 AC2 now says "FPS not recorded", and S2.2.2 AC3 lists stutters per second (owner's yes).
+
+**Stopped at:** On `docs/session-log-2026-11-25` (this entry and `portfolio.json`'s `as_of`, uncommitted). `main` at 2f5d9a9 has B3, B4's diagnostics and the F2.2 design merged; no other branches. Full suite: 213 passed, no stand-in game left running. The owner is installing PresentMon, joining Performance Log Users and restarting. Phase 1 still needs F2.1, F2.2, S1.4.6 and S1.5.3; F2.1 has no design yet.
+**Next step:** After the restart, check `whoami /groups` lists `BUILTIN\Performance Log Users` and `presentmon --help` runs, then start a session from `D:\Projects\Games\game-smoke-tester` with `/story F2.2`. Check the design's three risks first: PresentMon can trace unelevated, Ctrl+Break stops it cleanly, and it sees the pygame stand-in's frames (if not, add the stand-in's Direct3D option).
+**Open questions:**
+- B4: watch for the next "no window within 30 s"; the message now says why.
+- Video size: 230 MB for 255 s at 8 Mbit/s. Lower it (constant quality, about 4 Mbit/s)?
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank.
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+- When to build S1.4.6 (play with purpose) and S1.5.3 (tester killed).
+
 ## 2026-11-24 — F3.1 video and F3.2 report built; B2 fixed; B3 found
 
 **Worked on:** F3.1 (S3.1.1), F3.2 (S3.2.1-S3.2.3), B2, B3
