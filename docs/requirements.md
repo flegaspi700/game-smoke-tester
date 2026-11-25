@@ -330,7 +330,7 @@ game runs, with the time each happened.
 **Done when:** [integration] against the stand-in game told to crash, then
 to hang, each problem is recorded once with its type and time, and the
 run ends that game and moves on.
-**Design:** docs/design/F2.1.md (Draft)
+**Design:** docs/design/F2.1.md (Approved 2026-11-25)
 
 #### S2.1.1 — Detect a crash
 
@@ -339,7 +339,7 @@ that crashes show up in the report.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code.
+- [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code, and the session stops.
 - [ ] AC2 [integration] Given the game exits because the tester closed it, when it exits, then no crash is recorded.
 
 #### S2.1.2 — Detect "not responding"
@@ -351,6 +351,7 @@ that hangs show up in the report.
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the game window stops responding for 5 s or more, when it happens, then a "hang" issue is recorded with its start time and duration.
 - [ ] AC2 [integration] Given it stops responding for less than 5 s, when it recovers, then nothing is recorded.
+- [ ] AC3 [integration] Given the window is still not responding 30 s after the hang is detected, when the limit passes, then the hang is recorded as not recovered and the session stops.
 
 ### F2.2 — Frame rate and stutter (Phase 1)
 
