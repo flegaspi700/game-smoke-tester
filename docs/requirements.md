@@ -349,10 +349,10 @@ before.
 
 **Story:** As the owner, I want the cost cap to cover the whole run, so
 that 5 games still can't spend more than the cap.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
+- [x] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
 
 #### S1.6.4 — Configure the Phase 2 games
 

@@ -221,3 +221,69 @@ def test_the_next_game_starts_with_no_controller_inputs_held(tmp_path, tag, key,
 
     assert seen["after game 1"][0] != 0  # A really was held after game 1
     assert seen["state at game 2"] == (0, 0, 0, 0, 0, 0, 0), seen["state at game 2"]
+
+
+# --- S1.6.3 AC1: the cap is reached in game 2 of 4: game 2 stops, 3 and 4 are skipped ---
+
+
+class FakePad:
+    """Stands in for the Controller: nothing to plug in."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return None
+
+    def release_all(self):
+        pass
+
+
+def test_reaching_the_cap_in_game_2_of_4_skips_games_3_and_4_without_launching(
+    tmp_path, monkeypatch
+):
+    """S1.6.3 AC1 (unit: the run loop with a fake game runner that spends)"""
+    from game_smoke_tester import run as run_module
+    from game_smoke_tester.config import load_config
+
+    config = load_config(
+        write_games_config(tmp_path, "t", [(f"Game {n}", []) for n in (1, 2, 3, 4)], 1.0)
+    )
+    ran = []
+
+    def run_game(number, game, run_folder, controller, budget, make_decider, previous=None):
+        ran.append(game.name)
+        budget.start_game()
+        budget.spend(0.4 if number == 1 else 0.7)  # game 2 takes the run past $1
+        return ("played" if number == 1 else "stopped: cost cap"), None
+
+    monkeypatch.setattr(run_module, "Controller", FakePad)
+    monkeypatch.setattr(run_module, "run_game", run_game)
+    run_folder = tmp_path / "run"
+    run_folder.mkdir()
+
+    code = run_module.run(config, run_folder, FakeDecider)
+
+    assert code == EXIT_OK
+    assert ran == ["Game 1", "Game 2"]  # games 3 and 4 never started
+    skipped = game_logs(run_folder)
+    assert [lines[0]["game"] for lines in skipped] == ["Game 3", "Game 4"]
+    for lines in skipped:
+        assert [line["type"] for line in lines] == ["meta", "result"]
+        assert lines[-1]["outcome"] == "skipped: cost cap"
+        assert lines[-1]["calls"] == 0 and lines[-1]["spent_usd"] == 0
+
+
+def test_a_tiny_cap_stops_game_2_and_skips_game_3_in_a_real_run(tmp_path, tag, key):
+    """S1.6.3 AC1 (end to end: the fake model costs $0.001 a step; the cap is $0.02)"""
+    games = [("Game one", []), ("Game two", []), ("Game three", [])]
+    runs = tmp_path / "runs"
+
+    code = main([str(write_games_config(tmp_path, tag, games, 0.02))], FakeDecider, runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    outcomes = [r["outcome"] for r in results(run_folder)]
+    assert outcomes == ["played", "stopped: cost cap", "skipped: cost cap"], outcomes
+    assert sum(r["spent_usd"] for r in results(run_folder)) <= 0.02 + 0.001  # one call past at most
+    assert tagged_still_running(tag) == []

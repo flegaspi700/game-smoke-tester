@@ -11,7 +11,7 @@ Exit codes: 0 the run finished, 1 it couldn't start or a game hit a tester
 error, 130 Ctrl+C (which ends the run: no more games start).
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1;
+Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3;
 the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5.
@@ -49,6 +49,7 @@ from game_smoke_tester.watchdog import Watchdog
 EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
 VIDEO_FILE = "video.mp4"
+SKIPPED_CAP = "skipped: cost cap"
 
 log = logging.getLogger("game_smoke_tester")
 
@@ -123,6 +124,10 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
     try:
         with Controller() as controller:  # once per run, before any game starts (F1.3)
             for number, game in enumerate(config.games, start=1):
+                if budget.exhausted:  # the cap covers the whole run (S1.6.3)
+                    outcomes.append(skip_game(number, game, run_folder, budget, SKIPPED_CAP))
+                    previous = None
+                    continue
                 outcome, launched = run_game(
                     number, game, run_folder, controller, budget, make_decider, previous
                 )
@@ -237,6 +242,18 @@ def run_game(
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
     return outcome, launched
+
+
+def skip_game(number: int, game: GameConfig, run_folder: Path, budget: Budget, why: str) -> str:
+    """Record game as not started: its own folder, a meta line and a result line. Returns why."""
+    folder = run_folder / f"{number}-{slug(game.name)}"
+    folder.mkdir()
+    budget.start_game()
+    with RunLog(folder / "run_log.jsonl") as run_log:
+        run_log.meta(game.name, settings(game, budget), versions())
+        run_log.result(outcome=why, calls=0, spent_usd=0.0)
+    log.warning("%s: %s (spent $%.3f of $%.2f)", game.name, why, budget.spent_usd, budget.cap_usd)
+    return why
 
 
 def end_leftovers(game: GameConfig, launched: LaunchedGame, run_log: RunLog) -> None:
