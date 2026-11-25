@@ -6,6 +6,32 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — F2.2 built and checked; F2.1 designed and built; B5 found
+
+**Worked on:** F2.2 (S2.2.1, S2.2.2), F2.1 (design, S2.1.1, S2.1.2), B5
+**Time spent:** 2h (estimated: the restart at 10:10 to the last merge at 12:10)
+**Changed:**
+- F2.2 (PR #25): `frame_rate.py` runs PresentMon on the game's process and turns its frame times into FPS per second, and for the play period average, 1% low, stutters and frame drops, in the run-log formats F3.2 fixed. Risk checks first (`spikes/F2.2-presentmon/`): PresentMon traces unelevated, stops cleanly on Ctrl+Break, and shares `time.monotonic()`'s clock; pygame's default window is invisible to it, so the stand-in got `--direct3d`. A test found that a killed PresentMon leaves a cut-off last CSV row; now skipped.
+- F2.2 manual check (PR #26): passed. Game Bar's FPS tab shows only a 60 s average, so `spikes/F2.2-presentmon/overlay_shots.py` took timed screenshots of the widget; its four 60 s averages during play were within 2% of the report's (10% allowed). Clicking the stutter jumped the video to a visible hitch (owner). The F2.2 steps in `docs/manual-tests.md` now use that method.
+- B5 logged (PR #26, Open): with the GPU at 97-100% (game uncapped, widget and screenshots running), the video was 198.1 s for a 229.8 s session and the tester took 37 s to stop it; while behind, video time drifts from the run log.
+- The "Service for Intel(R) PresentMon API clients" in Task Manager is Intel's graphics software's own service, started at boot; not the tester's.
+- F2.1 design (PR #27, approved): a `Watchdog` thread; any exit before the session ends is a crash; hangs by `IsHungAppWindow`, given 30 s to recover. Two decisions logged. S2.1.1 AC1 now ends "and the session stops"; new S2.1.2 AC3 for a hang that doesn't recover (owner's yes).
+- F2.1 build (PR #28): `watchdog.py`; `run.py` runs it beside the recorder and frame times; `run_log.py` locks each write; the stand-in got `--hang-after` / `--hang-for`. Risk checks (`spikes/F2.1-watchdog/`): a stalled pygame window reads hung about 4.6 s in; South of Midnight's process opens fine. Acceptance test (a crash run and a hang run through the run command) passes.
+- `portfolio.json`: 21 of 29 stories done, 2 open bugs.
+
+**Stopped at:** On `docs/session-log-2026-11-25-f2` (this entry and `portfolio.json`'s counts, uncommitted). `main` at 62cdfc2 has F2.2, its manual check, the F2.1 design and F2.1 merged; no other branches. Full suite: 252 passed, nothing left running; it now takes about 6.5 minutes (the hang tests use real stalls). Phase 1 still needs S1.4.6 and S1.5.3; B4 and B5 are open.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester` with `/fix-bug B5`: first measure how far the recorder's writer falls behind (frames due minus written, logged every few seconds) during a South of Midnight run with the Game Bar widget pinned, to confirm ffmpeg is the bottleneck, then fix. Or `/story S1.5.3` (close the game when the tester is killed).
+**Open questions:**
+- A recovered hang still makes the verdict Fail (F3.2's rules). Keep, or make it a Warning?
+- The report lists a stutter by its time only; show its count too?
+- Make the FPS chart clickable (jump the video to a second)?
+- Video size: 230 MB for 255 s at 8 Mbit/s. Lower it (about 4 Mbit/s)? May also help B5.
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank.
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+- When to build S1.4.6 (play with purpose).
+
+---
+
 ## 2026-11-25 — B3 fixed, B4 diagnostics, F2.2 designed
 
 **Worked on:** B3, B4, F2.2 (design)
