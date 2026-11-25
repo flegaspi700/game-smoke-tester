@@ -18,10 +18,12 @@ from game_smoke_tester.vision import Decision
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
 
 
-def write_config(folder: Path, tag: str, play_time_min: float = 0.1) -> Path:
-    """A one-game config for the stand-in game, tagged with tag."""
+def write_config(
+    folder: Path, tag: str, play_time_min: float = 0.1, game_args: tuple[str, ...] = ()
+) -> Path:
+    """A one-game config for the stand-in game, tagged with tag, with game_args added."""
     path = folder / "games.toml"
-    command = [sys.executable, str(STAND_IN_GAME), "--tag", tag]
+    command = [sys.executable, str(STAND_IN_GAME), *game_args, "--tag", tag]
     quoted = ", ".join(f"'{part}'" for part in command)
     path.write_text(
         "[[games]]\n"

@@ -3,7 +3,8 @@
 Tests start it through the launcher (game_smoke_tester/launcher.py) instead of
 a real game, and its options make it misbehave on demand. Later features add
 options (controller input, frame rate, freezing, going black).
-Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1.
+Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1;
+--direct3d for S2.2.1.
 
 Options:
     --window-delay S   wait S seconds before opening the window
@@ -14,6 +15,8 @@ Options:
                        the way GameLaunchHelper.exe starts a Game Pass game
     --tag TEXT         ignored; lets a test find its own processes
     --flash-after S    turn the window red S seconds after it opens (a visible event)
+    --direct3d         draw through SDL's Direct3D renderer (pygame's SCALED window)
+                       instead of in software, so PresentMon sees its frames
 """
 
 import argparse
@@ -38,6 +41,7 @@ def main() -> int:
     parser.add_argument("--via-helper", action="store_true")
     parser.add_argument("--tag", default="")
     parser.add_argument("--flash-after", type=float, default=None)
+    parser.add_argument("--direct3d", action="store_true")
     args = parser.parse_args()
 
     if args.via_helper:
@@ -64,7 +68,10 @@ def main() -> int:
     import pygame
 
     pygame.init()
-    screen = pygame.display.set_mode(WINDOW_SIZE)
+    # PresentMon sees only frames presented through Direct3D and the like; pygame's
+    # default window is drawn with GDI, so its frames are unseen (spike, 2026-11-25).
+    flags = pygame.SCALED if args.direct3d else 0
+    screen = pygame.display.set_mode(WINDOW_SIZE, flags)
     pygame.display.set_caption("Stand-in game")
     clock = pygame.time.Clock()
     opened = time.monotonic()

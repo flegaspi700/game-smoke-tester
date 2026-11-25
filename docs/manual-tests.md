@@ -181,3 +181,35 @@ which real runs don't have until F2.1 and F2.2).
 | 2026-11-24 | fed57fd | Pass | F3.2 Done when, real run on **South of Midnight** (`runs/20261124-171800/`, $0.128, played: gameplay after 71 s, 183 s of play): `report.html` opened offline and showed the game, verdict, facts, "FPS not recorded" with the reason, and the video (254.9 s, 1728 x 1080, NVENC; matches the session) with the agent's steps beside it; the highlighted step followed the video, clicking steps jumped it, and the steps matched the video (owner). Finding: the video is 230 MB for 255 s at 8 Mbit/s, more than the design's estimate; to be lowered as a follow-up. |
 | 2026-11-24 | fed57fd | Pass | Sample run (`runs/sample-report/`): S3.2.2 AC2, clicking "hang at 0:01 for 1.2 s" jumped the video to 0:01; the FPS chart dips below the dashed 30 FPS line (owner). The sample's verdict is Fail on purpose (it has a hang). |
 | 2026-11-24 | fed57fd | Pass | S3.2.3 AC3: the 500-step report (`runs/sample-500-steps/`, 165 KB) opened and was usable within about 3 s (owner). |
+
+---
+
+## F2.2 — Frame rate and stutter
+
+**What to check:** F2.2 Done when: for South of Midnight, the report shows
+FPS over time, average FPS, 1% low and a stutter count for the play
+period, and the average is within 10% of the Xbox Game Bar performance
+overlay's for the same play. Needs PresentMon (`presentmon --help` runs)
+and the owner in Performance Log Users (`whoami /groups`). One real run,
+about $0.10.
+
+**Steps:**
+1. Open the Xbox Game Bar (Win+G), pin the Performance widget with FPS
+   showing, and leave it pinned so it stays over the game.
+2. Run `uv run --env-file .env python -m game_smoke_tester games.toml`.
+   During the play period, note the overlay's FPS every 30 s or so, or its
+   average if it shows one.
+3. Open `runs/<time>/report.html`. Under FPS: average FPS, 1% low and a
+   stutter count, a chart over the whole session with the dashed 30 FPS
+   line, and its table. Any frame drop or stutter issues are listed, and
+   each jumps the video to a moment that looks like it.
+4. Compare the report's average with the overlay's for the play period:
+   within 10%.
+5. Check `1-<game>/frame_times.csv` exists and `presentmon.log` has no
+   `error` line, and that no `presentmon.exe` is left running afterwards
+   (Task Manager).
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

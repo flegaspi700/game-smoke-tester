@@ -1,13 +1,14 @@
 """The run log: everything the tester saw and did, as JSON lines.
 
 The agent loop (agent.py) writes a line per step and per issue; the run
-command (F1.5) writes the meta line first and the result line last. The
+command (F1.5) writes the meta line first, the fps lines and frame-rate
+issues (F2.2) at the session's end, and the result line last. The
 report (F3.2) is built from it and can be checked against it. Each line is
 flushed as it's written, so a run that stops abruptly still leaves complete
 lines. The Gemini API key is replaced with "[redacted]" wherever it appears,
 before anything is written (NFR4). Design: docs/design/F1.4.md.
 
-Built for S1.4.5 (was S3.1.2).
+Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2.
 """
 
 import json
@@ -80,6 +81,10 @@ class RunLog:
     def issue(self, at_s: float, kind: str, detail: dict) -> None:
         """A problem found in the game (crash, hang, frame drop...)."""
         self._write({"type": "issue", "at_s": at_s, "kind": kind, "detail": detail})
+
+    def fps(self, at_s: float, fps: int, worst_frame_ms: float | None) -> None:
+        """One second's frame rate: the frames that started in it, and the longest."""
+        self._write({"type": "fps", "at_s": at_s, "fps": fps, "worst_frame_ms": worst_frame_ms})
 
     def result(self, outcome: str, calls: int, spent_usd: float, **detail) -> None:
         """The last line: how the game's session ended, the model calls made and their cost."""
