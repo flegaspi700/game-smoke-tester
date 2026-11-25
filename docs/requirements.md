@@ -540,7 +540,7 @@ I can compare them at a glance.
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
 | B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
 | B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
-| B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open (partly fixed: lag reduced and reported) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
+| B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open (partly fixed: lag reduced and reported; the rest after Phase 1) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
 
@@ -649,6 +649,10 @@ I can compare them at a glance.
 - **Still open:** the video can run late while the game holds the GPU.
   Next, if it matters: CPU encoding (libx264 at 720p) verified with one
   real run, then per-frame timestamps.
+- **Deferred to after Phase 1 (owner, 2026-11-25):** the encoding change
+  (CPU encoding, then timestamps) is a later improvement. For Phase 1's
+  exit, a lag stretch the report flags as "video lag" is acceptable: the
+  report doesn't claim the video is in step there.
 
 **B4 — A stand-in game sometimes shows no window within 30 s**
 - **Steps:** run the full suite (`uv run pytest`) several times. Seen once

@@ -6,6 +6,26 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — B5 partly fixed: lighter video encoding, lag reported
+
+**Worked on:** B5
+**Time spent:** 0.6h (estimated: 14:08 to 14:44)
+**Changed:**
+- B5 cause measured (`spikes/B5-video-lag/run_fake.py --real`, $0.194): ffmpeg, not our code. Grabbing and converting a frame stayed at about 6 ms, but writing it to ffmpeg took 36-89 ms in stretches of gameplay; `nvidia-smi` showed NVENC at 1-3% while the game held the GPU's cores at 97-100%, so ffmpeg's GPU route waits for the busy GPU.
+- B5 fix (PR #35, owner's choices): videos at most 720p, NVENC preset p1 at 4 Mbit/s; each stretch more than 1 s behind is written as a `video_lag` issue and listed in the report. Regression tests use `tests/slow_encoder.py` (a stand-in ffmpeg taking 10 frames a second). New decision "Lighter video encoding, and video lag recorded" (supersedes the old video decision's size and settings). Check run ($0.172): one lag stretch of 20.1 s, up to 7.8 s behind, flagged (before: about 75 s, up to 16.5 s); video 110 MB instead of 230.
+- B5 stays Open, partly fixed. The rest (CPU encoding, then per-frame timestamps) is deferred to after Phase 1 (owner); for Phase 1's exit a lag stretch the report flags is acceptable (B5's entry).
+
+**Stopped at:** On `docs/b5-deferred` (this entry and B5's deferral note, about to be committed with the owner's yes). `main` at 72ef8e1 has the B5 fix merged; no other branches. Full suite: 271 passed. Every Phase 1 story is Done; `portfolio.json` unchanged (23 of 30 stories, 3 open bugs).
+**Next step:** Close Phase 1. Start a session from `D:\Projects\Games\game-smoke-tester` and run the exit run on South of Midnight (`uv run --env-file .env python -m game_smoke_tester games.toml`, about $0.17), then check each Phase 1 exit criterion against its report and video. Then the end-of-phase checklist (`testing.md`): full suite, coverage review, every NFR verified and dated (NFR3 needs an A/B FPS check with and without the tester; NFR1 needs `docs/budget.md`), security and accessibility end-of-phase passes, spend and hours, then `/report` for the Phases table and `portfolio.json`.
+**Open questions:**
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank. Today's real runs cost about $0.12-0.19 each.
+- S1.4.7: when to `/brainstorm` how to make the agent reach objectives.
+- A recovered hang still makes the verdict Fail. Keep, or make it a Warning?
+- The report lists a stutter by its time only; show its count? Make the FPS chart clickable?
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+
+---
+
 ## 2026-11-25 — B6 fixed, B5 confirmed, S1.5.3 and S1.4.6 built; Phase 1 stories done
 
 **Worked on:** B5, B6, S1.5.3, S1.4.6 (S1.4.7 added), B7
