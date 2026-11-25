@@ -9,6 +9,7 @@ import ctypes
 import inspect
 import re
 import sys
+import time
 import uuid
 from ctypes import wintypes
 from pathlib import Path
@@ -196,3 +197,70 @@ def test_ctrl_c_while_launching_ends_what_the_launch_started(tag, monkeypatch):
         launch(stand_in(tag), timeout_s=30)
 
     assert left_running(tag) == []
+
+
+# --- S1.5.3: the game is ended even if the tester is killed outright ---
+
+
+def test_killing_the_tester_outright_ends_the_game_within_5_seconds(tag):
+    """S1.5.3 AC1 (a command launch; the tester killed as Task Manager would)"""
+    import subprocess
+
+    repo = Path(__file__).parent.parent
+    tester = subprocess.Popen(
+        [sys.executable, "-m", "tests.launch_and_wait", tag],
+        cwd=repo,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        line = tester.stdout.readline().split()
+        assert len(line) == 2, f"the stand-in tester didn't launch the game: {line}"
+        tester_pid, game_pid = int(line[0]), int(line[1])
+        assert psutil.pid_exists(game_pid)
+
+        psutil.Process(tester_pid).kill()  # TerminateProcess: no cleanup code runs
+
+        assert left_running(tag, wait_s=5) == []
+    finally:
+        tester.kill()
+        tester.wait(timeout=10)
+        tester.stdout.close()
+
+
+def test_a_process_added_to_a_launch_job_ends_when_the_job_closes(tag):
+    """S1.5.3 AC2 (the Game Pass path: a game started outside the tester, added once found)"""
+    import subprocess
+
+    from game_smoke_tester.launcher import Job
+
+    game = subprocess.Popen([sys.executable, str(STAND_IN_GAME), "--no-window", "--tag", tag])
+    try:
+        deadline = time.monotonic() + 10
+        while len(tagged_processes(tag)) < 2 and time.monotonic() < deadline:
+            time.sleep(0.1)  # the venv's python.exe starts the real one
+        # The game is the real python.exe, the one whose parent (the venv's) is tagged too. Only
+        # it is added, as the Game Pass path adds only the game's exe: a process already in
+        # another job (the venv launcher's) can join only an empty job, which nests inside it.
+        tagged = tagged_processes(tag)
+        tagged_pids = {process.pid for process in tagged}
+        [game_process] = [p for p in tagged if p.ppid() in tagged_pids]
+        job = Job()
+        assert job.add(game_process.pid), f"couldn't add {game_process.pid} to the job"
+
+        job.close()  # as Windows does when the tester dies
+
+        assert left_running(tag, wait_s=5) == []
+    finally:
+        game.kill()
+        game.wait(timeout=10)
+
+
+def test_the_game_keeps_running_after_launch_returns(tag):
+    """S1.5.3 (edge: the job stays open for the session, so launching doesn't end the game)"""
+    launched = launch(stand_in(tag), timeout_s=30)
+    try:
+        time.sleep(1)
+        assert psutil.pid_exists(launched.pid) and launched.job is not None
+    finally:
+        close(launched, timeout_s=5)

@@ -10,14 +10,16 @@ time.monotonic() uses on Windows, so a frame at at_s is at at_s in the video.
 
 If PresentMon is missing, fails, or sees no frames, the session runs on and
 not_recorded says why ("FPS not recorded" in the report). PresentMon needs
-the user in Performance Log Users (or admin rights) to trace.
+the user in Performance Log Users (or admin rights) to trace. It runs in a
+kill-on-close job (launcher.Job), so it doesn't outlive a tester that's
+killed outright (S1.5.3).
 
 summarise() turns the frames into FPS for every whole second of the session
 (the report's chart) and, for the play period only, the average, 1% low,
 stutters and frame drops, so loading screens don't raise warnings.
 Decisions 2026-11-25 (frame times; FPS numbers); design docs/design/F2.2.md.
 
-Built for S2.2.1; summarise() for S2.2.2.
+Built for S2.2.1; summarise() for S2.2.2; PresentMon's job for S1.5.3.
 """
 
 import csv
@@ -29,6 +31,8 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from game_smoke_tester.launcher import Job
 
 PRESENTMON = "presentmon"  # on PATH from winget (Intel.PresentMon.Console)
 INSTALL_HINT = "install it with `winget install Intel.PresentMon.Console`"
@@ -78,6 +82,7 @@ class FrameTimeRecorder:
         self.started = started
         self.not_recorded: str | None = None  # why there are no frame times; None while recording
         self.exit_code: int | None = None  # PresentMon's, once it has exited
+        self.job: Job | None = None  # ends PresentMon if the tester dies (S1.5.3)
         self._process: subprocess.Popen | None = None
         self._output = None
         self._frames: list[Frame] | None = None
@@ -108,6 +113,8 @@ class FrameTimeRecorder:
         except OSError as error:
             self._output.close()
             return self._without_frames(f"couldn't start PresentMon: {error}")
+        self.job = Job()
+        self.job.add(self._process.pid)  # a refusal is logged; PresentMon still runs
         log.info("Recording frame times of process %d with PresentMon", self.pid)
         return self
 
@@ -129,6 +136,7 @@ class FrameTimeRecorder:
         if not exited_early:
             self._end_presentmon()
         self.exit_code = self._process.returncode
+        self.job.close()
         self._output.close()
         if exited_early:
             output = (self.folder / OUTPUT_FILE).read_text(encoding="utf-8", errors="replace")

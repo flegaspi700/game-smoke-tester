@@ -6,6 +6,42 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - Closing the game when the tester is killed: a kill-on-close job
+
+**Status:** Accepted
+
+**Context:** S1.5.3: when the tester is killed outright (Task Manager,
+closing its console, an external kill), its own cleanup never runs and the
+game it launched is left running. Seen 2026-11-24 with South of Midnight.
+Command launches are already in a job object (decisions 2026-11-24,
+tracking a command launch), but its handle was closed once the window was
+found; Game Pass games are started by Windows outside the tester.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A kill-on-close job for every launch, its handle kept for the session; Game Pass game processes added to it as they're found | One mechanism for both launch kinds; Windows does the cleanup however the tester dies; proven on South of Midnight by a spike | A kill in the seconds before a Game Pass game's process exists leaves it running | $0 |
+| The same, plus the next run closes a game a previous run left (a marker file with its process ID and start time) | Covers that gap | More code and a file to manage | $0 |
+| A helper process that outlives the tester and closes the game when the tester dies | No job objects | Another process to start, keep alive and test | $0 |
+
+**Decision:** Every launch gets a job object with "kill on job close".
+Command launches put the game in it before it runs; Game Pass launches
+add each game process to it as soon as the launcher finds it. The handle
+stays open for the session and `close()` closes it last.
+
+**Why:** The owner's call, following the recommendation: the simplest
+option, and the operating system guarantees the cleanup.
+
+**Trade-offs accepted:** The short gap before a Game Pass game's process
+appears. A test that launches a game and never closes it has the game
+ended when the test run's process exits.
+
+**Revisit if:** A game refuses to be added to a job, or leftovers from
+that gap turn up in practice.
+
+---
+
 ## 2026-11-25 - Hangs by our own ping, still 30 s to recover
 
 **Status:** Accepted
