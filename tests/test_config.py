@@ -161,8 +161,14 @@ def test_bad_cost_cap_fails_naming_the_field(tmp_path, value):
 
 
 def test_example_config_loads():
-    """S1.2.1 AC1 (the committed example stays valid)"""
+    """S1.2.1 AC1 (the committed example stays valid); S1.6.4 AC2 (it lists the Phase 2 games)"""
     run = load_config(Path(__file__).parent.parent / "games.example.toml")
 
-    assert [g.name for g in run.games] == ["South of Midnight"]
-    assert run.games[0].process == "SouthOfMidnight.exe"
+    assert [(g.name, g.process) for g in run.games] == [
+        ("South of Midnight", "SouthOfMidnight.exe"),
+        ("Hollow Knight: Silksong", "Hollow Knight Silksong.exe"),
+        ("Hi-Fi RUSH", "Hi-Fi-RUSH.exe"),
+        ("Vampire Survivors", "VampireSurvivors.exe"),
+        ("Indiana Jones and the Great Circle", "TheGreatCircle.exe"),
+    ]
+    assert all(g.app_id and g.command is None for g in run.games)

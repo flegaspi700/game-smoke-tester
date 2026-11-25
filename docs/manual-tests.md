@@ -199,6 +199,31 @@ PresentMon with it). Free with the fake model; a real run works too.
 
 ---
 
+## F1.6 — Multi-game runs
+
+### S1.6.4 — The Phase 2 games are configured
+
+**What to check:** each Phase 2 game in `games.toml` starts and closes
+through the launcher, and its captured frame is clean (S1.6.4 AC1); the
+example config lists them (AC2). No model calls.
+
+**Steps:**
+1. Launch each game once by hand first: first-run prompts done, a save to
+   continue from where it helps, and on the main monitor (Indiana Jones
+   first opened on the second monitor; moving it once fixed that).
+2. Run `$env:PYTHONPATH = "."; uv run python spikes/S1.6.4-games/launch_each.py`
+   and leave the PC alone. Each game: window found, frame saved to
+   `runs/s164/<game>.png`, closed, nothing left running.
+3. Look at the frames: content only, no window border, nothing cut off.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | S1.6.4 branch, uncommitted | Pass | All five launched and closed, nothing left running; windows 1707 x 1067 at (0, 0) on the main monitor. Window after: South of Midnight 10.1 s, Silksong 8.3 s, Hi-Fi RUSH 10.8 s, Vampire Survivors 9.3 s, Indiana Jones 12.3 s. South of Midnight and Vampire Survivors ignored the close request and were ended after 15 s; the others closed when asked. Frames clean (logos, an autosave notice, a photosensitivity warning). Every game shows the NVIDIA app's "Press Alt+Z" overlay notice at start, drawn into the game's picture; it can be turned off in the NVIDIA app. AC2: `games.example.toml` lists the five games' `app_id` and `process`; `test_example_config_loads` checks them. |
+
+---
+
 ## F3.2 — Run report
 
 **What to check:** F3.2 Done when, S3.2.2 AC2, S3.2.3 AC1 and AC3, and the

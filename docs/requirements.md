@@ -358,11 +358,11 @@ that 5 games still can't spend more than the cap.
 
 **Story:** Technical — the five Phase 2 games in `games.toml`, each ready
 for unattended runs.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given South of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones and the Great Circle, each launched once by hand (first-run prompts done, a save to continue from where needed), when each has its `app_id` and `process` in `games.toml`, then the launcher starts and closes each one; recorded per game in `docs/manual-tests.md`.
-- [ ] AC2 [manual] Given `games.example.toml`, when it's updated, then it lists the five games' `app_id` and `process` as examples, with no keys or personal data.
+- [x] AC1 [manual] Given South of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones and the Great Circle, each launched once by hand (first-run prompts done, a save to continue from where needed), when each has its `app_id` and `process` in `games.toml`, then the launcher starts and closes each one; recorded per game in `docs/manual-tests.md`.
+- [x] AC2 [manual] Given `games.example.toml`, when it's updated, then it lists the five games' `app_id` and `process` as examples, with no keys or personal data.
 
 **Notes:** Chosen 2026-11-25 by the owner from the installed games;
 Towerborne left out (online services). `app_id` from `Get-StartApps`;
