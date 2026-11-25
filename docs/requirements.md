@@ -568,8 +568,27 @@ I can compare them at a glance.
   late on, so while it's behind, the picture at video time t was captured
   later than t. At the end, `Recorder.__exit__` waits for the writer and
   then ffmpeg, and the slots still due are never written.
-- **Fix:** not known yet. Start by reproducing it with a measured load:
-  how far behind the writer is (frames due minus written) during a run.
+- **Not reproduced (2026-11-25), in four free setups** on South of
+  Midnight's title screen, measured with `spikes/B5-video-lag/`
+  (`measure.py`: the capture and recorder alone; `run_fake.py`: the run
+  command with the tests' fake model): recording alone; recording with
+  the screenshot helper; the full run (agent, PresentMon, watchdog); and
+  the full run with the Game Bar widget pinned. In every one the writer
+  stayed within 1 frame of real time, each frame took 5-10 ms of its
+  33 ms (converting 4-10 ms, writing to ffmpeg under 1 ms), the video
+  matched the session, and the recorder stopped in 0.1-0.3 s. So the
+  encoder keeps up when the game is on its title screen. Untested: real
+  gameplay (GPU at 97-100%; NVENC shares the GPU) and the real model's
+  work. A normal real run earlier the same day came out 1.7 s short
+  (231.7 s for 233.4 s), a hint of mild lag in gameplay. Aside: with the
+  widget pinned, PresentMon counted about 1,050 FPS on the title screen
+  (about 200 without it); not looked into.
+- **Parked (owner, 2026-11-25):** blocks no story. It could block Phase 1's
+  exit ("every claim in the report matches the video"), so the Phase 1
+  exit run measures the writer's lag at no extra cost (run it beside
+  `run_fake.py`'s measuring, or add the same timings), and that decides
+  whether B5 is fixed before Phase 1 closes.
+- **Fix:** not known yet.
 
 **B4 — A stand-in game sometimes shows no window within 30 s**
 - **Steps:** run the full suite (`uv run pytest`) several times. Seen once
