@@ -517,21 +517,47 @@ I can compare them at a glance.
 |---|---|---|---|---|---|
 | B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
-| B3 | A stand-in game sometimes shows no window in time, and one was left running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Open | Not yet reproduced on demand; full output in the session log |
+| B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
+| B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand |
 
-**B3 — A stand-in game sometimes shows no window in time, and one was left running**
-- **Steps:** run the full suite (`uv run pytest`) several times. On
-  2026-11-24, 2 of about 9 full runs had "1 error".
-- **Expected:** every stand-in game opens its window and is ended by its
-  test's cleanup.
-- **Actual:** once, setup of
+**B4 — A stand-in game sometimes shows no window within 30 s**
+- **Steps:** run the full suite (`uv run pytest`) several times. Seen once
+  in about 10 full runs (2026-11-24, 22:38 UTC).
+- **Expected:** the stand-in game's window is found within the fixture's
+  30 s launch timeout (it normally takes about 4 s).
+- **Actual:** setup of
   `test_recorder.py::test_missing_encoder_records_nothing_and_the_session_runs_on[ffmpeg won't start]`
   failed with `LaunchError: Stand-in game: no window from the game within
-  30 s`. Separately, a tagged stand-in game (`--tag eaaeb170...`) started at
-  16:56 was still running 45 minutes later; no test's cleanup had ended it.
-- **Fix:** not known yet. Start by finding which test starts a tagged game
-  without ending it, and why a window can take over 30 s (load from the
-  suite's own capture and encoding?).
+  30 s`. The launch is untagged, so it isn't B3's leftover. Nothing yet
+  shows whether the game started slowly, exited early, or opened a window
+  that never settled.
+- **Fix:** not known yet. Next step: make a launch timeout say what the
+  launch's processes were doing (running or exited, with exit code; any
+  windows seen), so the next occurrence shows the cause.
+- Split from B3 on 2026-11-25 (owner's decision): different test, different
+  run, and no link to the cleanup bug found.
+
+**B3 — Test cleanup stops at a process that already exited, and leaves a stand-in game running**
+- **Steps:** run the full suite (`uv run pytest`) several times. On
+  2026-11-24, one run ended "209 passed, 1 error" and left a tagged
+  stand-in game running (`--tag eaaeb170...`, started 21:56 UTC, about 55 s
+  into that run, where the first launcher tests run).
+- **Expected:** each test's cleanup ends every stand-in process it tagged.
+- **Actual:** all 209 tests passed, so the error came from a fixture's
+  teardown; the leftover game and its venv `python.exe` launcher were both
+  still running 45 minutes later.
+- **Cause:** the `tag` fixtures in `test_launcher.py` and `test_run.py`
+  killed tagged processes in a bare loop. A process that exits between being
+  listed and being killed (a launcher or `--via-helper` helper finishing)
+  makes `psutil`'s `kill()` raise `NoSuchProcess`, which ended the loop and
+  left every process after it running. Killing the venv launcher also ends
+  the game under it, so both leftovers being alive means the cleanup never
+  reached either. Not reproduced by timing alone (15 repeats of the first
+  two launcher tests and a full run left nothing); the test makes the race
+  certain with a real process that has exited, listed first.
+- **Fix:** both fixtures call one helper, `tests/tagged.py`'s `end_tagged()`,
+  which skips a process that's already gone, waits for the rest to exit, and
+  lists again (up to 3 times) to catch a game a helper started late.
 
 **B2 — Window capture's crop takes in a line of window border**
 - **Steps:** at 150% display scaling, move the stand-in game's window
