@@ -336,7 +336,7 @@ run ends that game and moves on.
 
 **Story:** As the owner, I want to know when a game exits by itself, so
 that crashes show up in the report.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code, and the session stops.
