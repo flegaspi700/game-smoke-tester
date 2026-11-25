@@ -16,9 +16,6 @@ from game_smoke_tester.run import EXIT_OK, main
 from tests.run_helpers import FakeDecider, game_log, run_folders, tagged_still_running, write_config
 from tests.tagged import end_tagged
 
-# Expected to fail until F2.1's last story is done (testing.md, Outside-in).
-pytestmark = pytest.mark.xfail(reason="F2.1 not built yet: the crash half passes after S2.1.1")
-
 KEY = "AIza-test-key-not-real-789"
 
 

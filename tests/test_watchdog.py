@@ -107,3 +107,87 @@ def test_the_tester_closing_the_game_is_not_a_crash(start_game, run_log):
     assert closed.already_exited is False
     assert issues(run_log) == []
     assert not stop.is_set()
+
+
+# --- S2.1.2: hangs. The stand-in stops taking window messages --hang-after S after its window
+# opens; the launch returns once the window has stayed put for 3 s, so a hang 4 s after it opens
+# starts about 0.5-1 s into the watch. Windows calls the window hung 5 s into the stall. ---
+
+
+def hang_lines(run_log: RunLog) -> list[dict]:
+    return [issue for issue in issues(run_log) if issue["kind"] == "hang"]
+
+
+def test_an_8_second_hang_is_recorded_with_its_start_and_duration(start_game, run_log):
+    """S2.1.2 AC1 (it recovers: one hang, play goes on)"""
+    game = start_game("--hang-after", "4", "--hang-for", "8")
+    stop = StopSignal()
+
+    with Watchdog(game, run_log, stop, time.monotonic()):
+        time.sleep(12)
+
+    [hang] = hang_lines(run_log)
+    assert -0.5 <= hang["at_s"] <= 2.5, hang
+    assert abs(hang["detail"]["duration_s"] - 8) <= 1.5, hang
+    assert hang["detail"]["recovered"] is True
+    assert not stop.is_set()
+
+
+def test_a_3_second_stall_is_not_a_hang(start_game, run_log):
+    """S2.1.2 AC2"""
+    game = start_game("--hang-after", "4", "--hang-for", "3")
+    stop = StopSignal()
+
+    with Watchdog(game, run_log, stop, time.monotonic()):
+        time.sleep(8)
+
+    assert issues(run_log) == []
+    assert not stop.is_set()
+
+
+def test_a_hang_that_does_not_recover_in_time_stops_the_session(start_game, run_log, monkeypatch):
+    """S2.1.2 AC3 (the limit set to 3 s instead of 30 for the test)"""
+    from game_smoke_tester import watchdog
+
+    monkeypatch.setattr(watchdog, "HANG_LIMIT_S", 3)
+    game = start_game("--hang-after", "4")  # for good
+    stop = StopSignal()
+
+    with Watchdog(game, run_log, stop, time.monotonic()):
+        assert stop.wait(timeout=20), "the watchdog didn't stop the session"
+
+    [hang] = hang_lines(run_log)
+    assert hang["detail"]["recovered"] is False
+    assert abs(hang["detail"]["duration_s"] - (watchdog.HANG_THRESHOLD_S + 3)) <= 1, hang
+    assert stop.reason == "hang"
+
+
+def test_a_hang_still_going_when_the_session_ends_is_recorded_so_far(start_game, run_log):
+    """S2.1.2 AC1 (edge: the session ends mid-hang, before the limit)"""
+    game = start_game("--hang-after", "4")
+    stop = StopSignal()
+    started = time.monotonic()
+
+    with Watchdog(game, run_log, stop, started):
+        time.sleep(9)
+        ended_at_s = time.monotonic() - started
+
+    [hang] = hang_lines(run_log)
+    assert hang["detail"]["recovered"] is False
+    assert abs(hang["at_s"] + hang["detail"]["duration_s"] - ended_at_s) <= 0.7, hang
+    assert not stop.is_set()
+
+
+def test_a_game_that_dies_while_hung_is_a_hang_then_a_crash(start_game, run_log):
+    """S2.1.2 AC1 and S2.1.1 AC1 (edge: killed mid-hang, as Windows Error Reporting might)"""
+    game = start_game("--hang-after", "4")
+    stop = StopSignal()
+
+    with Watchdog(game, run_log, stop, time.monotonic()):
+        time.sleep(7.5)  # the hang is seen by now
+        psutil.Process(game.pid).kill()
+        assert stop.wait(timeout=5)
+
+    assert [issue["kind"] for issue in issues(run_log)] == ["hang", "crash"]
+    assert hang_lines(run_log)[0]["detail"]["recovered"] is False
+    assert stop.reason == "crash"
