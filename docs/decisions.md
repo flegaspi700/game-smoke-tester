@@ -6,9 +6,45 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
-## 2026-11-25 - Hangs: Windows' own check, 30 s to recover
+## 2026-11-25 - Hangs by our own ping, still 30 s to recover
 
 **Status:** Accepted
+
+**Context:** B6: `IsHungAppWindow`, chosen in "Hangs: Windows' own check,
+30 s to recover", called South of Midnight hung at its title screen while
+it rendered about 230 FPS, kept its normal title, and answered every
+`WM_NULL` sent to it within 1 s. A run with the fake model stopped with a
+false "stopped: hang". The 30 s recovery limit isn't in question.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Our own ping: `WM_NULL` through `SendMessageTimeout`, 0.5 s timeout, twice a second; unanswered for 5 s in a row is a hang | Tests what a hang is (the window can't handle messages); South of Midnight answers every ping; the start is the first unanswered ping | A message to the game's window twice a second; a game handling messages less than every 0.5 s for 5 s would count as hung | $0 |
+| Both: hung only when `IsHungAppWindow` says so and the ping goes unanswered | Same result for this game | Two checks to keep and explain; the start is still inferred | $0 |
+
+**Decision:** Hangs are detected with our own ping. Twice a second the
+watchdog sends the game's window `WM_NULL` with a 0.5 s timeout (not
+`SMTO_ABORTIFHUNG`, which asks Windows' own check). A window that doesn't
+answer for 5 s in a row is hung, from the first unanswered ping; it gets
+30 s to recover, as before.
+
+**Why:** The owner's call, following the recommendation: the ping tests
+what a hang actually is, and it's the option the earlier decision kept in
+reserve for exactly this.
+
+**Trade-offs accepted:** A little message traffic to the game's window.
+A game that takes messages only every half second or slower for 5 s would
+be reported as hung.
+
+**Revisit if:** A game that's playing normally fails pings for 5 s, or a
+real hang answers them.
+
+---
+
+## 2026-11-25 - Hangs: Windows' own check, 30 s to recover
+
+**Status:** Superseded by [2026-11-25 - Hangs by our own ping, still 30 s to recover](#2026-11-25---hangs-by-our-own-ping-still-30-s-to-recover) (the detection; the 30 s limit stands)
 
 **Context:** F2.1 must notice when a game stops responding (S2.1.2: 5 s
 or more is a hang, less is nothing) and end that game (Done when). Some

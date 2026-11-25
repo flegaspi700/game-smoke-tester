@@ -8,19 +8,20 @@ it happens, with its exit code. Any exit before the session ends is a
 crash: a "crash" issue goes into the run log (run_log.py) at once, and the
 stop signal is set so the agent ends the session ("stopped: crash").
 
-Between waits it asks Windows whether the game's window is hung
-(IsHungAppWindow: no window messages taken for 5 s, what Windows shows as
-"Not Responding"). A hang starts 5 s before the first hung reading and gets
-HANG_LIMIT_S to recover: if it does, one "hang" issue with its duration is
-written and play goes on; if not, the issue is written and the session
-stops ("stopped: hang"). A hang still going when the session ends is
-written with its duration so far.
+Between waits it pings the game's window: a no-op message (WM_NULL) sent
+with a short timeout. A window that doesn't answer for 5 s in a row is
+hung, from the first ping it didn't answer. (Windows' own IsHungAppWindow
+called South of Midnight hung while it rendered and answered every ping:
+B6.) A hang gets HANG_LIMIT_S to recover: if it does, one "hang" issue with
+its duration is written and play goes on; if not, the issue is written and
+the session stops ("stopped: hang"). A hang still going when the session
+ends is written with its duration so far.
 
 The watchdog ends with the session, before the tester closes the game, so
 the tester's own close is never a crash. Windows calls go through ctypes.
 Decisions 2026-11-25 (crashes; hangs); design docs/design/F2.1.md.
 
-Built for S2.1.1 (crashes) and S2.1.2 (hangs).
+Built for S2.1.1 (crashes) and S2.1.2 (hangs); the ping for B6.
 """
 
 import ctypes
@@ -35,9 +36,12 @@ from game_smoke_tester.agent import StopSignal
 from game_smoke_tester.launcher import CLOCK_SLACK_S, LaunchedGame
 from game_smoke_tester.run_log import RunLog
 
-POLL_S = 0.5  # how often the window is checked; an exit is seen at once
-HANG_THRESHOLD_S = 5  # IsHungAppWindow's own: no messages taken for 5 s (Windows docs; spike)
+POLL_S = 0.5  # how often the window is pinged; an exit is seen at once
+PING_TIMEOUT_S = 0.5  # guessed: a responsive game answers within a frame or two
+HANG_THRESHOLD_S = 5  # unanswered this long is a hang: Windows' "Not Responding" time, S2.1.2
 HANG_LIMIT_S = 30  # after a hang is seen, how long it gets to recover (decisions 2026-11-25)
+WM_NULL = 0x0000
+SMTO_NORMAL = 0x0000  # not SMTO_ABORTIFHUNG: that asks Windows' own hung check (B6)
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 WAIT_OBJECT_0 = 0
@@ -52,7 +56,11 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 user32 = ctypes.WinDLL("user32")
 user32.IsWindow.argtypes = [wintypes.HWND]
-user32.IsHungAppWindow.argtypes = [wintypes.HWND]
+user32.SendMessageTimeoutW.argtypes = [
+    wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+    wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
+]  # fmt: skip
+user32.SendMessageTimeoutW.restype = ctypes.c_size_t
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +81,8 @@ class Watchdog:
         self._thread: threading.Thread | None = None
         self._handle = None
         self._process: psutil.Process | None = None  # the fallback when no handle can be opened
-        self._hang_start: float | None = None  # time.monotonic() a hang began; None if none
+        self._unanswered_since: float | None = None  # when the first unanswered ping was sent
+        self._hang_seen = False  # unanswered for HANG_THRESHOLD_S: a hang, not yet written
         self._window_gone_noted = False
 
     def __enter__(self) -> Watchdog:
@@ -102,7 +111,7 @@ class Watchdog:
         self._ending.set()
         if self._thread is not None:
             self._thread.join()
-        if self._hang_start is not None:  # the session ended mid-hang: record it so far
+        if self._hang_seen:  # the session ended mid-hang: record it so far
             self._end_hang(time.monotonic(), recovered=False)
         if self._handle:
             kernel32.CloseHandle(self._handle)
@@ -118,47 +127,64 @@ class Watchdog:
 
     def _watch(self) -> None:
         while not self._ending.is_set():
-            if self._exited_within(POLL_S):
-                if self._hang_start is not None:  # it died while hung
+            sent = time.monotonic()
+            answered = self._window_answers()
+            # After an unanswered ping, ping again at once: the ping itself took its timeout.
+            # The exit check comes after the ping, so a game whose window vanished because it
+            # died is a crash, not a hang that recovered.
+            if self._exited_within(POLL_S if answered else 0):
+                if self._hang_seen:  # it died while hung
                     self._end_hang(time.monotonic(), recovered=False)
                 self._crash(self._exit_code())
                 return
-            if self._check_hang(time.monotonic()):
+            if self._check_hang(sent, answered, time.monotonic()):
                 self.stop.set("hang")
                 return
 
-    def _check_hang(self, now: float) -> bool:
-        """Follow the window's hung state at now; True if a hang has run out of time."""
-        hung = self._window_is_hung()
-        if hung and self._hang_start is None:
-            self._hang_start = now - HANG_THRESHOLD_S
+    def _check_hang(self, sent: float, answered: bool, now: float) -> bool:
+        """Follow a ping sent at sent and answered or not by now; True if a hang ran out of time."""
+        if answered:
+            if self._hang_seen:
+                self._end_hang(now, recovered=True)
+            self._unanswered_since = None
+            return False
+        if self._unanswered_since is None:
+            self._unanswered_since = sent
+        unanswered_s = now - self._unanswered_since
+        if not self._hang_seen and unanswered_s >= HANG_THRESHOLD_S:
+            self._hang_seen = True
             log.warning(
                 "%s is not responding (since %.1f s)",
                 self.game.name,
-                self._hang_start - self.started,
+                self._unanswered_since - self.started,
             )
-        elif not hung and self._hang_start is not None:
-            self._end_hang(now, recovered=True)
-        if self._hang_start is not None and now - self._hang_start >= (
-            HANG_THRESHOLD_S + HANG_LIMIT_S
-        ):
+        if self._hang_seen and unanswered_s >= HANG_THRESHOLD_S + HANG_LIMIT_S:
             self._end_hang(now, recovered=False)
             return True
         return False
 
-    def _window_is_hung(self) -> bool:
-        """IsHungAppWindow on the game's window; False (noted once) if it's no longer a window."""
+    def _window_answers(self) -> bool:
+        """Send the game's window WM_NULL and wait up to PING_TIMEOUT_S for it to be handled.
+
+        True if it was. A handle that's no longer a window counts as answering
+        (noted once): hangs can't be seen through it.
+        """
         if not user32.IsWindow(self.game.hwnd):
             if not self._window_gone_noted:
                 log.warning("%s's window is gone: hangs can't be seen from now on", self.game.name)
                 self._window_gone_noted = True
-            return False
-        return bool(user32.IsHungAppWindow(self.game.hwnd))
+            return True
+        result = ctypes.c_size_t()
+        timeout_ms = int(PING_TIMEOUT_S * 1000)
+        sent = user32.SendMessageTimeoutW(
+            self.game.hwnd, WM_NULL, 0, 0, SMTO_NORMAL, timeout_ms, ctypes.byref(result)
+        )
+        return bool(sent)
 
     def _end_hang(self, now: float, recovered: bool) -> None:
-        """Write the hang that started at _hang_start and ended (or was given up on) at now."""
-        at_s = self._hang_start - self.started
-        duration_s = round(now - self._hang_start, 1)
+        """Write the hang that began at _unanswered_since and ended (or was given up on) at now."""
+        at_s = self._unanswered_since - self.started
+        duration_s = round(now - self._unanswered_since, 1)
         self.run_log.issue(at_s, "hang", {"duration_s": duration_s, "recovered": recovered})
         log.warning(
             "%s: hang at %.1f s for %.1f s (%s)",
@@ -167,7 +193,8 @@ class Watchdog:
             duration_s,
             "recovered" if recovered else "not recovered",
         )
-        self._hang_start = None
+        self._unanswered_since = None
+        self._hang_seen = False
 
     def _exited_within(self, timeout_s: float) -> bool:
         """Wait up to timeout_s for the game to exit; True if it has."""

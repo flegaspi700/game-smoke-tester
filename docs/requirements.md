@@ -521,6 +521,35 @@ I can compare them at a glance.
 | B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
 | B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open | Not yet |
+| B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
+
+**B6 — The watchdog calls South of Midnight "not responding" while it runs normally**
+- **Steps:** run the run command on South of Midnight with the tests'
+  fake model (`spikes/B5-video-lag/run_fake.py`, no model calls), or
+  launch it and watch its window (`spikes/B6-false-hang/hang_probe.py`).
+  The game sits at its title screen.
+- **Expected:** no hang: the game renders about 230 FPS throughout and its
+  title never shows "(Not Responding)".
+- **Actual:** the fake-model run recorded "hang at 3.7 s for 15.2 s
+  (recovered)", then "hang at 19.0 s for 35.1 s (not recovered)", and
+  stopped the session ("stopped: hang") while PresentMon recorded 12,847
+  frames in about 55 s. The probe saw `IsHungAppWindow` turn true at
+  20.0 s and 59.6 s while the window was in front, kept its normal title,
+  and answered a `WM_NULL` sent with `SendMessageTimeout` within 1 s every
+  time.
+- **Cause:** `IsHungAppWindow` (decisions 2026-11-25, hangs) judges a
+  window by when its thread last fetched messages, and South of Midnight's
+  window thread goes over 5 s without that while still answering messages
+  sent to it. So Windows' check says hung when the game isn't.
+- **Fix:** the watchdog pings the window instead (decisions 2026-11-25,
+  hangs by our own ping): `WM_NULL` through `SendMessageTimeout` with a
+  0.5 s timeout, twice a second; a window that doesn't answer for 5 s in a
+  row is hung, from the first unanswered ping. The regression test makes
+  `IsHungAppWindow` say hung on a responsive stand-in game. Checked on the
+  real game: the same fake-model run then played its full 3 minutes with
+  no hang. Also found: a game killed mid-hang loses its window before its
+  process ends, so the exit is now checked after each ping and wins (a
+  crash, with the hang not recovered).
 
 **B5 — The video falls behind under a heavy GPU load: it ends early and drifts from the run log**
 - **Steps:** a real run on South of Midnight (`runs/20261125-111801/`) with
