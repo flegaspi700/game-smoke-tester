@@ -526,10 +526,10 @@ I can compare them at a glance.
 
 | ID | Category | Requirement (measurable) | How verified | Status |
 |---|---|---|---|---|
-| NFR1 | Cost | A run never spends more than its cost cap (default $2) on model calls, and the provider has a spend alert at or below the monthly budget. | S1.4.4 and S1.6.3 tests; provider setting checked at the end of each phase | Not met yet |
-| NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Not met yet |
-| NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Not met yet |
-| NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S1.4.5 AC3 | Not met yet |
+| NFR1 | Cost | A run never spends more than its cost cap (default $2) on model calls, and the provider has a spend alert at or below the monthly budget. | S1.4.4 and S1.6.3 tests; provider setting checked at the end of each phase | Met 2026-11-25 for Phase 1: S1.4.4's cap tests pass; $15 a month budget set in Google AI Studio (owner). S1.6.3 (run-wide cap) is Phase 2 |
+| NFR2 | Safety | The virtual controller is unplugged within 2 s of a run ending in any way (finished, error, Ctrl+C). | S1.3.2 and S1.5.2 tests | Met 2026-11-25 (those tests pass: the pad is gone within 2 s after a finished run, Ctrl+C and an error) |
+| NFR3 | Measurement | Capture, recording and monitoring lower the game's average FPS by no more than 10%, compared with the same scene without them. | [manual] A/B check at the end of each phase, in `docs/manual-tests.md` | Met 2026-11-25: 4.3% (3.7-5.2% over 4 pairs) on South of Midnight's GPU-limited title scene; PresentMon's own cost not included |
+| NFR4 | Security | No secrets in the repo or in run output; the dependency audit finds no known high-severity vulnerabilities. | Secret scan and audit command at the end of each phase; S1.4.5 AC3 | Met 2026-11-25: `pip-audit` clean; key in no tracked file, history or run output |
 | NFR5 | Accessibility | `report.html` passes the checks in the standard's `accessibility.md` (keyboard use, contrast, a text alternative for the FPS chart). | Accessibility check at the end of each phase | Met 2026-11-24 (F3.2 pass, `docs/accessibility.md`); recheck at the end of the phase |
 
 ## Bugs
@@ -543,6 +543,18 @@ I can compare them at a glance.
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open (partly fixed: lag reduced and reported; the rest after Phase 1) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
+| B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Open | Not yet |
+
+**B8 — The verdict says "no issues" while the report lists video-lag issues**
+- **Steps:** a run whose only issues are `video_lag` (B5): the Phase 1
+  exit run, `runs/20261125-144708/`.
+- **Expected:** the verdict's reason doesn't contradict the issue list,
+  for example "played the full time with no game issues".
+- **Actual:** "Pass: played the full time with no issues", above an issue
+  list showing two video-lag entries. The level (Pass) is right: video lag
+  is the tester's, not the game's, and kinds the verdict doesn't know
+  don't change it (F3.2).
+- **Fix:** not done yet; likely the reason's wording in `report.verdict()`.
 
 **B7 — A PresentMon test failed once in a full suite run**
 - **Steps:** run the full suite (`uv run pytest`). Seen once in 4 full

@@ -7,10 +7,10 @@ What this project costs in money and time. Rules: the standard's `cost.md`.
 
 | Limit | Amount |
 |---|---|
-| Monthly budget | <e.g. $20 / month> |
-| Total budget | <e.g. $100, or "none"> |
-| Stop-and-decide threshold | <e.g. 80% of the monthly budget> |
-| Time budget | <e.g. about 6 hours a week, or "none"> |
+| Monthly budget | $15 / month (Google AI Studio budget, set by the owner) |
+| Total budget | Not set |
+| Stop-and-decide threshold | Not set yet (owner to decide) |
+| Time budget | Not set |
 
 ## Recurring costs
 
@@ -29,8 +29,10 @@ monthly budget.
 
 | Service | What drives the cost | Where to see usage | Limit or alert at the provider |
 |---|---|---|---|
+| Gemini API (Google AI Studio), model `gemini-3.8-flash` | One call per agent step: about $0.12-0.19 per real run of one game (about 50 calls); the per-run cap is $2 | Google AI Studio usage page; each run's `tester.log` last line and run log result line | $15 a month budget set in Google AI Studio (owner, 2026-11-25) |
 
 ## Monthly log
 
 | Month | Budget | Actual | Biggest cost | Notes |
 |---|---|---|---|---|
+| 2026-11 (to the 25th) | $15 | $1.25 model spend (from run logs) | Real runs of South of Midnight, $0.12-0.19 each | 9 real runs (2026-11-24: $0.24; 2026-11-25: $1.01). Not counted: the occasional `costs_money` test and the first spike calls, a few cents. Time: 14h logged in `docs/session-log.md` (2026-11-23 to 25), plus the Phase 1 close. |
