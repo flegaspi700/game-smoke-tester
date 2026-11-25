@@ -10,7 +10,7 @@ Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
 Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
-the crash and hang watchdog (Watchdog) for S2.1.1.
+the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5.
 """
 
 import argparse
@@ -175,8 +175,9 @@ def run_game(
                     outcome = run_agent(
                         game, capture, controller, budget, run_log, stop, make_decider(),
                         started=started, result_extra=video,
-                        on_end=lambda play_from_s, play_to_s: fps_fields(
-                            frame_times, run_log, play_from_s, play_to_s
+                        on_end=lambda play_from_s, play_to_s: (
+                            write_video_lags(recorder, run_log)
+                            or fps_fields(frame_times, run_log, play_from_s, play_to_s)
                         ),
                     ).outcome  # fmt: skip
         except KeyboardInterrupt:
@@ -208,6 +209,13 @@ def run_game(
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
     return outcome
+
+
+def write_video_lags(recorder: Recorder, run_log: RunLog) -> None:
+    """Write each stretch the video ran late as a "video_lag" issue (B5), before the result."""
+    for lag in recorder.lags_so_far():
+        detail = {"duration_s": lag.duration_s, "max_behind_s": lag.max_behind_s}
+        run_log.issue(lag.at_s, "video_lag", detail)
 
 
 def fps_fields(

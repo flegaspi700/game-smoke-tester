@@ -6,6 +6,43 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - Lighter video encoding, and video lag recorded
+
+**Status:** Accepted
+
+**Context:** B5: in real gameplay of South of Midnight the video fell up
+to 16.5 s behind the run log. Measured (`spikes/B5-video-lag/run_fake.py
+--real`): grabbing and converting each frame stayed at about 6 ms, but
+writing it to ffmpeg took 36-89 ms in stretches, so ffmpeg was taking
+about 11 frames a second. `nvidia-smi` showed the NVENC engine at 1-3%
+while the game held the GPU's cores at 97-100%: ffmpeg's GPU route waits
+for the busy GPU, not for encoder capacity.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Lighter NVENC (720p, fastest preset, 4 Mbit/s) and a record of each lag stretch in the run log | Small change; files about half the size; the report says when the video runs late | Still stalls while the game holds the GPU (one stretch of 20.1 s, up to 7.8 s, in the check run) | $0 |
+| CPU encoding (libx264, fastest preset, 720p) | Stays off the busy GPU | Competes with the game for CPU (NVR3); unverified | $0, one more real run to check |
+| Each frame carries its capture time (variable frame rate) | Never drifts, whatever the load | Bigger rework, likely a new dependency (PyAV) | $0 |
+
+**Decision:** Record at up to 1280 x 720 with NVENC's fastest preset (p1)
+at 4 Mbit/s, and record each stretch where the video runs more than 1 s
+behind as a `video_lag` issue in the run log (listed in the report; it
+doesn't change the verdict). B5 stays open, partly fixed.
+
+**Why:** The owner's calls: the lighter NVENC with the lag record first;
+then, after the check run still lagged once, ship it rather than try CPU
+encoding now.
+
+**Trade-offs accepted:** The video can still run late while the game holds
+the GPU, flagged rather than prevented. Videos are 720p, not 1080p.
+
+**Revisit if:** Lag stretches show up in most runs or matter for the
+demo: try CPU encoding next (one real run to verify), then timestamps.
+
+---
+
 ## 2026-11-25 - Play with purpose: prompt and notes, thinking stays low
 
 **Status:** Accepted
@@ -303,7 +340,7 @@ readable, or F2.1 or F2.2 needs a different format.
 
 ## 2026-11-24 - Video: H.264 MP4 at 30 fps up to 1080p, from the window capture, through imageio-ffmpeg
 
-**Status:** Accepted
+**Status:** Superseded in part by [2026-11-25 - Lighter video encoding, and video lag recorded](#2026-11-25---lighter-video-encoding-and-video-lag-recorded) (the size and NVENC settings; the rest stands)
 
 **Context:** Each game session needs a video (F3.1) that the report
 (F3.2) plays in a browser beside the agent's decisions, so it has to be

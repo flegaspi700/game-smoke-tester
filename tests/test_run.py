@@ -249,3 +249,33 @@ def test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary(tm
     assert (run_folder / "1-stand-in-game" / "frame_times.csv").exists()
     report = (run_folder / "report.html").read_text(encoding="utf-8")
     assert "Average FPS" in report and "FPS not recorded" not in report
+
+
+# --- B5: video lag goes into the run log as an issue, so the report shows it ---
+
+
+def test_video_lag_is_written_to_the_run_log_as_an_issue(tmp_path, tag, key, monkeypatch):
+    """B5 (the run's encoder takes 10 frames a second)"""
+    import sys
+    from pathlib import Path
+
+    from game_smoke_tester.recorder import Recorder
+
+    slow = Path(__file__).parent / "slow_encoder.py"
+
+    def command(self, ffmpeg, encoder):
+        width, height = self.size
+        return [sys.executable, str(slow), str(width * height * 3 // 2), "10"]
+
+    monkeypatch.setattr(Recorder, "_command", command)
+    runs = tmp_path / "runs"
+
+    code = main([str(write_config(tmp_path, tag))], make_decider=FakeDecider, runs_dir=runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    lines = game_log(run_folder)
+    lags = [line for line in lines if line["type"] == "issue" and line["kind"] == "video_lag"]
+    assert lags and lags[0]["detail"]["max_behind_s"] >= 1
+    assert lines[-1]["type"] == "result"  # the lag lines come before the result line
+    assert "video lag at" in (run_folder / "report.html").read_text(encoding="utf-8")

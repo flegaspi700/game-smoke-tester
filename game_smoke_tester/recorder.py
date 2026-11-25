@@ -3,15 +3,22 @@
 The run command (run.py) wraps each game's session in a Recorder, on the
 same WindowCapture the agent uses (capture.py). A writer thread wakes 30
 times a second, takes the latest frame's content area, scales it to fit
-1920 x 1080, converts it to YUV 4:2:0 and pipes it to ffmpeg, which
-encodes H.264 (on the NVIDIA GPU if it can, else on the CPU). Frames are
-repeated when needed so that video time is wall time from `started`, the
-zero the run log's step times share. The MP4 is fragmented, so a video cut
-short still plays. With no ffmpeg there's no video: not_recorded says why
-and the session runs on. ffmpeg comes from the imageio-ffmpeg package.
-Decisions 2026-11-24 (video); design docs/design/F3.1.md.
+1280 x 720, converts it to YUV 4:2:0 and pipes it to ffmpeg, which
+encodes H.264 (on the NVIDIA GPU with its fastest preset if it can, else on
+the CPU). Frames are repeated when needed so that video time is wall time
+from `started`, the zero the run log's step times share. The MP4 is
+fragmented, so a video cut short still plays. With no ffmpeg there's no
+video: not_recorded says why and the session runs on. ffmpeg comes from the
+imageio-ffmpeg package.
 
-Built for S3.1.1.
+If ffmpeg takes frames slower than real time (a game keeping the GPU busy,
+B5), the writer falls behind and the video runs late against the run log.
+Each stretch more than LAG_LIMIT_S behind is kept as a VideoLag, which the
+run command writes to the run log, so the report says so.
+Decisions 2026-11-24 (video), 2026-11-25 (lighter video encoding); design
+docs/design/F3.1.md.
+
+Built for S3.1.1; 720p, the faster preset and the lag record for B5.
 """
 
 import contextlib
@@ -20,6 +27,7 @@ import logging
 import subprocess
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -28,11 +36,12 @@ import numpy
 from game_smoke_tester.capture import NoFrame, WindowCapture
 
 FPS = 30
-MAX_SIZE = (1920, 1080)
+MAX_SIZE = (1280, 720)  # B5: 1080p NVENC fell to ~11 fps with the game holding the GPU
 KEYFRAME_EVERY_S = 2  # also how often the fragmented MP4 is flushed
 STOP_WAIT_S = 15
+LAG_LIMIT_S = 1.0  # behind more than this is video lag: F3.1's 1 s sync tolerance
 ENCODER_OPTIONS = {
-    "h264_nvenc": ["-preset", "p4", "-b:v", "8M"],
+    "h264_nvenc": ["-preset", "p1", "-b:v", "4M"],  # B5: fastest preset; 4M is plenty at 720p
     "libx264": ["-preset", "ultrafast", "-crf", "26"],
 }
 
@@ -74,6 +83,15 @@ def to_yuv420(bgra: numpy.ndarray, size: tuple[int, int]) -> bytes:
     return cv2.cvtColor(bgra, cv2.COLOR_BGRA2YUV_I420).tobytes()
 
 
+@dataclass(frozen=True)
+class VideoLag:
+    """A stretch where the video ran late: from at_s, video time is behind real time."""
+
+    at_s: float  # session time the video fell out of step (the frame then being written)
+    duration_s: float
+    max_behind_s: float
+
+
 class Recorder:
     """Records capture's window to path while the with block runs. Never raises on start."""
 
@@ -89,6 +107,9 @@ class Recorder:
         self._errors = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._lags: list[VideoLag] = []
+        self._lag_from: float | None = None  # session time the open lag began
+        self._lag_max = 0.0
 
     def __enter__(self) -> Recorder:
         try:
@@ -153,7 +174,9 @@ class Recorder:
                     break  # the video ends where the window did (S3.1.1 AC2)
             else:
                 self._last = to_yuv420(content, self.size)
-            due = int((time.monotonic() - self.started) * self.fps) + 1
+            now_s = time.monotonic() - self.started
+            due = int(now_s * self.fps) + 1
+            self._track_lag(now_s, (due - self.frames_written) / self.fps)
             try:
                 while self.frames_written < due:
                     self._process.stdin.write(self._last)
@@ -163,6 +186,31 @@ class Recorder:
                 break
             next_frame_at = self.started + self.frames_written / self.fps
             time.sleep(max(0.0, next_frame_at - time.monotonic()))
+
+    def _track_lag(self, now_s: float, behind_s: float) -> None:
+        """Open, grow or close the current lag; the writer calls it before each catch-up."""
+        if behind_s > LAG_LIMIT_S:
+            if self._lag_from is None:
+                self._lag_from, self._lag_max = now_s - behind_s, 0.0
+                log.warning("Video is %.1f s behind: ffmpeg is slower than real time", behind_s)
+            self._lag_max = max(self._lag_max, behind_s)
+        elif self._lag_from is not None:
+            self._lags.append(self._lag_until(now_s))
+            self._lag_from = None
+
+    def _lag_until(self, now_s: float) -> VideoLag:
+        return VideoLag(
+            at_s=self._lag_from,
+            duration_s=round(now_s - self._lag_from, 1),
+            max_behind_s=round(self._lag_max, 1),
+        )
+
+    def lags_so_far(self) -> list[VideoLag]:
+        """The stretches the video ran late so far, one still going included (B5)."""
+        lags = list(self._lags)
+        if self._lag_from is not None and self.started is not None:
+            lags.append(self._lag_until(time.monotonic() - self.started))
+        return lags
 
     def _without_video(self, reason: str) -> Recorder:
         self.not_recorded = reason

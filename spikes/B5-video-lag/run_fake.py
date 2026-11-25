@@ -1,11 +1,15 @@
-"""Throwaway spike for B5: the real run command, with the tests' fake model, measured.
+"""Throwaway spike for B5: the real run command, measured, with the fake or the real model.
 
-Runs game_smoke_tester.run.main() on games.toml with tests/run_helpers.py's
-FakeDecider (no model calls, no cost; it reports gameplay and waits 0.5 s
-per step), and prints the video writer's lag and timings every 5 s, as
-measure.py does. Set GEMINI_API_KEY to a dummy so the key check passes.
+Runs game_smoke_tester.run.main() on games.toml and prints the video
+writer's lag and the average time per frame spent grabbing, converting and
+writing to ffmpeg, every 5 s. By default it uses tests/run_helpers.py's
+FakeDecider (no model calls, no cost; it never gets past the title
+screen) with a dummy key. With --real it uses the real model (costs money:
+run it with `uv run --env-file .env`) and writes to runs/.
 
-Run from the repo root: PYTHONPATH=. uv run python spikes/B5-video-lag/run_fake.py
+Run from the repo root:
+  PYTHONPATH=. uv run python spikes/B5-video-lag/run_fake.py
+  PYTHONPATH=. uv run --env-file .env python spikes/B5-video-lag/run_fake.py --real
 The app never imports this.
 """
 
@@ -16,11 +20,12 @@ import time
 from pathlib import Path
 
 from game_smoke_tester import recorder as recorder_module
+from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.run import main
 from tests.run_helpers import FakeDecider
 
-timings = {"convert": [0.0, 0], "write": [0.0, 0]}
+timings = {"grab": [0.0, 0], "convert": [0.0, 0], "write": [0.0, 0]}
 lock = threading.Lock()
 active: list[Recorder] = []
 
@@ -86,9 +91,13 @@ def report() -> None:
 
 
 if __name__ == "__main__":
-    os.environ["GEMINI_API_KEY"] = "dummy-key-for-the-fake-model"
+    real = "--real" in sys.argv
     recorder_module.to_yuv420 = timed("convert", recorder_module.to_yuv420)
+    WindowCapture.latest_content = timed("grab", WindowCapture.latest_content)
     Recorder.__enter__ = enter
     Recorder.__exit__ = exit_
     threading.Thread(target=report, daemon=True).start()
+    if real:
+        sys.exit(main(["games.toml"]))
+    os.environ["GEMINI_API_KEY"] = "dummy-key-for-the-fake-model"
     sys.exit(main(["games.toml"], make_decider=FakeDecider, runs_dir=Path("runs/b5-fake")))
