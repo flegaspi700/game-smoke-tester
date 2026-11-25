@@ -164,6 +164,10 @@ loop is stopped on a crash or hang.
 
 Collects the time of each frame the game presents, then works out FPS per
 second, average FPS, 1% low, frame drops and stutters for the play period.
+Designed (F2.2, `docs/design/F2.2.md`): `game_smoke_tester/frame_rate.py`
+runs PresentMon (the frame-time tool) on the game's process for the
+session, and charts FPS for the whole session but judges only the play
+period.
 
 ### Recorder (F3.1)
 
@@ -232,6 +236,7 @@ feature is done.
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
 | Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
 | Report | One self-contained HTML file written by Python; run-log formats for F2.1/F2.2 fixed in advance | Jinja2; a chart library; building F2.1/F2.2 first | HTML in Python strings | [2026-11-24 - Report](decisions.md#2026-11-24---report-one-html-file-written-by-python-run-log-formats-fixed-now-built-every-run) |
+| Frame times | PresentMon console 2.6.0.0 from winget; the owner in Performance Log Users; chart the session, judge the play period | Frame arrivals from the window capture; reading the events in Python; running the tester as admin | An outside program and a group membership on the PC | [2026-11-25 - Frame times](decisions.md#2026-11-25---frame-times-presentmon-console-from-winget-with-performance-log-users), [2026-11-25 - FPS numbers](decisions.md#2026-11-25---fps-numbers-chart-the-session-judge-the-play-period) |
 | Video | H.264 MP4, 30 fps up to 1080p, from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
 | Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |
