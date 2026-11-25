@@ -110,9 +110,11 @@ Ctrl+C or an unexpected error from any state also goes to Closing
 Built (F1.5): `game_smoke_tester/run.py` (`python -m game_smoke_tester
 games.toml`). Checks the config and the API key before creating anything,
 creates the run folder (`runs/<time>/` with `tester.log` and a folder per
-game), plugs the controller in once, runs the first game (all of them in
-turn: F1.6), and makes sure cleanup happens however the run ends. Exit
-codes: 0 finished, 1 couldn't start or broke, 130 Ctrl+C.
+game), plugs the controller in once, runs every game in turn (F1.6), and
+makes sure cleanup happens however the run ends. A game's crash or failed
+launch is its result and the run moves on; each result line has that
+game's own model calls and spend. Exit codes: 0 finished, 1 couldn't
+start or a game hit a tester error, 130 Ctrl+C (no more games start).
 
 ### Launcher (F1.2)
 

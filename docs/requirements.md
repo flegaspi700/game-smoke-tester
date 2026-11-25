@@ -329,17 +329,17 @@ doesn't stop the others.
 
 **Story:** As the owner, I want the run to go through every game in the
 config, so that one command tests my whole list.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [e2e] Given a config with 3 stand-in games where the second crashes, when the command runs, then all 3 run and each has its own result.
-- [ ] AC2 [e2e] Given a game that fails to launch, when the run reaches it, then it's recorded as "didn't launch" and the run moves on.
+- [x] AC1 [e2e] Given a config with 3 stand-in games where the second crashes, when the command runs, then all 3 run and each has its own result.
+- [x] AC2 [e2e] Given a game that fails to launch, when the run reaches it, then it's recorded as "didn't launch" and the run moves on.
 
 #### S1.6.2 — Clean slate between games
 
 **Story:** Technical — each game starts with no leftovers from the one
 before.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the previous game left a process running, when the next game is about to start, then that process is ended first and this is noted in the run log.

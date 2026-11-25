@@ -3,12 +3,16 @@
 `uv run --env-file .env python -m game_smoke_tester games.toml` (see
 __main__.py). Checks the config and the API key before creating anything,
 makes the run folder (runs/<time>/, with tester.log), plugs the controller in
-once for the run, and runs the first game in its own folder: launch, capture,
-agent (F1.4), always close. Every way a game ends writes its result line.
-Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
+once for the run, and runs every game in turn, each in its own folder:
+launch, capture, agent (F1.4), always close. Every way a game ends writes its
+result line, with that game's own model calls and spend; a game's crash or
+failed launch is its result, and the run moves on.
+Exit codes: 0 the run finished, 1 it couldn't start or a game hit a tester
+error, 130 Ctrl+C (which ends the run: no more games start).
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2;
+Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1;
+the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5.
 """
@@ -100,16 +104,20 @@ def main(
 
 
 def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]) -> int:
-    """Plug the controller in, run the first game, and report the spend. Returns the exit code."""
+    """Plug the controller in, run every game in turn, and report the spend.
+
+    A game's own problems (a crash, not launching) are its result and the run
+    moves on. Returns the exit code: 1 if any game hit a tester error.
+    """
     log.info("Run folder: %s", run_folder)
-    if len(config.games) > 1:
-        log.warning(
-            "%d games listed: only the first runs until multi-game runs (F1.6)", len(config.games)
-        )
     budget = Budget.for_run(config)
+    outcomes: list[str] = []
     try:
         with Controller() as controller:  # once per run, before any game starts (F1.3)
-            outcome = run_game(1, config.games[0], run_folder, controller, budget, make_decider)
+            for number, game in enumerate(config.games, start=1):
+                outcomes.append(
+                    run_game(number, game, run_folder, controller, budget, make_decider)
+                )
     except ControllerError as error:
         log.error("%s", error)
         return EXIT_FAILED
@@ -123,7 +131,7 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
             budget.spent_usd,
             budget.cap_usd,
         )
-    return EXIT_FAILED if outcome == "tester error" else EXIT_OK
+    return EXIT_FAILED if "tester error" in outcomes else EXIT_OK
 
 
 def run_game(
@@ -142,6 +150,7 @@ def run_game(
     """
     folder = run_folder / f"{number}-{slug(game.name)}"
     folder.mkdir()
+    budget.start_game()
     with RunLog(folder / "run_log.jsonl") as run_log:
         run_log.meta(game.name, settings(game, budget), versions())
         log.info("Launching %s", game.name)
@@ -150,7 +159,9 @@ def run_game(
         except LaunchError as error:
             outcome = f"didn't launch: {error}"
             log.warning("%s", outcome)
-            run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd)
+            run_log.result(
+                outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd
+            )
             return outcome
         video: dict = {}
         frame_times: FrameTimeRecorder | None = None
@@ -184,8 +195,8 @@ def run_game(
             log.warning("Ctrl+C: stopping %s", game.name)
             run_log.result(
                 outcome="stopped by user",
-                calls=budget.calls,
-                spent_usd=budget.spent_usd,
+                calls=budget.game_calls,
+                spent_usd=budget.game_spent_usd,
                 **video,
                 **fps_fields(frame_times, run_log),
             )
@@ -195,8 +206,8 @@ def run_game(
             log.exception("Tester error while running %s", game.name)
             run_log.result(
                 outcome=outcome,
-                calls=budget.calls,
-                spent_usd=budget.spent_usd,
+                calls=budget.game_calls,
+                spent_usd=budget.game_spent_usd,
                 error=f"{type(error).__name__}: {error}",
                 **video,
                 **fps_fields(frame_times, run_log),

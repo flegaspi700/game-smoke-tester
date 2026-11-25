@@ -13,7 +13,7 @@ cost_cap_usd = 2.0
 #   command - a program and its arguments (used for the stand-in game).
 # The Phase 2 games (docs/requirements.md, S1.6.4). Launch each once by hand
 # first, so first-run prompts are done; a save to continue from helps.
-# Until multi-game runs (F1.6), a run tests only the first game.
+# A run tests them in this order.
 [[games]]
 name = "South of Midnight"
 app_id = "Microsoft.XGSMidnight_8wekyb3d8bbwe!AppUE4GameShipping"
