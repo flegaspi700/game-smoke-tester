@@ -11,13 +11,18 @@ time.monotonic() uses on Windows, so a frame at at_s is at at_s in the video.
 If PresentMon is missing, fails, or sees no frames, the session runs on and
 not_recorded says why ("FPS not recorded" in the report). PresentMon needs
 the user in Performance Log Users (or admin rights) to trace.
+
+summarise() turns the frames into FPS for every whole second of the session
+(the report's chart) and, for the play period only, the average, 1% low,
+stutters and frame drops, so loading screens don't raise warnings.
 Decisions 2026-11-25 (frame times; FPS numbers); design docs/design/F2.2.md.
 
-Built for S2.2.1.
+Built for S2.2.1; summarise() for S2.2.2.
 """
 
 import csv
 import logging
+import math
 import shutil
 import signal
 import subprocess
@@ -34,6 +39,9 @@ STOP_WAIT_S = 5  # Ctrl+Break ended it in 0.1 s in the spike (2026-11-25)
 TIME_COLUMN = "CPUStartQPCTimeInMs"  # with --qpc_time_ms: QueryPerformanceCounter in ms
 FRAME_TIME_COLUMN = "MsBetweenPresents"  # time since the process's previous frame
 NO_FRAMES = "no frames from the game's process"
+FPS_FLOOR = 30  # a play second under this is a frame drop (S2.2.2 AC2; the report's dashed line)
+STUTTER_MS = 50  # a play frame longer than this is a stutter (S2.2.2 AC3)
+MIN_PLAY_MS = 1000  # less play-period frame time than this is "not enough data" (S2.2.2 AC4)
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +52,16 @@ class Frame:
 
     at_s: float  # the frame's start, in session time (the video's clock)
     frame_ms: float  # time since the previous frame (MsBetweenPresents)
+
+
+@dataclass(frozen=True)
+class FpsSummary:
+    """Frame times turned into numbers: what the run log gets."""
+
+    seconds: list[dict]  # the fps lines, whole session: {"at_s", "fps", "worst_frame_ms"}
+    summary: dict | None  # play period: {"average", "low_1pct", "stutters"}; None if not enough
+    not_enough_data: str | None  # why there's no summary
+    issues: list[tuple[float, str, dict]]  # (at_s, kind, detail), in time order
 
 
 class FrameTimeRecorder:
@@ -179,7 +197,8 @@ def read_frames(path: Path, started: float, stopped: float) -> list[Frame]:
 
     started and stopped are time.monotonic() values. The first row is skipped
     (it has no previous frame), and so are rows whose values aren't numbers
-    ("NA"). Raises OSError, KeyError (a missing column) or csv.Error.
+    ("NA") or are missing (a last row cut off when PresentMon was killed).
+    Raises OSError, KeyError (a missing column) or csv.Error.
     """
     frames = []
     with path.open(encoding="utf-8-sig", newline="") as file:  # PresentMon writes a BOM
@@ -189,8 +208,94 @@ def read_frames(path: Path, started: float, stopped: float) -> list[Frame]:
             try:
                 at_s = float(row[TIME_COLUMN]) / 1000 - started
                 frame_ms = float(row[FRAME_TIME_COLUMN])
-            except ValueError:
+            except ValueError, TypeError:  # "NA", or a row cut off by a killed PresentMon
                 continue
             if 0 <= at_s <= stopped - started:
                 frames.append(Frame(at_s=at_s, frame_ms=frame_ms))
     return frames
+
+
+def summarise(frames: list[Frame], play_from_s: float | None, play_to_s: float) -> FpsSummary:
+    """FPS per second for the whole session, and the play period's numbers and issues.
+
+    frames are in time order. The play period is play_from_s to play_to_s in
+    session seconds; play_from_s is None if gameplay wasn't reached. With
+    no play period, or less than 1 s of frame time in it, summary is None
+    and not_enough_data says why; the seconds are still there for the chart.
+    """
+    seconds = fps_per_second(frames)
+    if play_from_s is None:
+        return FpsSummary(seconds, None, "not enough data: gameplay not reached", [])
+    play = [frame for frame in frames if play_from_s <= frame.at_s <= play_to_s]
+    if not play:
+        return FpsSummary(seconds, None, "not enough data: no frame times in the play period", [])
+    frame_times_ms = [frame.frame_ms for frame in play]
+    if sum(frame_times_ms) < MIN_PLAY_MS:
+        reason = "not enough data: less than 1 s of frame times in the play period"
+        return FpsSummary(seconds, None, reason, [])
+
+    mean_ms = sum(frame_times_ms) / len(frame_times_ms)
+    # Nearest rank: the ceil(0.99 n)-th smallest frame time.
+    p99_ms = sorted(frame_times_ms)[math.ceil(0.99 * len(frame_times_ms)) - 1]
+    stutters = [frame for frame in play if frame.frame_ms > STUTTER_MS]
+    summary = {
+        "average": round(1000 / mean_ms, 1),
+        "low_1pct": round(1000 / p99_ms, 1),
+        "stutters": len(stutters),
+    }
+    play_seconds = [line for line in seconds if play_from_s <= line["at_s"] <= play_to_s - 1]
+    issues = frame_drop_issues(play_seconds) + stutter_issues(stutters)
+    issues.sort(key=lambda issue: issue[0])  # stable: a drop comes before stutters at its time
+    return FpsSummary(seconds, summary, None, issues)
+
+
+def fps_per_second(frames: list[Frame]) -> list[dict]:
+    """One line per whole second s fully inside the first and last frame: frames with
+    s <= at_s < s + 1, and the longest of them (None if there are none)."""
+    if not frames:
+        return []
+    by_second: dict[int, list[float]] = {}
+    for frame in frames:
+        by_second.setdefault(math.floor(frame.at_s), []).append(frame.frame_ms)
+    lines = []
+    for second in range(math.ceil(frames[0].at_s), math.floor(frames[-1].at_s)):
+        times = by_second.get(second, [])
+        worst = round(max(times), 1) if times else None
+        lines.append({"at_s": float(second), "fps": len(times), "worst_frame_ms": worst})
+    return lines
+
+
+def frame_drop_issues(play_seconds: list[dict]) -> list[tuple[float, str, dict]]:
+    """A frame_drop issue per run of back-to-back seconds under FPS_FLOOR, at its first second.
+
+    play_seconds has a line for every whole second, so neighbours are back to back.
+    """
+    issues = []
+    run: list[dict] = []
+    for line in [*play_seconds, None]:  # None ends the last run
+        if line is not None and line["fps"] < FPS_FLOOR:
+            run.append(line)
+        elif run:
+            issues.append(frame_drop(run))
+            run = []
+    return issues
+
+
+def frame_drop(run: list[dict]) -> tuple[float, str, dict]:
+    lowest = min(line["fps"] for line in run)
+    return (run[0]["at_s"], "frame_drop", {"duration_s": len(run), "lowest_fps": lowest})
+
+
+def stutter_issues(stutters: list[Frame]) -> list[tuple[float, str, dict]]:
+    """One stutter issue per whole second with stutters, at the first one's time."""
+    by_second: dict[int, list[Frame]] = {}
+    for frame in stutters:
+        by_second.setdefault(math.floor(frame.at_s), []).append(frame)
+    return [
+        (
+            frames[0].at_s,
+            "stutter",
+            {"count": len(frames), "worst_frame_ms": round(max(f.frame_ms for f in frames), 1)},
+        )
+        for frames in by_second.values()
+    ]

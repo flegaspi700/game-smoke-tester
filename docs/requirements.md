@@ -374,13 +374,13 @@ during the session.
 
 **Story:** As the owner, I want frame times turned into numbers I can
 judge, so that I can see whether the game runs well.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given frame times from the play period, when they're summarised, then average FPS, 1% low FPS and FPS per second match hand-computed values.
-- [ ] AC2 [unit] Given a second with FPS under the floor (default 30), when summarised, then a "frame drop" issue is recorded with its time; back-to-back seconds merge into one issue with a duration.
-- [ ] AC3 [unit] Given frames longer than 50 ms, when summarised, then each counts in the summary's stutter count, and stutters in the same second are one issue with its time and count.
-- [ ] AC4 [unit] Given no frame times, or less than 1 s of them, when summarised, then the result is "not enough data", not numbers.
+- [x] AC1 [unit] Given frame times from the play period, when they're summarised, then average FPS, 1% low FPS and FPS per second match hand-computed values.
+- [x] AC2 [unit] Given a second with FPS under the floor (default 30), when summarised, then a "frame drop" issue is recorded with its time; back-to-back seconds merge into one issue with a duration.
+- [x] AC3 [unit] Given frames longer than 50 ms, when summarised, then each counts in the summary's stutter count, and stutters in the same second are one issue with its time and count.
+- [x] AC4 [unit] Given no frame times, or less than 1 s of them, when summarised, then the result is "not enough data", not numbers.
 
 ### F2.3 — Freeze and black-screen watchdogs (Phase 2)
 

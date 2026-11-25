@@ -1,4 +1,4 @@
-"""Tests for game_smoke_tester.run_log: the run log as JSON lines (S1.4.5)."""
+"""Tests for game_smoke_tester.run_log: the run log as JSON lines (S1.4.5; fps lines S2.2.2)."""
 
 import json
 
@@ -138,3 +138,20 @@ def test_no_key_set_changes_nothing(tmp_path, monkeypatch):
         log.meta(game="G", settings={}, versions={})
 
     assert "[redacted]" not in path.read_text(encoding="utf-8")
+
+
+# --- S2.2.2: one fps line per second, in the format the report reads (docs/design/F3.2.md) ---
+
+
+def test_fps_line_is_written_in_the_report_format(tmp_path):
+    """S2.2.2 AC1 (the fps line format)"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+        log.fps(at_s=12.0, fps=58, worst_frame_ms=22.1)
+        log.fps(at_s=13.0, fps=0, worst_frame_ms=None)
+
+    assert lines(path)[1:] == [
+        {"type": "fps", "at_s": 12.0, "fps": 58, "worst_frame_ms": 22.1},
+        {"type": "fps", "at_s": 13.0, "fps": 0, "worst_frame_ms": None},
+    ]

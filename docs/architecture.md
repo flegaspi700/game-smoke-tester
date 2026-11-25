@@ -164,10 +164,13 @@ loop is stopped on a crash or hang.
 
 Collects the time of each frame the game presents, then works out FPS per
 second, average FPS, 1% low, frame drops and stutters for the play period.
-Designed (F2.2, `docs/design/F2.2.md`): `game_smoke_tester/frame_rate.py`
+Built (F2.2, `docs/design/F2.2.md`): `game_smoke_tester/frame_rate.py`
 runs PresentMon (the frame-time tool) on the game's process for the
 session, and charts FPS for the whole session but judges only the play
-period.
+period. The run command writes the `fps` lines, frame-drop and stutter
+issues and the summary through `run_agent`'s `on_end`. PresentMon sees only
+frames presented through Direct3D and the like, so the stand-in game has
+`--direct3d` for these tests.
 
 ### Recorder (F3.1)
 

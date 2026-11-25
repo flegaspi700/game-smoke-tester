@@ -226,3 +226,26 @@ def test_run_without_presentmon_carries_on_and_the_report_says_fps_not_recorded(
     assert result["fps_not_recorded"].startswith("PresentMon not found")
     report = (run_folder / "report.html").read_text(encoding="utf-8")
     assert "FPS not recorded: PresentMon not found" in report
+
+
+# --- S2.2.1 AC1 and S2.2.2 AC1 through the run: fps lines, summary, report ---
+
+
+def test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary(tmp_path, tag, key):
+    """S2.2.1 AC1, S2.2.2 AC1 (the components together: PresentMon, summary, run log, report)"""
+    runs = tmp_path / "runs"
+    config = write_config(tmp_path, tag, game_args=("--direct3d",))
+
+    code = main([str(config)], make_decider=FakeDecider, runs_dir=runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    lines = game_log(run_folder)
+    result = lines[-1]
+    assert result["outcome"] == "played" and "fps_not_recorded" not in result, result
+    assert abs(result["fps"]["average"] - 60) <= 6, result["fps"]  # 10%: video and pad running
+    fps_lines = [line for line in lines if line["type"] == "fps"]
+    assert len(fps_lines) >= 5 and all(line["fps"] > 0 for line in fps_lines)
+    assert (run_folder / "1-stand-in-game" / "frame_times.csv").exists()
+    report = (run_folder / "report.html").read_text(encoding="utf-8")
+    assert "Average FPS" in report and "FPS not recorded" not in report

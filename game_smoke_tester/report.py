@@ -22,13 +22,14 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
+from game_smoke_tester.frame_rate import FPS_FLOOR
+
 FAIL_KINDS = ("crash", "hang", "freeze")
 WARNING_KINDS = ("frame_drop", "stutter", "black_screen")
 FAIL_OUTCOMES = ("stopped: crash", "stopped: hang")
 REPORT_FILE = "report.html"
 RUN_LOG_FILE = "run_log.jsonl"
 GAME_FOLDER = re.compile(r"^\d+-")
-FPS_FLOOR = 30
 VERDICT_ICONS = {"Pass": "✔", "Warning": "⚠", "Fail": "✖", "Inconclusive": "?"}
 
 log = logging.getLogger(__name__)
