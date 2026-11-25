@@ -21,7 +21,7 @@ closes the handle and so ends the game (S1.5.3; decisions 2026-11-25,
 closing the game when the tester is killed).
 
 Windows calls go through ctypes (user32, kernel32), processes through psutil.
-Built for S1.2.2 and S1.2.3; the kill-on-close job for S1.5.3.
+Built for S1.2.2 and S1.2.3; the kill-on-close job for S1.5.3; leftovers() for S1.6.2.
 """
 
 import ctypes
@@ -409,6 +409,35 @@ def visible_windows(pids: set[int]) -> list[tuple[int, int, int, int]]:
 def processes_named(name: str) -> list[psutil.Process]:
     wanted = name.lower()
     return [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == wanted]
+
+
+def leftovers(launched: LaunchedGame, game: GameConfig) -> list[psutil.Process]:
+    """What a game that should be closed by now left running (S1.6.2).
+
+    Anything still in its launch's job, its own process if still alive (not
+    a newer process with the same ID), and any process with its exe name
+    started since it launched. explorer.exe is never included.
+    """
+    found: dict[int, psutil.Process] = {}
+    candidates = list(launched.job.pids()) if launched.job is not None else []
+    candidates.append(launched.pid)
+    for pid in candidates:
+        try:
+            found[pid] = psutil.Process(pid)
+        except psutil.NoSuchProcess:
+            continue
+    if game.process:
+        for process in processes_named(game.process):
+            found[process.pid] = process
+    since = launched.started_at - CLOCK_SLACK_S
+    alive = []
+    for process in found.values():
+        try:
+            if process.create_time() >= since and process.name().lower() not in NEVER_END:
+                alive.append(process)
+        except psutil.NoSuchProcess:
+            continue
+    return alive
 
 
 def end_processes(processes: list[psutil.Process]) -> None:

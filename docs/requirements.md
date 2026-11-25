@@ -339,17 +339,17 @@ config, so that one command tests my whole list.
 
 **Story:** Technical — each game starts with no leftovers from the one
 before.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the previous game left a process running, when the next game is about to start, then that process is ended first and this is noted in the run log.
-- [ ] AC2 [integration] Given the previous game ended in any way, when the next starts, then the controller has no inputs held.
+- [x] AC1 [integration] Given the previous game left a process running, when the next game is about to start, then that process is ended first and this is noted in the run log.
+- [x] AC2 [integration] Given the previous game ended in any way, when the next starts, then the controller has no inputs held.
 
 #### S1.6.3 — Run-wide cost cap
 
 **Story:** As the owner, I want the cost cap to cover the whole run, so
 that 5 games still can't spend more than the cap.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given the cap is reached during game 2 of 4, when the run continues, then game 2 ends "stopped: cost cap" and games 3 and 4 are marked "skipped: cost cap" without being launched.
@@ -689,6 +689,25 @@ the video there, so that I can see what caused a dip.
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
 | B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Open | Not yet |
+| B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
+
+**B9 — All four XInput slots fill with synthetic gamepads during long test runs**
+- **Steps:** run `uv run pytest tests/test_multi_game.py` (8 runs of the
+  run command in a row, each plugging in and unplugging the virtual pad).
+- **Expected:** the test's virtual pad gets an XInput slot and can be read
+  back, as it can when the test runs on its own.
+- **Actual:** late in the file, all 4 XInput slots were taken, each
+  reporting the same slightly off-centre sticks; no real controller was
+  connected, and a few minutes later all 4 were empty again. The pad had
+  no slot, so `tests/xinput.py`'s `find_slot` couldn't find it. Likely the
+  Xbox app's "XBOX Synthetic Gamepad Bus" (GameInput), which the helper's
+  notes already say can add XInput controllers at any moment.
+- **Worked around** in the S1.6.2 AC2 test, which checks the pad's own
+  report instead of reading it back through XInput.
+- **To watch:** whether games 2-5 of a real multi-game run still respond
+  to the pad (F1.6's manual check). A game reading only XInput, with all
+  4 slots taken, wouldn't see it; games using GameInput aren't limited.
+- **Fix:** not known yet.
 
 **B8 — The verdict says "no issues" while the report lists video-lag issues**
 - **Steps:** a run whose only issues are `video_lag` (B5): the Phase 1

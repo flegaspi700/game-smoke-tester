@@ -128,3 +128,96 @@ def test_ctrl_c_stops_the_whole_run_and_starts_no_more_games(tmp_path, tag, key)
     [run_folder] = run_folders(runs)
     assert [r["outcome"] for r in results(run_folder)] == ["played", "stopped by user"]
     assert tagged_still_running(tag) == []
+
+
+# --- S1.6.2 AC1: a process the previous game left running is ended first, and noted ---
+
+
+def test_a_process_left_by_the_previous_game_is_ended_and_noted(tmp_path, tag, key, monkeypatch):
+    """S1.6.2 AC1 (game 1's close does nothing, as if it failed: its game is left running)"""
+    import psutil
+
+    from game_smoke_tester import run as run_module
+    from game_smoke_tester.launcher import CloseResult
+
+    real_close = run_module.close
+    left: list = []
+
+    def close(launched, *args, **kwargs):
+        if not left:  # game 1: leave it running
+            left.append(launched)
+            return CloseResult(forced=False, already_exited=False)
+        return real_close(launched, *args, **kwargs)
+
+    monkeypatch.setattr(run_module, "close", close)
+    runs = tmp_path / "runs"
+    games = [("Game one", []), ("Game two", [])]
+
+    code = main([str(write_games_config(tmp_path, tag, games))], FakeDecider, runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    second = game_logs(run_folder)[1]
+    notes = [line for line in second if line["type"] == "note"]
+    assert len(notes) == 1 and "Game one" in notes[0]["text"], notes
+    assert str(left[0].pid) in notes[0]["text"]
+    assert not psutil.pid_exists(left[0].pid)
+    assert [r["outcome"] for r in results(run_folder)] == ["played", "played"]
+
+
+def test_no_note_when_the_previous_game_left_nothing(tmp_path, tag, key):
+    """S1.6.2 AC1 (edge: the normal case: nothing left, nothing noted)"""
+    runs = tmp_path / "runs"
+    games = [("Game one", []), ("Game two", [])]
+
+    main([str(write_games_config(tmp_path, tag, games))], FakeDecider, runs)
+
+    [run_folder] = run_folders(runs)
+    assert not any(line["type"] == "note" for lines in game_logs(run_folder) for line in lines)
+
+
+# --- S1.6.2 AC2: whatever happened before, the next game starts with no inputs held ---
+
+
+def test_the_next_game_starts_with_no_controller_inputs_held(tmp_path, tag, key, monkeypatch):
+    """S1.6.2 AC2 (an input pressed after game 1 ended is released before game 2 launches)
+
+    Checks the pad's own report, what the tester last sent the driver: on
+    this PC the Xbox app's synthetic gamepads can fill all 4 XInput slots
+    during a long test run, so reading the pad back through XInput isn't
+    reliable here (B9).
+    """
+    from game_smoke_tester import run as run_module
+
+    real_run_game, real_launch = run_module.run_game, run_module.launch
+    seen: dict = {}
+
+    def held(controller) -> tuple:
+        report = controller._pad.report
+        return (
+            report.wButtons, report.bLeftTrigger, report.bRightTrigger,
+            report.sThumbLX, report.sThumbLY, report.sThumbRX, report.sThumbRY,
+        )  # fmt: skip
+
+    def run_game(number, game, run_folder, controller, *args, **kwargs):
+        result = real_run_game(number, game, run_folder, controller, *args, **kwargs)
+        if number == 1:  # after game 1, leave A held
+            controller._set_button("a", pressed=True)
+            controller._pad.update()
+            seen["controller"] = controller
+            seen["after game 1"] = held(controller)
+        return result
+
+    def launch(game, *args, **kwargs):
+        if "controller" in seen:
+            seen["state at game 2"] = held(seen["controller"])
+        return real_launch(game, *args, **kwargs)
+
+    monkeypatch.setattr(run_module, "run_game", run_game)
+    monkeypatch.setattr(run_module, "launch", launch)
+    games = [("Game one", []), ("Game two", [])]
+
+    main([str(write_games_config(tmp_path, tag, games))], FakeDecider, tmp_path / "runs")
+
+    assert seen["after game 1"][0] != 0  # A really was held after game 1
+    assert seen["state at game 2"] == (0, 0, 0, 0, 0, 0, 0), seen["state at game 2"]

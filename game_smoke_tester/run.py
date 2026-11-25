@@ -32,7 +32,14 @@ from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
 from game_smoke_tester.controller import Controller, ControllerError
 from game_smoke_tester.frame_rate import FrameTimeRecorder, summarise
-from game_smoke_tester.launcher import LaunchError, close, launch
+from game_smoke_tester.launcher import (
+    LaunchedGame,
+    LaunchError,
+    close,
+    end_processes,
+    launch,
+    leftovers,
+)
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.report import build_report
 from game_smoke_tester.run_log import REDACTED, RunLog
@@ -112,12 +119,15 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
     log.info("Run folder: %s", run_folder)
     budget = Budget.for_run(config)
     outcomes: list[str] = []
+    previous: tuple[GameConfig, LaunchedGame] | None = None
     try:
         with Controller() as controller:  # once per run, before any game starts (F1.3)
             for number, game in enumerate(config.games, start=1):
-                outcomes.append(
-                    run_game(number, game, run_folder, controller, budget, make_decider)
+                outcome, launched = run_game(
+                    number, game, run_folder, controller, budget, make_decider, previous
                 )
+                outcomes.append(outcome)
+                previous = (game, launched) if launched is not None else None
     except ControllerError as error:
         log.error("%s", error)
         return EXIT_FAILED
@@ -141,18 +151,25 @@ def run_game(
     controller: Controller,
     budget: Budget,
     make_decider: Callable[[], Decider],
-) -> str:
-    """Launch, play and close one game in its own folder; returns its outcome.
+    previous: tuple[GameConfig, LaunchedGame] | None = None,
+) -> tuple[str, LaunchedGame | None]:
+    """Launch, play and close one game in its own folder; returns its outcome and launch.
 
-    However the game ends, it's closed and its result line written: Ctrl+C
-    ("stopped by user") is then re-raised; any other error is logged with its
-    traceback and returned as "tester error".
+    It starts from a clean slate (S1.6.2): anything previous (the game
+    before, and its launch) left running is ended and noted, and every
+    controller input is released. However the game ends, it's closed and its
+    result line written: Ctrl+C ("stopped by user") is then re-raised; any
+    other error is logged with its traceback and returned as "tester error".
+    The launch is None if the game didn't launch.
     """
     folder = run_folder / f"{number}-{slug(game.name)}"
     folder.mkdir()
     budget.start_game()
     with RunLog(folder / "run_log.jsonl") as run_log:
         run_log.meta(game.name, settings(game, budget), versions())
+        if previous is not None:
+            end_leftovers(*previous, run_log)
+        controller.release_all()  # nothing held from before, whatever happened (S1.6.2)
         log.info("Launching %s", game.name)
         try:
             launched = launch(game)
@@ -162,7 +179,7 @@ def run_game(
             run_log.result(
                 outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd
             )
-            return outcome
+            return outcome, None
         video: dict = {}
         frame_times: FrameTimeRecorder | None = None
         try:
@@ -219,7 +236,21 @@ def run_game(
                 log.warning("%s ignored the close request: ended it after 15 s", game.name)
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
-    return outcome
+    return outcome, launched
+
+
+def end_leftovers(game: GameConfig, launched: LaunchedGame, run_log: RunLog) -> None:
+    """End whatever the previous game left running, and note it in this game's run log."""
+    found = leftovers(launched, game)
+    if launched.job is not None:
+        launched.job.close()  # its kill-on-close ends anything still in it
+    if not found:
+        return
+    names = ", ".join(f"{p.name()} {p.pid}" for p in found if p.is_running())
+    end_processes(found)
+    text = f"Ended {len(found)} process(es) left running by {game.name}: {names}"
+    log.warning("%s", text)
+    run_log.note(text)
 
 
 def write_video_lags(recorder: Recorder, run_log: RunLog) -> None:
