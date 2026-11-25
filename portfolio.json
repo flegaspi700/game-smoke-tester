@@ -11,9 +11,9 @@
   "health_reason": null,
   "phase": null,
   "progress": {
-    "stories_done": 21,
-    "stories_total": 29,
-    "open_bugs": 2,
+    "stories_done": 23,
+    "stories_total": 30,
+    "open_bugs": 3,
     "as_of": "2026-11-25"
   },
   "next_milestone": null,
