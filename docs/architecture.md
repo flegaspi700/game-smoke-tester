@@ -159,6 +159,11 @@ Watch the game's process and window for a crash (it exits by itself) or a
 hang ("not responding" for 5 s or more). In Phase 2, they also watch for a
 frozen picture or a black screen. Each issue gets recorded, and the agent
 loop is stopped on a crash or hang.
+Designed (F2.1, `docs/design/F2.1.md`): `game_smoke_tester/watchdog.py`
+waits on the game's process (any exit before the session ends is a crash)
+and checks its window with `IsHungAppWindow` twice a second. A hang gets
+30 s to recover before the session stops. Stopped before the tester closes
+the game, so that close is never a crash.
 
 ### Frame-rate monitor (F2.2)
 
@@ -239,6 +244,7 @@ feature is done.
 | Approach | New black-box project, games run on this PC | Extend `game-ai-harness` with a black-box adapter | No game state, no reproducible runs; rebuilds recording and reporting | [2026-11-23 - Start fresh instead of extending game-ai-harness](decisions.md#2026-11-23---start-fresh-instead-of-extending-game-ai-harness) |
 | Virtual controller | ViGEmBus 1.22.0 driven with `vgamepad` (proven by S1.1.1) | VIIPER with usbip-win2 | A retired kernel driver with no future fixes | [2026-11-23 - Virtual Xbox controller](decisions.md#2026-11-23---virtual-xbox-controller-vigembus-driven-from-python-with-vgamepad), [2026-11-24 - spike result](decisions.md#2026-11-24---controller-spike-result-keep-vigembus-and-vgamepad) |
 | Report | One self-contained HTML file written by Python; run-log formats for F2.1/F2.2 fixed in advance | Jinja2; a chart library; building F2.1/F2.2 first | HTML in Python strings | [2026-11-24 - Report](decisions.md#2026-11-24---report-one-html-file-written-by-python-run-log-formats-fixed-now-built-every-run) |
+| Watchdogs | Any exit before the session ends is a crash; hangs by `IsHungAppWindow`, given 30 s to recover | Exit code 0 as a clean exit; our own `SendMessageTimeout` ping; stopping at once on a hang | A clean quit is a Fail; a hang's start is known to about 0.5 s; a game hung for good runs 35 s more | [2026-11-25 - Hangs](decisions.md#2026-11-25---hangs-windows-own-check-30-s-to-recover), [2026-11-25 - Crashes](decisions.md#2026-11-25---crashes-any-exit-before-the-session-ends) |
 | Frame times | PresentMon console 2.6.0.0 from winget; the owner in Performance Log Users; chart the session, judge the play period | Frame arrivals from the window capture; reading the events in Python; running the tester as admin | An outside program and a group membership on the PC | [2026-11-25 - Frame times](decisions.md#2026-11-25---frame-times-presentmon-console-from-winget-with-performance-log-users), [2026-11-25 - FPS numbers](decisions.md#2026-11-25---fps-numbers-chart-the-session-judge-the-play-period) |
 | Video | H.264 MP4, 30 fps up to 1080p, from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
 | Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |

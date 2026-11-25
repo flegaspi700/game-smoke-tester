@@ -6,6 +6,74 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - Hangs: Windows' own check, 30 s to recover
+
+**Status:** Accepted
+
+**Context:** F2.1 must notice when a game stops responding (S2.1.2: 5 s
+or more is a hang, less is nothing) and end that game (Done when). Some
+games stop responding for several seconds while loading or compiling
+shaders, then carry on.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Detect: `IsHungAppWindow`, polled twice a second | Windows' own "(Not Responding)", its 5 s threshold matches S2.1.2; one call | Start time inferred (first hung reading minus 5 s); threshold not ours to change | $0 |
+| Detect: our own ping (`SendMessageTimeout` with a no-op message every second) | Precise start; threshold under our control | More code; more traffic to the game's window | $0 |
+| After a hang: wait up to 30 s for recovery, then stop | Real durations; a loading stall doesn't end the test | A game hung for good runs 35 s longer | $0 |
+| After a hang: stop at once | Simplest | A 6 s loading stall ends the test; the duration means little | $0 |
+| After a hang: never stop | Every hang measured | A game hung for good sits until the menu timeout or play time ends | $0 |
+
+**Decision:** Hangs are detected with `IsHungAppWindow` every 0.5 s; a
+hang starts 5 s before the first hung reading. Once seen, a hang gets
+30 s to recover. If it recovers, it's recorded with its duration and play
+goes on; if not, it's recorded and the session stops ("stopped: hang").
+
+**Why:** The owner's call on both, following the recommendations: the
+same definition of "not responding" a player sees, and no test ended by a
+short stall.
+
+**Trade-offs accepted:** A hang's start time is known to about half a
+second. A game hung for good is closed 35 s after it stopped responding.
+A recovered hang is still a Fail (F3.2's verdict rules).
+
+**Revisit if:** The stand-in or a real game hangs without Windows
+reporting it, or recovered hangs make too many Fail verdicts.
+
+---
+
+## 2026-11-25 - Crashes: any exit before the session ends
+
+**Status:** Accepted
+
+**Context:** F2.1 records a crash when a game exits by itself (S2.1.1).
+A game can also exit cleanly before the session ends, for example if the
+agent picks "Quit to desktop" in a menu.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Any exit before the session ends is a crash, with its exit code | Simplest; what S2.1.1 AC1 says; the exit code shows a clean exit | A clean quit is a Fail | $0 |
+| Exit code 0 is "game exited", not a crash | A clean quit is Inconclusive, not Fail | A new outcome; S2.1.1 and the report change | $0 |
+
+**Decision:** Any exit of the game's process before the session ends is a
+`crash` issue carrying the exit code, and stops the session ("stopped:
+crash").
+
+**Why:** The owner's call, following the recommendation: one rule, no
+change to the criteria or the report, and the exit code is in the run
+log for anyone checking.
+
+**Trade-offs accepted:** A game the agent quits cleanly is reported as a
+crash (Fail).
+
+**Revisit if:** Clean quits by the agent turn up in real runs and confuse
+the verdict.
+
+---
+
 ## 2026-11-25 - FPS numbers: chart the session, judge the play period
 
 **Status:** Accepted
