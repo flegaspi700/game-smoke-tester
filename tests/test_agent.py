@@ -83,7 +83,16 @@ def clock():
 
 
 def run(
-    tmp_path, decider, clock, *, controller=None, budget=None, stop=None, capture=None, game=GAME
+    tmp_path,
+    decider,
+    clock,
+    *,
+    controller=None,
+    budget=None,
+    stop=None,
+    capture=None,
+    game=GAME,
+    on_end=None,
 ):
     log_path = tmp_path / "run_log.jsonl"
     with RunLog(log_path) as log:
@@ -97,6 +106,7 @@ def run(
             stop or StopSignal(),
             decider,
             clock=clock,
+            on_end=on_end,
         )
     lines = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
     return result, lines
@@ -287,3 +297,32 @@ def test_result_line_has_the_calls_and_total_spend(tmp_path, clock):
     steps = [line for line in lines if line["type"] == "step"]
     assert lines[-1]["calls"] == len(steps)
     assert lines[-1]["spent_usd"] == pytest.approx(sum(step["cost_usd"] for step in steps))
+
+
+# --- S2.2.1: on_end gets the play period, and what it returns joins the result line ---
+
+
+def test_on_end_gets_the_play_period_once_and_its_fields_join_the_result_line(tmp_path, clock):
+    """S2.2.1 AC1 (the frame times are judged on the play period; S2.2.2 uses it)"""
+    calls = []
+
+    def on_end(play_from_s, play_to_s):
+        calls.append((play_from_s, play_to_s))
+        return {"fps": {"average": 60.0, "low_1pct": 55.0, "stutters": 0}}
+
+    game = FakeGame(["menu", "gameplay", "gameplay"])
+    result, lines = run(tmp_path, game, clock, on_end=on_end)
+
+    assert calls == [(2 * STEP_S, 2 * STEP_S + result.played_s)]
+    assert lines[-1]["type"] == "result" and lines[-1]["outcome"] == "played"
+    assert lines[-1]["fps"] == {"average": 60.0, "low_1pct": 55.0, "stutters": 0}
+
+
+def test_on_end_without_gameplay_has_no_play_period(tmp_path, clock):
+    """S2.2.1 AC1 (edge: gameplay never reached, so there's no play period)"""
+    calls = []
+    game = FakeGame(["menu"])
+
+    run(tmp_path, game, clock, on_end=lambda *period: calls.append(period) or {})
+
+    assert calls == [(None, GAME.menu_timeout_min * 60)]

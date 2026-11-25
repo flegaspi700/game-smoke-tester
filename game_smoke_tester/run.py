@@ -8,7 +8,8 @@ agent (F1.4), always close. Every way a game ends writes its result line.
 Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2.
+Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2;
+frame times (FrameTimeRecorder) for S2.2.1.
 """
 
 import argparse
@@ -25,6 +26,7 @@ from game_smoke_tester.agent import Budget, StopSignal, run_agent
 from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
 from game_smoke_tester.controller import Controller, ControllerError
+from game_smoke_tester.frame_rate import FrameTimeRecorder
 from game_smoke_tester.launcher import LaunchError, close, launch
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.report import build_report
@@ -149,6 +151,7 @@ def run_game(
             run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd)
             return outcome
         video: dict = {}
+        frame_times: FrameTimeRecorder | None = None
         try:
             with (
                 WindowCapture(launched.hwnd) as capture,
@@ -159,11 +162,15 @@ def run_game(
                     if recorder.not_recorded is None
                     else {"video_not_recorded": recorder.not_recorded}
                 )
-                log.info("Agent playing %s", game.name)
-                outcome = run_agent(
-                    game, capture, controller, budget, run_log, StopSignal(), make_decider(),
-                    started=recorder.started, result_extra=video,
-                ).outcome  # fmt: skip
+                # Session time starts with the video, or now if there's no video.
+                started = recorder.started if recorder.started is not None else time.monotonic()
+                with FrameTimeRecorder(launched.pid, folder, started) as frame_times:
+                    log.info("Agent playing %s", game.name)
+                    outcome = run_agent(
+                        game, capture, controller, budget, run_log, StopSignal(), make_decider(),
+                        started=started, result_extra=video,
+                        on_end=lambda play_from_s, play_to_s: fps_fields(frame_times),
+                    ).outcome  # fmt: skip
         except KeyboardInterrupt:
             log.warning("Ctrl+C: stopping %s", game.name)
             run_log.result(
@@ -171,6 +178,7 @@ def run_game(
                 calls=budget.calls,
                 spent_usd=budget.spent_usd,
                 **video,
+                **fps_fields(frame_times),
             )
             raise
         except Exception as error:
@@ -182,6 +190,7 @@ def run_game(
                 spent_usd=budget.spent_usd,
                 error=f"{type(error).__name__}: {error}",
                 **video,
+                **fps_fields(frame_times),
             )
         finally:
             log.info("Closing %s", game.name)
@@ -191,6 +200,19 @@ def run_game(
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
     return outcome
+
+
+def fps_fields(frame_times: FrameTimeRecorder | None) -> dict:
+    """The result line's frame-rate fields: why there are none, if there are none.
+
+    frame_times is None if the session broke before frame times started.
+    """
+    if frame_times is None:
+        return {"fps_not_recorded": "the session ended before frame times started"}
+    frame_times.stop()
+    if frame_times.not_recorded:
+        return {"fps_not_recorded": frame_times.not_recorded}
+    return {}
 
 
 def write_report(run_folder: Path) -> None:

@@ -3,7 +3,8 @@
 main() is called in-process with a fake model (decisions 2026-11-24, run
 command); the stand-in game, window capture, virtual pad and run folder are
 real. Keep games closed while these run: the virtual pad plugs in. Built
-for S1.5.1 and S1.5.2; S3.1.1 AC4 (the video).
+for S1.5.1 and S1.5.2; S3.1.1 AC4 (the video); S2.2.1 and S2.2.2 (frame
+times, with the real PresentMon).
 """
 
 import time
@@ -11,6 +12,7 @@ import uuid
 
 import pytest
 
+from game_smoke_tester import frame_rate
 from game_smoke_tester.run import EXIT_FAILED, EXIT_OK, EXIT_STOPPED, main
 from tests.run_helpers import (
     FakeDecider,
@@ -203,3 +205,24 @@ def test_run_leaves_a_video_covering_the_session(tmp_path, tag, key):
     session_s = result["reached_gameplay_after_s"] + result["played_s"]
     video = read_video(run_folder / "1-stand-in-game" / "video.mp4")
     assert abs(video.duration_s - session_s) <= 1, (video.duration_s, session_s)
+
+
+# --- S2.2.1 AC2: no frame-time tool: the run carries on, and the report says why ---
+
+
+def test_run_without_presentmon_carries_on_and_the_report_says_fps_not_recorded(
+    tmp_path, tag, key, monkeypatch
+):
+    """S2.2.1 AC2 (the run and its report)"""
+    monkeypatch.setattr(frame_rate, "PRESENTMON", str(tmp_path / "no_such_presentmon.exe"))
+    runs = tmp_path / "runs"
+
+    code = main([str(write_config(tmp_path, tag))], make_decider=FakeDecider, runs_dir=runs)
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    result = game_log(run_folder)[-1]
+    assert result["outcome"] == "played"
+    assert result["fps_not_recorded"].startswith("PresentMon not found")
+    report = (run_folder / "report.html").read_text(encoding="utf-8")
+    assert "FPS not recorded: PresentMon not found" in report

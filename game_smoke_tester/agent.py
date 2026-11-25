@@ -8,9 +8,11 @@ the window, saves the screenshot, asks the Decider (vision.py) for an
 action, logs the step and performs the action. The goal is "reach
 gameplay" until the model reports gameplay twice in a row, then "play" for
 the game's play time. Start and Back are refused while playing so the agent
-can't pause or quit. Design: docs/design/F1.4.md.
+can't pause or quit. When the session ends, on_end (if given) gets the play
+period and returns fields for the result line (frame rate, F2.2).
+Design: docs/design/F1.4.md; on_end docs/design/F2.2.md.
 
-Built for S1.4.3 and S1.4.4.
+Built for S1.4.3 and S1.4.4; on_end for S2.2.1.
 """
 
 import logging
@@ -89,12 +91,17 @@ def run_agent(
     clock: Callable[[], float] = time.monotonic,
     started: float | None = None,
     result_extra: dict | None = None,
+    on_end: Callable[[float | None, float], dict] | None = None,
 ) -> AgentResult:
     """Run the step loop for game until it ends; writes the steps and a result line.
 
     Screenshots are saved next to the run log as step_0001.jpg, step_0002.jpg...
     started is the clock() value step times count from (the video's start,
     F3.1); now if not given. result_extra is added to the result line.
+    on_end, if given, is called once when the session ends, before the
+    result line, with the play period in session seconds: (start, end), the
+    start None if gameplay wasn't reached. The dict it returns is added to
+    the result line.
     """
     started = clock() if started is None else started
     goal = "reach gameplay"
@@ -159,12 +166,16 @@ def run_agent(
         recent.append(Step(decision.screen_type, action, decision.reason))
         controller.perform(action)
 
-    played_s = clock() - play_started if play_started is not None else 0.0
+    ended = clock()
+    played_s = ended - play_started if play_started is not None else 0.0
     result = AgentResult(outcome, reached_after, played_s)
     details = {"reached_gameplay_after_s": reached_after, "played_s": played_s}
     if error:
         details["error"] = error
     details.update(result_extra or {})
+    if on_end is not None:
+        play_from_s = play_started - started if play_started is not None else None
+        details.update(on_end(play_from_s, ended - started))
     run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd, **details)
     return result
 

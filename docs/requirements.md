@@ -364,11 +364,11 @@ for the same play.
 
 **Story:** Technical — record the time of each frame the game presents
 during the session.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the stand-in game rendering at a known rate, when frame times are captured for 10 s, then the measured average FPS is within 5% of that rate.
-- [ ] AC2 [integration] Given the frame-time tool is missing or fails to start, when the run starts, then the run carries on and the report says "FPS not recorded" and why.
+- [x] AC1 [integration] Given the stand-in game rendering at a known rate, when frame times are captured for 10 s, then the measured average FPS is within 5% of that rate.
+- [x] AC2 [integration] Given the frame-time tool is missing or fails to start, when the run starts, then the run carries on and the report says "FPS not recorded" and why.
 
 #### S2.2.2 — FPS summary and frame drops
 
