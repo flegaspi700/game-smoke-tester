@@ -191,25 +191,41 @@ FPS over time, average FPS, 1% low and a stutter count for the play
 period, and the average is within 10% of the Xbox Game Bar performance
 overlay's for the same play. Needs PresentMon (`presentmon --help` runs)
 and the owner in Performance Log Users (`whoami /groups`). One real run,
-about $0.10.
+about $0.15.
+
+The overlay keeps no session average: its FPS tab shows the current FPS
+and "AVG FPS" over the last 60 seconds. So the check compares several
+60-second windows of play, read from timed screenshots (the widget shows
+up in screen captures).
 
 **Steps:**
-1. Open the Xbox Game Bar (Win+G), pin the Performance widget with FPS
-   showing, and leave it pinned so it stays over the game.
-2. Run `uv run --env-file .env python -m game_smoke_tester games.toml`.
-   During the play period, note the overlay's FPS every 30 s or so, or its
-   average if it shows one.
+1. Open the Xbox Game Bar (Win+G), choose Performance, open its **FPS**
+   tab, and pin the widget so it stays over the game.
+2. Start the screenshot helper, then the run straight after:
+   `uv run python spikes/F2.2-presentmon/overlay_shots.py runs/overlay-shots 12 30`
+   (12 full-screen shots, 30 s apart, named by clock time), and
+   `uv run --env-file .env python -m game_smoke_tester games.toml`.
+   Keep the game in front until it closes: the overlay measures the
+   foreground app.
 3. Open `runs/<time>/report.html`. Under FPS: average FPS, 1% low and a
    stutter count, a chart over the whole session with the dashed 30 FPS
    line, and its table. Any frame drop or stutter issues are listed, and
    each jumps the video to a moment that looks like it.
-4. Compare the report's average with the overlay's for the play period:
-   within 10%.
+4. Session time 0 is the clock time of the `Recording video.mp4` line in
+   `tester.log`; the play period is `reached_gameplay_after_s` plus
+   `played_s` from the run log's result line. For each screenshot whose
+   last 60 s are all inside the play period, read the widget's AVG FPS
+   and compare it with the mean of the run log's `fps` lines over the same
+   60 s: within 10%.
 5. Check `1-<game>/frame_times.csv` exists and `presentmon.log` has no
-   `error` line, and that no `presentmon.exe` is left running afterwards
-   (Task Manager).
+   `error` line (its elevation warning is normal), and that no
+   `presentmon.exe` is left running afterwards (Task Manager). Intel's
+   graphics software runs its own `PresentMonService` all the time; it
+   isn't the tester's.
 
 **Results:**
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-25 | 43eda78 | Partial | **South of Midnight** (`runs/20261125-105108/`, $0.151, played): the report showed FPS over time, average 110.0, 1% low 69.9 and 0 stutters for 184 s of play (owner: looks good); play seconds 98-139 FPS. The overlay was watched by eye, giving a 20-200+ range but no average, so the 10% comparison wasn't possible. The 200+ fits the menus (up to 240 FPS); nothing under 37 FPS was measured all session, so the 20 likely came from launch or close, outside the session. `presentmon.log` normal; no `presentmon.exe` left. |
+| 2026-11-25 | 43eda78 | Pass | F2.2 Done when, **South of Midnight** (`runs/20261125-111801/`, $0.122, played): report average 118.1, 1% low 80.1, 1 stutter (73.4 ms at 1:41) for 187 s of play. Game Bar's 60 s AVG FPS from 4 screenshots fully inside play (`runs/overlay-shots/`) against the report's FPS for the same 60 s: 104 vs 104.4, 111 vs 112.8, 120 vs 120.9, 128 vs 128.8, all within 2% (10% allowed). Clicking the stutter in the report jumped the video to a visible hitch, as if a frame was skipped (owner). `presentmon.log` normal; no `presentmon.exe` or trace session left. Finding: the video was 198.1 s for a 229.8 s session (the first run's was 231.7 s for 233.4 s), with the GPU at 97-100% and the widget and screenshots running; the tester took 37 s after the session to stop it. |

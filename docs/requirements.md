@@ -519,6 +519,27 @@ I can compare them at a glance.
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
 | B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
 | B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
+| B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open | Not yet |
+
+**B5 — The video falls behind under a heavy GPU load: it ends early and drifts from the run log**
+- **Steps:** a real run on South of Midnight (`runs/20261125-111801/`) with
+  the Xbox Game Bar Performance widget pinned and a full-screen screenshot
+  every 30 s (`spikes/F2.2-presentmon/overlay_shots.py`). The game ran
+  uncapped at about 100-140 FPS with the GPU at 97-100%.
+- **Expected:** the video is as long as the session (S3.1.1 AC1, AC4), and
+  video time is wall time from `Recorder.started`, the run log's zero.
+- **Actual:** the video is 198.1 s for a 229.8 s session. The tester took
+  37 s after the session ended to stop the recorder and close the game
+  (5 s in the run before, whose video was 231.7 s for 233.4 s). No "ffmpeg
+  didn't finish" warning was logged.
+- **Likely cause (not confirmed):** ffmpeg encoded slower than real time,
+  so writes to its input pipe blocked and the writer thread fell behind.
+  The writer catches up by writing the latest frame for every slot it's
+  late on, so while it's behind, the picture at video time t was captured
+  later than t. At the end, `Recorder.__exit__` waits for the writer and
+  then ffmpeg, and the slots still due are never written.
+- **Fix:** not known yet. Start by reproducing it with a measured load:
+  how far behind the writer is (frames due minus written) during a run.
 
 **B4 — A stand-in game sometimes shows no window within 30 s**
 - **Steps:** run the full suite (`uv run pytest`) several times. Seen once
