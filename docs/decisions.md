@@ -6,6 +6,48 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - Reaching objectives: per-game hints and a "stuck" rule
+
+**Status:** Accepted
+
+**Context:** S1.4.7 (Phase 2): after S1.4.6 the agent saw objective
+markers and walked toward them, but didn't reliably reach them: in South
+of Midnight it stopped short of a circle marker and pressed A, X and Y
+with no prompt showing, then wandered. The owner wants it to find and use
+objectives per game (for example, walk to the circle until a "Y" prompt
+appears, then press it) and not get stuck. Phase 2 runs 3-5 different
+games, which show objectives differently.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. Optional per-game text hints in `games.toml`, added to the play prompt | Smallest; no extra cost; the owner writes a hint in plain words; works for any game | Only as good as the model's eyes and steering; a hint per game to write | 1-2 h |
+| B. A plus a per-game folder of example screenshots sent with each play step | The model sees exactly what to look for | More tokens every call (about +$0.05-0.15 a game unless cached); screenshots to pick and keep local; may look for that exact object | Half a day |
+| C. A "stuck" rule in the agent loop: notice the same action failing or the screen not changing, and tell the model to try something else; keep a current target across steps | Fixes wandering and repeating for every game; no extra cost | Agent-loop code; "stuck" needs a careful definition | About a day |
+| D. More thinking while playing | Better judgement, no new mechanism | About 2-4 times the cost per play step, slower steps; doesn't teach what a marker looks like | 1 h plus runs |
+
+**Decision:** A and C: optional per-game text hints, plus a stuck rule
+and a target kept across steps in the agent loop. Before building,
+replay saved screenshots from `runs/20261125-135155/` (the frames at the
+circle marker) to the model offline, with and without the hint, to check
+the hint changes what it does.
+
+**Why:** The owner's call, following the recommendation. The riskiest
+assumption is that the agent fails for not knowing what objectives look
+like; in the run it saw them and failed at getting close and facing them,
+which hints alone may not fix but a stuck rule addresses, for every game.
+
+**Trade-offs accepted:** A day of agent-loop work rather than an hour. A
+hint to write for each game. Example screenshots (B) and more thinking (D)
+are set aside: B if the replay shows the model doesn't recognise the
+markers, D if play still looks aimless after A and C.
+
+**Revisit if:** The offline replay shows the hint makes no difference, or
+a real run with A and C still doesn't reach objectives.
+
+---
+
 ## 2026-11-25 - Lighter video encoding, and video lag recorded
 
 **Status:** Accepted
