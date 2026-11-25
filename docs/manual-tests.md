@@ -279,3 +279,62 @@ up in screen captures).
 |---|---|---|---|
 | 2026-11-25 | 43eda78 | Partial | **South of Midnight** (`runs/20261125-105108/`, $0.151, played): the report showed FPS over time, average 110.0, 1% low 69.9 and 0 stutters for 184 s of play (owner: looks good); play seconds 98-139 FPS. The overlay was watched by eye, giving a 20-200+ range but no average, so the 10% comparison wasn't possible. The 200+ fits the menus (up to 240 FPS); nothing under 37 FPS was measured all session, so the 20 likely came from launch or close, outside the session. `presentmon.log` normal; no `presentmon.exe` left. |
 | 2026-11-25 | 43eda78 | Pass | F2.2 Done when, **South of Midnight** (`runs/20261125-111801/`, $0.122, played): report average 118.1, 1% low 80.1, 1 stutter (73.4 ms at 1:41) for 187 s of play. Game Bar's 60 s AVG FPS from 4 screenshots fully inside play (`runs/overlay-shots/`) against the report's FPS for the same 60 s: 104 vs 104.4, 111 vs 112.8, 120 vs 120.9, 128 vs 128.8, all within 2% (10% allowed). Clicking the stutter in the report jumped the video to a visible hitch, as if a frame was skipped (owner). `presentmon.log` normal; no `presentmon.exe` or trace session left. Finding: the video was 198.1 s for a 229.8 s session (the first run's was 231.7 s for 233.4 s), with the GPU at 97-100% and the widget and screenshots running; the tester took 37 s after the session to stop it. |
+
+---
+
+## Phase 1 exit run
+
+**What to check:** Phase 1's exit criteria (Phases table in
+`docs/requirements.md`) on a real run: one command runs the agent
+unattended on one installed game listed in the config; it reaches
+gameplay within 5 minutes, plays for 3, and produces `report.html` with
+video, the agent's decisions, issues and FPS; every claim in the report
+matches the video. A lag stretch the report flags as "video lag" is
+acceptable (B5, owner 2026-11-25). About $0.20.
+
+**Steps:**
+1. Close games. Run `uv run --env-file .env python -m game_smoke_tester games.toml`
+   and leave the PC alone, the game in front. Note the exit code.
+2. From the run log's result line: gameplay reached within 300 s, played
+   at least 180 s, outcome `played`.
+3. Open `runs/<time>/report.html`: video, every step with its screenshot,
+   the issue list, the FPS summary and chart. Watch the video beside the
+   steps and check each claim (steps, issues, FPS) against it; inside a
+   flagged video-lag stretch the picture may trail the steps by up to the
+   flagged amount.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | 6b4f62b | Pass | **South of Midnight** (`runs/20261125-144708/`, $0.192, 57 calls): exit code 0, unattended; gameplay after 40.7 s, played 183.1 s, outcome `played`. Report: video 224.6 s for a 223.8 s session (1152 x 720), 57 decisions with screenshots and no problems, FPS average 110.6, 1% low 69.2, 0 stutters, with the chart; issues: two flagged video-lag stretches (1:27 for 2.2 s, up to 1.3 s behind; 1:46 for 103.8 s, up to 9.5 s behind). Owner: the report matches the video; the flagged lag is fine. Finding: the verdict reads "played the full time with no issues" while the issue list shows the video-lag entries (B8). |
+
+---
+
+## NFR3 — The tester's cost to the game's FPS
+
+**What to check:** capture, recording and monitoring lower the game's
+average FPS by no more than 10%, compared with the same scene without
+them. At the end of each phase.
+
+**Steps:**
+1. Close games. Run
+   `$env:PYTHONPATH = "."; uv run python spikes/phase1-exit/fps_overhead.py 4 15 150`
+   (no model calls). It launches the game, waits 150 s, then alternates
+   15 s windows without (A) and with (B) the tester's window capture,
+   video recording and watchdog, PresentMon measuring throughout, and
+   compares each B with the A windows either side.
+2. Keep the game in front and leave the PC alone (about 5 minutes).
+3. Only pairs whose two A windows agree within 5% count; the mean cost of
+   those must be 10% or less. On South of Midnight the title screen first
+   runs at a cap of about 240 FPS, where the tester's cost hides, then
+   after about 2 minutes moves to a GPU-limited scene at about 105 FPS:
+   wait for that (150 s) before measuring.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | 6b4f62b | Not valid | First try, one 60 s window each (A, B, A): A 238.2, B 203.0, A 107.4 FPS. The scene changed between the windows (the capped title screen, then the heavier scene), so no comparison holds. Led to the alternating method. |
+| 2026-11-25 | 6b4f62b | Not valid | Alternating 15 s windows from 20 s after launch: two clean pairs at the 240 FPS cap showed no cost (-0.1%), but a capped game hides it; the scene then changed. |
+| 2026-11-25 | 6b4f62b | Pass | Alternating 15 s windows from 150 s, in the GPU-limited scene: A 108.0, 107.8, 107.7, 107.0, 107.5; B 103.4, 103.4, 101.8, 103.3 FPS. Cost per pair 4.2, 4.0, 5.2, 3.7% (A drift at most 0.6%): **mean 4.3%**, within 10%. PresentMon runs in every window, so its own cost isn't included. |

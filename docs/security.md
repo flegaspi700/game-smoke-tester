@@ -6,29 +6,67 @@ the end of each phase, and when a change adds a component or a new way in.
 
 ## Threat model (lite)
 
-**1. What are we building?** <one line>
+Filled in at the end of Phase 1 (2026-11-25), late: the template was left
+blank during the phase. Review it at the end of each phase.
+
+**1. What are we building?** A Windows program that launches PC games,
+plays them with a vision model and a virtual Xbox controller, and writes a
+report with video, run on the owner's own PC.
 
 **2. What can go wrong?**
 
 | Asset (worth protecting) | Entry point (how it could be reached) | What could go wrong | Likelihood | Impact |
 |---|---|---|---|---|
-| <e.g. API key> | <e.g. committed to git> | <e.g. someone uses it and runs up a bill> | Low / Med / High | Low / Med / High |
+| Gemini API key | Committed to git, written in a log, run output or report, or shown in an error | Someone uses it and runs up a bill | Low | High |
+| The owner's money | The agent loop calling the model without end; a key leak | Spend beyond what's intended | Med | Med |
+| The owner's PC (processes, games) | The launcher and cleanup ending processes; the tester killed mid-run | Ending the wrong process; a game, PresentMon or the virtual pad left running | Low | Med |
+| The owner's PC (system state) | Installing outside programs and drivers (ViGEmBus, PresentMon) and joining Performance Log Users | An installer run without asking (the vgamepad incident, 2026-11-23); a group membership that's more than needed | Med | Med |
+| The report and its viewer | The model's reply text (its reasons and notes), shown in `report.html` | Script or markup injected into the report | Low | Low |
+| Dependencies | `uv add`, `pip`, packages with build steps | A malicious or vulnerable package; a build step that runs an installer | Low | High |
+| The owner's privacy | Screenshots and video of the game, sent to Gemini and kept in `runs/` | The owner's gamertag or other on-screen details shared or kept | Med | Low |
 
-**3. What are we doing about it?** <for each Medium or High row: the
-mitigation, and the story or NFR that implements it>
+**3. What are we doing about it?**
+- **API key:** only in `.env` (git-ignored); passed to the SDK explicitly;
+  replaced with `[redacted]` in the run log and `tester.log` before
+  anything is written (NFR4, S1.4.5, S1.5.2 tests); never printed.
+- **Money:** a per-run cost cap, $2 by default (S1.4.4; NFR1); a $15 a
+  month budget set in Google AI Studio (owner, 2026-11-25). The run-wide cap
+  across several games is S1.6.3 (Phase 2).
+- **Processes:** the launcher ends only the processes of its own launch
+  (job objects; Game Pass games by exe name started since launch); never
+  `explorer.exe`; a kill-on-close job ends the game and PresentMon if the
+  tester dies (S1.5.3); the pad unplugs on every exit (NFR2).
+- **System state:** installers only with the owner's say-so (AGENTS.md
+  notes; `VGAMEPAD_SKIP_VIGEMBUS_INSTALL`); packages inspected by reading,
+  not building; Performance Log Users chosen over running as admin
+  (decisions 2026-11-25, frame times).
+- **Report:** everything from the run log is HTML-escaped; nothing loads
+  from the network (S3.2.2 tests).
+- **Dependencies:** each one has a logged decision; `uv.lock` committed;
+  `pip-audit` at the end of each phase (NFR4).
 
-**4. Did it work?** <how it was checked (test, review, scan) and when>
+**4. Did it work?** Checked 2026-11-25 (Phase 1 exit): `pip-audit` found no
+known vulnerabilities; the key pattern is in no tracked file and nowhere in
+the git history (only the tests' obvious fakes), and the real key is in no
+run log, `tester.log` or report under `runs/`; the redaction, escaping,
+cleanup and kill-on-close tests pass (271 passed).
 
 ## Personal data
 
-<What personal data the project stores, where, why, and how it's deleted.
-Or: "None.">
+Screenshots of the game window are sent to Gemini (Google AI Studio) with
+each model call, and the screenshots and video are kept in `runs/` on this
+PC (git-ignored). They can show the owner's Xbox gamertag and anything
+else the game puts on screen. Nothing else personal is stored. Deleting a
+run's folder deletes its data.
 
 ## GitHub setup (GitHub only)
 
-Turning these on is the user's call. Record what's on:
+Turning these on is the user's call. Record what's on (checked 2026-11-25;
+the repo is private on a free plan):
 
-- [ ] Dependabot alerts
-- [ ] Dependabot security updates
-- [ ] Secret scanning and push protection
-- [ ] `main` protected (PR required, no force pushes)
+- [ ] Dependabot alerts: off (free for private repos; the owner can turn it on)
+- [ ] Dependabot security updates: off
+- [ ] Secret scanning and push protection: off (a paid feature for private repos)
+- [ ] `main` protected (PR required, no force pushes): not available on the
+      free plan for a private repo. In practice every change goes through
+      a PR and nothing is force-pushed.
