@@ -224,6 +224,30 @@ example config lists them (AC2). No model calls.
 
 ---
 
+## F1.7 — Reach the game's objectives
+
+### S1.7.2 — Offline replay check
+
+**What to check:** whether a per-game hint changes what the model does at
+an objective marker, before building the rest of F1.7. Saved frames from a
+real run are sent to the real model with and without the hint, each with
+the agent's previous 5 steps and its notes at that point. About $0.05.
+
+**Steps:**
+1. Run `$env:PYTHONPATH = "."; uv run --env-file .env python spikes/S1.7.2-replay/replay.py`.
+2. Read the replies side by side (printed, and in `runs/s172/replay.md`):
+   at a marker with no prompt showing, does the hinted version keep
+   approaching instead of pressing buttons, and still press the button
+   once a prompt shows?
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | S1.7.2 branch, uncommitted | Pass | South of Midnight, frames from `runs/20261125-135155/`, hint: "Objectives show as a white circle. Walk to one until a button prompt (such as Y) appears, then press that button. Don't press buttons at a circle until a prompt shows." 12 calls, $0.042. At the picture-frame circle with no prompt (steps 15-18), the model without the hint pressed X, X and Y in 3 of 4 frames (as the run did); with the hint it moved closer every time, once quoting it. With the "Y Inspect" prompt showing (step 26), both pressed Y. At the kitchen circle from a distance (step 52), both walked toward it. Owner: pass; the hint makes it approach until a prompt shows. Not shown: whether approaching brings the prompt up (the run's frames 16-18 already looked close), which is what the target and stuck rule (S1.7.3, S1.7.4) and S1.7.5's real run cover. One pass per frame; replies vary between calls. |
+
+---
+
 ## F3.2 — Run report
 
 **What to check:** F3.2 Done when, S3.2.2 AC2, S3.2.3 AC1 and AC3, and the

@@ -395,13 +395,15 @@ to head for.
 
 **Story:** Technical — check the hint changes what the model does at an
 objective marker, before building the stuck rule.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given the saved frames at South of Midnight's circle marker (`runs/20261125-135155/`), when each is sent to the model with and without the hint, then the replies are recorded side by side with their cost, and the owner judges whether the hint makes it approach until a prompt shows. About $0.05.
+- [x] AC1 [manual] Given the saved frames at South of Midnight's circle marker (`runs/20261125-135155/`), when each is sent to the model with and without the hint, then the replies are recorded side by side with their cost, and the owner judges whether the hint makes it approach until a prompt shows. About $0.05.
 
 **Notes:** Tests the brainstorm's riskiest assumption (recognition vs
 steering). Can run on S1.7.1's hint before the rest of F1.7.
+Run before F1.7's design, as research for it (owner, 2026-11-25): a
+spike and a recorded result, nothing added to the app.
 
 #### S1.7.3 — Keep a target across steps
 
