@@ -7,6 +7,7 @@ the processes it caused.
 
 import ctypes
 import inspect
+import re
 import sys
 import uuid
 from ctypes import wintypes
@@ -97,6 +98,32 @@ def test_no_window_before_timeout_fails_and_ends_what_it_started(tag, options):
     with pytest.raises(LaunchError, match=r"Stand-in game.*no window.*3 s"):
         launch(stand_in(tag, *options), timeout_s=3)
 
+    assert left_running(tag) == []
+
+
+def test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window(tag):
+    """B4 (a launch timeout says what the game was doing: running, with no window)"""
+    with pytest.raises(LaunchError) as failed:
+        launch(stand_in(tag, "--no-window"), timeout_s=3)
+
+    assert re.search(r"At the timeout: \d+ processes? running \(python\.exe \d+", str(failed.value))
+    assert "no visible windows" in str(failed.value)
+
+
+def test_timeout_says_when_every_launch_process_had_already_exited(tag):
+    """B4 (a launch timeout says what the game was doing: already exited)"""
+    with pytest.raises(LaunchError) as failed:
+        launch(stand_in(tag, "--no-window", "--exit-after", "1"), timeout_s=3)
+
+    assert "At the timeout: no process from the launch was running" in str(failed.value)
+
+
+def test_timeout_names_a_window_that_appeared_but_did_not_settle(tag):
+    """B4 (a launch timeout says what the game was doing: a window that never settled)"""
+    with pytest.raises(LaunchError) as failed:
+        launch(stand_in(tag, "--window-delay", "1"), timeout_s=3)
+
+    assert re.search(r"windows: 'Stand-in game' \d+x\d+", str(failed.value))
     assert left_running(tag) == []
 
 
