@@ -188,3 +188,20 @@ def test_lines_written_from_two_threads_never_interleave(tmp_path):
     written = lines(path)  # every line parses as JSON
     assert len(written) == 401
     assert sum(line["type"] == "issue" for line in written) == 200
+
+
+# --- S1.4.6: a step's note goes in its line, only when there is one ---
+
+
+def test_a_step_line_carries_its_note_only_when_it_has_one(tmp_path):
+    """S1.4.6 AC2 (the notes are in the run log, for the AC3 check)"""
+    path = tmp_path / "run_log.jsonl"
+    wait = Action(kind="wait", duration_s=0.5)
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+        log.step(1.0, "gameplay", wait, "look around", 0.001, "s1.jpg", None, note="Y = inspect")
+        log.step(2.0, "gameplay", wait, "keep going", 0.001, "s2.jpg", None)
+
+    first, second = lines(path)[1:]
+    assert first["note"] == "Y = inspect"
+    assert "note" not in second

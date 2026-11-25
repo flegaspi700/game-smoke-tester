@@ -326,3 +326,25 @@ def test_on_end_without_gameplay_has_no_play_period(tmp_path, clock):
     run(tmp_path, game, clock, on_end=lambda *period: calls.append(period) or {})
 
     assert calls == [(None, GAME.menu_timeout_min * 60)]
+
+
+# --- S1.4.6: the model's note for a step is written with that step ---
+
+
+def test_a_decisions_note_is_written_in_its_step_line(tmp_path, clock):
+    """S1.4.6 AC2 (notes visible in the run log for the AC3 check)"""
+
+    class NotingGame(FakeGame):
+        def decide(self, screenshot, goal, recent) -> Decision:
+            decision = super().decide(screenshot, goal, recent)
+            note = "B closes popups" if len(self.goals) == 1 else None
+            return Decision(
+                decision.action, decision.reason, decision.screen_type, decision.cost_usd,
+                note=note,
+            )  # fmt: skip
+
+    _, lines = run(tmp_path, NotingGame(["menu"]), clock)
+
+    steps = [line for line in lines if line["type"] == "step"]
+    assert steps[0]["note"] == "B closes popups"
+    assert "note" not in steps[1]
