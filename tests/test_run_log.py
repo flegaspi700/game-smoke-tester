@@ -1,4 +1,4 @@
-"""Tests for game_smoke_tester.run_log: the run log as JSON lines (S1.4.5; fps lines S2.2.2)."""
+"""Tests for game_smoke_tester.run_log: JSON lines (S1.4.5; fps S2.2.2; threads S2.1.1)."""
 
 import json
 
@@ -155,3 +155,36 @@ def test_fps_line_is_written_in_the_report_format(tmp_path):
         {"type": "fps", "at_s": 12.0, "fps": 58, "worst_frame_ms": 22.1},
         {"type": "fps", "at_s": 13.0, "fps": 0, "worst_frame_ms": None},
     ]
+
+
+# --- S2.1.1: the watchdog thread writes issues while the agent writes steps ---
+
+
+def test_lines_written_from_two_threads_never_interleave(tmp_path):
+    """S2.1.1 AC1 (the crash issue is written from the watchdog's thread)"""
+    import threading
+
+    path = tmp_path / "run_log.jsonl"
+    reason = "x" * 20_000  # long lines make a torn write likely without a lock
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+
+        def write_steps():
+            for _ in range(200):
+                log.step(
+                    1.0, "menu", Action(kind="wait", duration_s=0.5), reason, 0.0, "s.jpg", None
+                )
+
+        def write_issues():
+            for _ in range(200):
+                log.issue(at_s=2.0, kind="crash", detail={"exit_code": 3, "note": reason})
+
+        threads = [threading.Thread(target=write_steps), threading.Thread(target=write_issues)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    written = lines(path)  # every line parses as JSON
+    assert len(written) == 401
+    assert sum(line["type"] == "issue" for line in written) == 200

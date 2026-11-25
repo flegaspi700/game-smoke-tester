@@ -159,7 +159,7 @@ Watch the game's process and window for a crash (it exits by itself) or a
 hang ("not responding" for 5 s or more). In Phase 2, they also watch for a
 frozen picture or a black screen. Each issue gets recorded, and the agent
 loop is stopped on a crash or hang.
-Designed (F2.1, `docs/design/F2.1.md`): `game_smoke_tester/watchdog.py`
+Built (F2.1, `docs/design/F2.1.md`): `game_smoke_tester/watchdog.py`
 waits on the game's process (any exit before the session ends is a crash)
 and checks its window with `IsHungAppWindow` twice a second. A hang gets
 30 s to recover before the session stops. Stopped before the tester closes

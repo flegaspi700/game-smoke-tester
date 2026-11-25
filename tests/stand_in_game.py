@@ -4,7 +4,7 @@ Tests start it through the launcher (game_smoke_tester/launcher.py) instead of
 a real game, and its options make it misbehave on demand. Later features add
 options (controller input, frame rate, freezing, going black).
 Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1;
---direct3d for S2.2.1.
+--direct3d for S2.2.1; --hang-after and --hang-for for S2.1.2.
 
 Options:
     --window-delay S   wait S seconds before opening the window
@@ -17,6 +17,9 @@ Options:
     --flash-after S    turn the window red S seconds after it opens (a visible event)
     --direct3d         draw through SDL's Direct3D renderer (pygame's SCALED window)
                        instead of in software, so PresentMon sees its frames
+    --hang-after S     stop taking window messages S seconds after the window opens,
+                       so Windows calls it "Not Responding" 5 s later
+    --hang-for S       ...for S seconds, then carry on (default: for good)
 """
 
 import argparse
@@ -42,6 +45,8 @@ def main() -> int:
     parser.add_argument("--tag", default="")
     parser.add_argument("--flash-after", type=float, default=None)
     parser.add_argument("--direct3d", action="store_true")
+    parser.add_argument("--hang-after", type=float, default=None)
+    parser.add_argument("--hang-for", type=float, default=None)
     args = parser.parse_args()
 
     if args.via_helper:
@@ -75,8 +80,13 @@ def main() -> int:
     pygame.display.set_caption("Stand-in game")
     clock = pygame.time.Clock()
     opened = time.monotonic()
+    hang_done = False
     try:
         while True:
+            hang_due = args.hang_after is not None and time.monotonic() - opened >= args.hang_after
+            if hang_due and not hang_done:
+                hang(args.hang_for)
+                hang_done = True
             for event in pygame.event.get():
                 if event.type == pygame.QUIT and not args.ignore_close:
                     return 0
@@ -90,6 +100,15 @@ def main() -> int:
             clock.tick(FRAMES_PER_SECOND)
     finally:
         pygame.quit()
+
+
+def hang(seconds: float | None) -> None:
+    """Take no window messages for seconds (None: for good), like a game stuck in a loop."""
+    if seconds is not None:
+        time.sleep(seconds)
+        return
+    while True:
+        time.sleep(1)
 
 
 if __name__ == "__main__":

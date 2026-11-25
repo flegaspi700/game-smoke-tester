@@ -336,22 +336,22 @@ run ends that game and moves on.
 
 **Story:** As the owner, I want to know when a game exits by itself, so
 that crashes show up in the report.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code, and the session stops.
-- [ ] AC2 [integration] Given the game exits because the tester closed it, when it exits, then no crash is recorded.
+- [x] AC1 [integration] Given a game that exits by itself before the session ends, when it exits, then a "crash" issue is recorded with the time and exit code, and the session stops.
+- [x] AC2 [integration] Given the game exits because the tester closed it, when it exits, then no crash is recorded.
 
 #### S2.1.2 — Detect "not responding"
 
 **Story:** As the owner, I want to know when a game stops responding, so
 that hangs show up in the report.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the game window stops responding for 5 s or more, when it happens, then a "hang" issue is recorded with its start time and duration.
-- [ ] AC2 [integration] Given it stops responding for less than 5 s, when it recovers, then nothing is recorded.
-- [ ] AC3 [integration] Given the window is still not responding 30 s after the hang is detected, when the limit passes, then the hang is recorded as not recovered and the session stops.
+- [x] AC1 [integration] Given the game window stops responding for 5 s or more, when it happens, then a "hang" issue is recorded with its start time and duration.
+- [x] AC2 [integration] Given it stops responding for less than 5 s, when it recovers, then nothing is recorded.
+- [x] AC3 [integration] Given the window is still not responding 30 s after the hang is detected, when the limit passes, then the hang is recorded as not recovered and the session stops.
 
 ### F2.2 — Frame rate and stutter (Phase 1)
 
