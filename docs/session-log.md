@@ -6,6 +6,30 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — B6 fixed, B5 confirmed, S1.5.3 and S1.4.6 built; Phase 1 stories done
+
+**Worked on:** B5, B6, S1.5.3, S1.4.6 (S1.4.7 added), B7
+**Time spent:** 1.9h (estimated: the last entry at 12:12 to the last merge at 14:03)
+**Changed:**
+- B5 (PR #31, parked): `spikes/B5-video-lag/` measures the video writer. Four free setups on South of Midnight's title screen (recording alone, with the screenshot helper, the full run with the fake model, and with the Game Bar widget pinned) never lagged: 5-10 ms of each 33 ms frame. Then S1.4.6's real run came out 7.9 s short (219.9 s for 227.8 s) with no extra tools, so B5 reproduces in real gameplay and now looks like a Phase 1 blocker (evidence in B5's entry).
+- B6 (PR #30, fixed, found while measuring B5): `IsHungAppWindow` called South of Midnight hung at its title screen while it rendered about 230 FPS and answered every message, so runs could end with a false "stopped: hang". The watchdog now pings the window (`WM_NULL`, 0.5 s timeout, twice a second; unanswered for 5 s is a hang). New decision supersedes the hang-detection part of the old one. The fake-model run then played its full 3 minutes.
+- S1.5.3 (PR #32): every launch gets a kill-on-close job kept open for the session (a Game Pass game added once found); PresentMon gets its own (owner's yes). Killing the tester outright mid-session on South of Midnight left no game, PresentMon or ffmpeg. AC2 accepted from the scripted kill (owner). Found: a process already in another job only joins a job that can nest inside it.
+- S1.4.6 (PR #33): the "play" prompt heads for objective markers, waypoints and button prompts and presses the prompted button; the model's notes (last 10) go with every prompt and into step lines; thinking stays low (owner). AC3's real run ($0.177) pressed prompts (Y Inspect, B Back) and kept useful notes but didn't reach all the markers; the owner didn't judge it purposeful. AC3 narrowed to what passed (owner's yes); new S1.4.7 "Reach the game's objectives" (Backlog, Phase 2) holds the rest, to brainstorm.
+- B7 logged (Open): a PresentMon test failed once in a full suite run; passed 7 times since.
+- `portfolio.json`: 23 of 30 stories done, 3 open bugs (B4, B5, B7).
+
+**Stopped at:** On `docs/session-log-2026-11-25-s3` (this entry and `portfolio.json`'s counts, uncommitted). `main` at 10a8106 has everything above merged; no other branches. Full suite: 268 passed, nothing left running. Every Phase 1 story is Done; Phase 1 needs B5 fixed, then its exit run and end-of-phase checks.
+**Next step:** Start a session from `D:\Projects\Games\game-smoke-tester` with `/fix-bug B5`: do one real run (about $0.15) with the video writer's lag and timings measured (adapt `spikes/B5-video-lag/run_fake.py` to use the real model, or add the same timings to a real run), to see whether ffmpeg's writes block or the conversion is too slow in gameplay, then fix. Then the Phase 1 exit run.
+**Open questions:**
+- S1.4.7: when to `/brainstorm` how to make the agent reach objectives (ideas in its notes).
+- A recovered hang still makes the verdict Fail (F3.2's rules). Keep, or make it a Warning?
+- The report lists a stutter by its time only; show its count too? Make the FPS chart clickable?
+- Video size: 230 MB for 255 s at 8 Mbit/s. Lower it (about 4 Mbit/s)? May help B5.
+- Monthly budget and a Google AI Studio spend alert (NFR1); `docs/budget.md` is still blank. Today's real runs: $0.122, $0.177, plus earlier runs.
+- The Phase 2 demo needs `cost_cap_usd` above the $2 default.
+
+---
+
 ## 2026-11-25 — F2.2 built and checked; F2.1 designed and built; B5 found
 
 **Worked on:** F2.2 (S2.2.1, S2.2.2), F2.1 (design, S2.1.1, S2.1.2), B5
