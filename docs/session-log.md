@@ -6,6 +6,22 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — S1.4.7 brainstormed; Phase 2 broken down
+
+**Worked on:** S1.4.7 (brainstorm), Phase 2 breakdown (S1.6.4, F1.7, F3.4)
+**Time spent:** 0.9h (estimated: 15:52 to 16:47)
+**Changed:**
+- Brainstorm (PR #39): the vision now says the agent heads for objectives using an optional per-game hint (what objectives look like, never where) and notices when it's stuck; game screenshots and video stay off the repo. Decision "Reaching objectives: per-game hints and a 'stuck' rule": A (per-game text hints) and C (stuck rule, target kept across steps), with an offline replay of saved screenshots as the first check; example screenshots (B) and more thinking (D) set aside. Riskiest assumption: the agent fails at steering (getting close and facing the marker), not at recognising objectives.
+- Breakdown (PR #40): Phase 2's plan under the Phases table: planned end 2026-12-02; games South of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors, and Indiana Jones and the Great Circle (GPU stress test); Towerborne left out (online services vs the offline-only constraint); order S1.6.4, S1.7.2, F1.6, F1.7 (design first), F3.3 and F3.4 (with B8), F2.3. New S1.6.4 (configure the games), F1.7 (S1.7.1-S1.7.5, replacing S1.4.7, now Dropped; needs `/design F1.7`), F3.4 (S3.4.1-S3.4.3). `portfolio.json`: 23 of 38 stories; next milestone Phase 2 done on 2026-12-02.
+
+**Stopped at:** On `docs/session-log-2026-11-25-s5` (this entry, uncommitted). `main` at eb872f9 has everything above merged; no other branches. Full suite: 271 passed. Phase 2 is planned and nothing in it is started.
+**Next step:** S1.6.4. The owner first launches Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones and the Great Circle once each by hand (first-run prompts done; a save to continue from where it helps). Then start a session from `D:\Projects\Games\game-smoke-tester` with `/story S1.6.4`: find each game's `app_id` (`Get-StartApps`) and `process`, add them to `games.toml` and `games.example.toml`, and check the launcher starts and closes each (no model calls). Then S1.7.2, the offline replay check (word South of Midnight's hint first; about $0.05).
+**Open questions:**
+- South of Midnight's hint wording (for S1.7.1 and S1.7.2), and hints for the other four games.
+- Whether Vampire Survivors and Silksong reach gameplay without text entry or online prompts (found during S1.6.4).
+
+---
+
 ## 2026-11-25 — Phase 1 closed: retrospective and report
 
 **Worked on:** Phase 1 exit (exit run, end-of-phase checks), B8 logged, /report
