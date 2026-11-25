@@ -270,11 +270,11 @@ and still leave a report, so that I can see what happened.
 tester itself is killed outright (Task Manager, closing its console, an
 external kill), so that a crashed or killed run doesn't leave a game
 running.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the stand-in game launched by command, when the tester's process is killed outright, then the game's processes have ended within 5 s.
-- [ ] AC2 [manual] Given South of Midnight launched by the run command, when the tester's process is ended from Task Manager, then the game is closed within 5 s, or at the latest when the next run starts; recorded in `docs/manual-tests.md`.
+- [x] AC1 [integration] Given the stand-in game launched by command, when the tester's process is killed outright, then the game's processes have ended within 5 s.
+- [x] AC2 [manual] Given South of Midnight launched by the run command, when the tester's process is ended from Task Manager, then the game is closed within 5 s, or at the latest when the next run starts; recorded in `docs/manual-tests.md`.
 
 **Notes:** Found 2026-11-24: Ctrl+C on a `!` command in Claude Code ended
 the tester outright, and South of Midnight kept running (the virtual pad
@@ -522,6 +522,21 @@ I can compare them at a glance.
 | B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open | Not yet |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
+| B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
+
+**B7 — A PresentMon test failed once in a full suite run**
+- **Steps:** run the full suite (`uv run pytest`). Seen once in 4 full
+  runs on 2026-11-25 (on the S1.5.3 branch): "1 failed, 255 passed".
+- **Expected:** `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended`
+  passes every time.
+- **Actual:** it failed once; the failure's message wasn't kept. It then
+  passed alone, in 3 runs of its file, and in 3 later full runs.
+- **Suspected (not confirmed):** the test checks PresentMon's trace
+  session exists 2 s after starting it; under the full suite's load,
+  PresentMon may take longer to start it. Not obviously linked to S1.5.3,
+  which doesn't change that path.
+- **Fix:** not known yet. When it fails again, keep the output (for
+  example `uv run pytest > suite.txt`), which shows the failing line.
 
 **B6 — The watchdog calls South of Midnight "not responding" while it runs normally**
 - **Steps:** run the run command on South of Midnight with the tests'

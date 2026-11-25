@@ -357,3 +357,27 @@ def test_read_frames_skips_a_last_row_cut_off_when_presentmon_was_killed(tmp_pat
         file.write("game.exe,1234\n")
 
     assert read_frames(csv, started=9.0, stopped=12.0) == [Frame(at_s=0.5, frame_ms=16.0)]
+
+
+# --- S1.5.3: PresentMon doesn't outlive a tester that's killed outright ---
+
+
+def test_presentmon_ends_when_its_job_closes_as_when_the_tester_dies(direct3d_game, tmp_path):
+    """S1.5.3 AC1 (the frame-time tool too: Windows closes the job when the tester dies)"""
+    import psutil
+
+    recorder = FrameTimeRecorder(direct3d_game.pid, tmp_path, time.monotonic()).__enter__()
+    try:
+        presentmon = psutil.Process(recorder._process.pid)
+        assert recorder.job is not None, "PresentMon isn't in a kill-on-close job"
+
+        recorder.job.close()
+
+        presentmon.wait(timeout=5)  # raises psutil.TimeoutExpired if it's still running
+    finally:
+        recorder.stop()
+        subprocess.run(
+            ["presentmon", "--terminate_existing_session", "--session_name", "game_smoke_tester"],
+            capture_output=True,
+            timeout=10,
+        )

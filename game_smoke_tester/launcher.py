@@ -12,13 +12,20 @@ Which processes are the game's:
 - An app ID (PC Game Pass) is started through explorer.exe, which gives no
   process ID, and the process it starts is a launch helper, not the game.
   So the game is any process with the configured exe name created at or
-  after launch (decisions 2026-11-24, launching Game Pass games).
+  after launch (decisions 2026-11-24, launching Game Pass games). Each one
+  is added to the launch's job as soon as it's found.
+
+Every launch's job has "kill on job close", and its handle is kept open in
+LaunchedGame.job until close(). If the tester is killed outright, Windows
+closes the handle and so ends the game (S1.5.3; decisions 2026-11-25,
+closing the game when the tester is killed).
 
 Windows calls go through ctypes (user32, kernel32), processes through psutil.
-Built for S1.2.2 and S1.2.3.
+Built for S1.2.2 and S1.2.3; the kill-on-close job for S1.5.3.
 """
 
 import ctypes
+import logging
 import subprocess
 import sys
 import time
@@ -43,6 +50,8 @@ WM_CLOSE = 0x0010
 PROCESS_SET_QUOTA = 0x0100
 PROCESS_TERMINATE = 0x0001
 JOB_OBJECT_BASIC_PROCESS_ID_LIST = 3
+JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 MAX_JOB_PROCESSES = 256
 
 user32 = ctypes.WinDLL("user32")
@@ -68,7 +77,12 @@ kernel32.QueryInformationJobObject.argtypes = [
     wintypes.DWORD,
     wintypes.LPVOID,
 ]
+kernel32.SetInformationJobObject.argtypes = [
+    wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
+]  # fmt: skip
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+log = logging.getLogger(__name__)
 
 # Started games outlive launch(). Python warns when a Popen object is dropped while its
 # process still runs, so keep them for the life of the program.
@@ -85,6 +99,89 @@ class JobProcessIdList(ctypes.Structure):
     ]
 
 
+class BasicLimits(ctypes.Structure):
+    """JOBOBJECT_BASIC_LIMIT_INFORMATION."""
+
+    _fields_ = [
+        ("per_process_user_time", ctypes.c_longlong),
+        ("per_job_user_time", ctypes.c_longlong),
+        ("limit_flags", wintypes.DWORD),
+        ("minimum_working_set", ctypes.c_size_t),
+        ("maximum_working_set", ctypes.c_size_t),
+        ("active_process_limit", wintypes.DWORD),
+        ("affinity", ctypes.c_size_t),
+        ("priority_class", wintypes.DWORD),
+        ("scheduling_class", wintypes.DWORD),
+    ]
+
+
+class ExtendedLimits(ctypes.Structure):
+    """JOBOBJECT_EXTENDED_LIMIT_INFORMATION; only basic.limit_flags is used."""
+
+    _fields_ = [
+        ("basic", BasicLimits),
+        ("io_counters", ctypes.c_ulonglong * 6),
+        ("process_memory_limit", ctypes.c_size_t),
+        ("job_memory_limit", ctypes.c_size_t),
+        ("peak_process_memory_used", ctypes.c_size_t),
+        ("peak_job_memory_used", ctypes.c_size_t),
+    ]
+
+
+class Job:
+    """A Windows job object whose processes end when it's closed, or when the tester dies.
+
+    Windows closes a dead process's handles, and "kill on job close" then
+    ends every process in the job (S1.5.3).
+    """
+
+    def __init__(self):
+        self.handle = kernel32.CreateJobObjectW(None, None)
+        limits = ExtendedLimits()
+        limits.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        ok = self.handle and kernel32.SetInformationJobObject(
+            self.handle,
+            JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+            ctypes.byref(limits),
+            ctypes.sizeof(limits),
+        )
+        if not ok:
+            error = ctypes.get_last_error()
+            self.close()
+            raise OSError(f"couldn't create a kill-on-close job object (error {error})")
+
+    def add(self, pid: int) -> bool:
+        """Put process pid in the job; False (with the reason logged) if Windows refuses."""
+        handle = kernel32.OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, False, pid)
+        added = bool(handle) and bool(kernel32.AssignProcessToJobObject(self.handle, handle))
+        error = ctypes.get_last_error()
+        if handle:
+            kernel32.CloseHandle(handle)
+        if not added:
+            log.warning("Couldn't add process %d to the launch's job (error %d)", pid, error)
+        return added
+
+    def pids(self) -> set[int]:
+        """IDs of the processes still running in the job."""
+        if not self.handle:
+            return set()
+        info = JobProcessIdList()
+        ok = kernel32.QueryInformationJobObject(
+            self.handle,
+            JOB_OBJECT_BASIC_PROCESS_ID_LIST,
+            ctypes.byref(info),
+            ctypes.sizeof(info),
+            None,
+        )
+        return set(info.pids[: info.listed]) if ok else set()
+
+    def close(self) -> None:
+        """Close the job, which ends any process still in it. Safe to call twice."""
+        if self.handle:
+            kernel32.CloseHandle(self.handle)
+            self.handle = None
+
+
 class LaunchError(Exception):
     """The game couldn't be started, or showed no window in time. The message says why."""
 
@@ -97,6 +194,7 @@ class LaunchedGame:
     pid: int
     hwnd: int
     started_at: float  # time.time() just before launch
+    job: Job | None = None  # kept open for the session: the game ends if the tester dies
 
 
 @dataclass(frozen=True)
@@ -112,8 +210,17 @@ def close(game: LaunchedGame, timeout_s: float = 15) -> CloseResult:
 
     Posting WM_CLOSE is the same as clicking the window's X. A game that has
     already exited (or whose process ID now belongs to a newer process) is
-    reported as already_exited, not an error.
+    reported as already_exited, not an error. The launch's job is closed
+    last, which ends anything of the game's still in it.
     """
+    try:
+        return close_game(game, timeout_s)
+    finally:
+        if game.job is not None:
+            game.job.close()
+
+
+def close_game(game: LaunchedGame, timeout_s: float) -> CloseResult:
     try:
         process = psutil.Process(game.pid)
         if process.create_time() < game.started_at - CLOCK_SLACK_S:
@@ -142,51 +249,48 @@ def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
     started_at = time.time()
     job = start(game)
     try:
-        try:
-            found = wait_for_main_window(game, job, started_at, time.monotonic() + timeout_s)
-        except BaseException:  # Ctrl+C or any error mid-launch: end what was started
-            end_processes(game_processes(game, job, started_at))
-            raise
-        if found is None:
-            processes = game_processes(game, job, started_at)
-            state = launch_state(processes)
-            end_processes(processes)
-            raise LaunchError(
-                f"{game.name}: no window from the game within {timeout_s:g} s{waited_for(game)}."
-                f" At the timeout: {state}"
-            )
-    finally:
-        if job:
-            kernel32.CloseHandle(job)
+        found = wait_for_main_window(game, job, started_at, time.monotonic() + timeout_s)
+    except BaseException:  # Ctrl+C or any error mid-launch: end what was started
+        end_processes(game_processes(game, job, started_at))
+        job.close()
+        raise
+    if found is None:
+        processes = game_processes(game, job, started_at)
+        state = launch_state(processes)
+        end_processes(processes)
+        job.close()
+        raise LaunchError(
+            f"{game.name}: no window from the game within {timeout_s:g} s{waited_for(game)}."
+            f" At the timeout: {state}"
+        )
     pid, hwnd = found
-    return LaunchedGame(name=game.name, pid=pid, hwnd=hwnd, started_at=started_at)
+    return LaunchedGame(name=game.name, pid=pid, hwnd=hwnd, started_at=started_at, job=job)
 
 
-def start(game: GameConfig) -> int | None:
-    """Start game's launch target. Returns the job handle for a command, None for an app ID."""
+def start(game: GameConfig) -> Job:
+    """Start game's launch target; returns the launch's kill-on-close job.
+
+    A command is in the job before it runs. An app ID's game is added to it
+    later, as wait_for_main_window() finds it.
+    """
+    job = Job()
     if game.app_id:
         # explorer.exe hands the launch to the shell and exits straight away.
         subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{game.app_id}"]).wait(END_WAIT_S)
-        return None
+        return job
 
     try:
         process = subprocess.Popen(game.command, creationflags=CREATE_SUSPENDED)
     except OSError as error:
+        job.close()
         raise LaunchError(
             f"{game.name}: launch target not found: {game.command[0]} ({error.strerror})"
         ) from None
     started_processes.append(process)
-    job = kernel32.CreateJobObjectW(None, None)
-    handle = kernel32.OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, False, process.pid)
-    assigned = bool(job and handle and kernel32.AssignProcessToJobObject(job, handle))
-    error_code = ctypes.get_last_error()
-    if handle:
-        kernel32.CloseHandle(handle)
-    if not assigned:
+    if not job.add(process.pid):
         process.kill()
-        if job:
-            kernel32.CloseHandle(job)
-        raise LaunchError(f"{game.name}: couldn't track the launched process (error {error_code})")
+        job.close()
+        raise LaunchError(f"{game.name}: couldn't track the launched process")
     psutil.Process(process.pid).resume()
     return job
 
@@ -225,16 +329,25 @@ def launch_state(processes: list[psutil.Process]) -> str:
 
 
 def wait_for_main_window(
-    game: GameConfig, job: int | None, started_at: float, deadline: float
+    game: GameConfig, job: Job, started_at: float, deadline: float
 ) -> tuple[int, int] | None:
     """Poll until one window has been the game's main window for WINDOW_SETTLE_S.
 
-    Returns (pid, hwnd), or None if the deadline passes first.
+    Every game process found that isn't in job yet (an app ID's game) is
+    added to it at once. Returns (pid, hwnd), or None if the deadline
+    passes first.
     """
     pick: tuple[int, int] | None = None
     picked_at = 0.0
+    added: set[int] = set()
     while time.monotonic() < deadline:
-        pids = {process.pid for process in game_processes(game, job, started_at)}
+        processes = game_processes(game, job, started_at)
+        in_job = job.pids()
+        for process in processes:
+            if process.pid not in in_job and process.pid not in added:
+                job.add(process.pid)
+                added.add(process.pid)  # tried once: a refusal is logged, not retried
+        pids = {process.pid for process in processes}
         current = largest_window(pids)
         if current != pick:
             pick, picked_at = current, time.monotonic()
@@ -244,12 +357,12 @@ def wait_for_main_window(
     return None
 
 
-def game_processes(game: GameConfig, job: int | None, started_at: float) -> list[psutil.Process]:
+def game_processes(game: GameConfig, job: Job, started_at: float) -> list[psutil.Process]:
     """The launch's processes: those in its job, plus any named game.process started since.
 
     explorer.exe is never included.
     """
-    in_job = job_pids(job) if job else set()
+    in_job = job.pids()
     wanted = (game.process or "").lower()
     found = []
     for process in psutil.process_iter(["name", "create_time"]):
@@ -260,15 +373,6 @@ def game_processes(game: GameConfig, job: int | None, started_at: float) -> list
         if process.pid in in_job or (wanted and name == wanted and started_since):
             found.append(process)
     return found
-
-
-def job_pids(job: int) -> set[int]:
-    """IDs of the processes still running in job."""
-    info = JobProcessIdList()
-    ok = kernel32.QueryInformationJobObject(
-        job, JOB_OBJECT_BASIC_PROCESS_ID_LIST, ctypes.byref(info), ctypes.sizeof(info), None
-    )
-    return set(info.pids[: info.listed]) if ok else set()
 
 
 def largest_window(pids: set[int]) -> tuple[int, int] | None:

@@ -147,6 +147,31 @@ Costs money (about $0.10-0.20 a full run).
 | 2026-11-24 | d3c78be | Not run | Ctrl+C step: pressed Ctrl+C on a `!` command in Claude Code, which ended the tester outright instead of delivering Ctrl+C, so no cleanup ran: no result line, South of Midnight left running (closed afterwards, forced). The virtual pad was gone anyway: ViGEmBus drops it when the process dies. To repeat from a real terminal (PowerShell). The killed-outright gap is S1.5.3. |
 | 2026-11-24 | cc86ee7 | Pass | Ctrl+C step, from a real PowerShell terminal (owner): Ctrl+C 13 s into play; "Ctrl+C: stopping", the game ignored the close request and was ended after 15 s (warning logged), "Stopped with Ctrl+C: game closed, controller unplugged". Run log ends with `stopped by user` (2 calls, $0.006); no game process left, no XInput controller left. |
 
+### S1.5.3 AC2 — The game closes when the tester is killed
+
+**What to check:** with South of Midnight launched by the run command,
+ending the tester from Task Manager closes the game within 5 s (and
+PresentMon with it). Free with the fake model; a real run works too.
+
+**Steps:**
+1. Close games. In PowerShell from the repo root:
+   `$env:PYTHONPATH = "."; uv run python spikes/B5-video-lag/run_fake.py`
+   (the run command with the tests' fake model: no model calls).
+2. Once the console says "Agent playing", open Task Manager → Details,
+   find the `python.exe` whose command line runs `run_fake.py` and whose
+   parent is the other `python.exe` (add the Command line column), and
+   End task.
+3. Within 5 s, `SouthOfMidnight.exe` and `presentmon.exe` are gone from
+   Details. (Intel's `PresentMonService` stays: it isn't the tester's.)
+   `spikes/S1.5.3-kill-on-close/kill_run.py` does steps 1-3 by itself,
+   killing the tester the way End task does.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | S1.5.3 branch, uncommitted | Pass (scripted) | Accepted by the owner in place of a Task Manager run (the script kills the process the same way End task does). `kill_run.py` (Claude): the tester's `python.exe` killed outright 10 s into play; 5 s later no `SouthOfMidnight.exe`, `presentmon.exe` or ffmpeg left; only the PresentMon trace session (cleared by the next run). Before PresentMon's job was added, the same check left `presentmon.exe` running. |
+
 ---
 
 ## F3.2 — Run report

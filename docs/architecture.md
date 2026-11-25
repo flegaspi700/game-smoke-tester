@@ -123,7 +123,10 @@ needed. Returns the process and window, or a reason it couldn't. A Game
 Pass app ID is started through `explorer.exe shell:AppsFolder` and the
 game found by its exe name; a command is tracked through a Windows job
 object. The main window is the largest visible one of at least 640 × 360
-owned by the game, stable for 3 s.
+owned by the game, stable for 3 s. Every launch's job has "kill on job
+close" and stays open for the session (a Game Pass game is added to it once
+found), so a tester killed outright doesn't leave the game running (S1.5.3).
+PresentMon runs in a job of its own for the same reason.
 
 ### Screen capture (F1.4)
 
