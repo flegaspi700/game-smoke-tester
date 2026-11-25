@@ -518,7 +518,7 @@ I can compare them at a glance.
 | B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
 | B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
-| B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand |
+| B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
 
 **B4 — A stand-in game sometimes shows no window within 30 s**
 - **Steps:** run the full suite (`uv run pytest`) several times. Seen once
@@ -531,9 +531,18 @@ I can compare them at a glance.
   30 s`. The launch is untagged, so it isn't B3's leftover. Nothing yet
   shows whether the game started slowly, exited early, or opened a window
   that never settled.
-- **Fix:** not known yet. Next step: make a launch timeout say what the
-  launch's processes were doing (running or exited, with exit code; any
-  windows seen), so the next occurrence shows the cause.
+- **Evidence so far (2026-11-25):** no Application Error or hang event in
+  the Windows event log for that time, and no "Captured stderr" in the
+  failure, so the stand-in game didn't die with a Python traceback. More
+  likely it was running with no window yet, or its window never stayed the
+  pick for 3 s.
+- **Diagnostics added (2026-11-25):** a launch timeout now says, before it
+  ends the launch, which of its processes were running (name and PID) or
+  that none were, and every visible window they owned (title, size,
+  minimised). For example: `At the timeout: 2 processes running (python.exe
+  12216, python.exe 14916); no visible windows`.
+- **Fix:** not known yet. When it happens again, the error message in the
+  test output gives the next lead.
 - Split from B3 on 2026-11-25 (owner's decision): different test, different
   run, and no link to the cleanup bug found.
 

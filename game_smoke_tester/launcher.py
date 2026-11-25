@@ -50,6 +50,7 @@ EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPAR
 user32.EnumWindows.argtypes = [EnumWindowsProc, wintypes.LPARAM]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
+user32.IsIconic.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
@@ -147,9 +148,12 @@ def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
             end_processes(game_processes(game, job, started_at))
             raise
         if found is None:
-            end_processes(game_processes(game, job, started_at))
+            processes = game_processes(game, job, started_at)
+            state = launch_state(processes)
+            end_processes(processes)
             raise LaunchError(
-                f"{game.name}: no window from the game within {timeout_s:g} s{waited_for(game)}"
+                f"{game.name}: no window from the game within {timeout_s:g} s{waited_for(game)}."
+                f" At the timeout: {state}"
             )
     finally:
         if job:
@@ -193,6 +197,31 @@ def waited_for(game: GameConfig) -> str:
     if game.process:
         return f" (waited for process {game.process})"
     return ""
+
+
+def launch_state(processes: list[psutil.Process]) -> str:
+    """What a launch's processes were doing, for a timeout's message (B4).
+
+    Names the processes still running and every visible window they own, so
+    a timeout shows whether the game had exited, had no window, or had a
+    window that never stayed the pick for WINDOW_SETTLE_S.
+    """
+    running = []
+    for process in processes:
+        try:
+            running.append(f"{process.name()} {process.pid}")
+        except psutil.NoSuchProcess:
+            continue
+    if not running:
+        return "no process from the launch was running"
+    pids = {process.pid for process in processes}
+    seen = [
+        f"'{window_title(hwnd)}' {width}x{height}{' (minimised)' if user32.IsIconic(hwnd) else ''}"
+        for _, hwnd, width, height in visible_windows(pids)
+    ]
+    count = f"{len(running)} process{'es' if len(running) > 1 else ''}"
+    windows = f"windows: {', '.join(seen)}" if seen else "no visible windows"
+    return f"{count} running ({', '.join(running)}); {windows}"
 
 
 def wait_for_main_window(
@@ -249,22 +278,28 @@ def largest_window(pids: set[int]) -> tuple[int, int] | None:
     """
     best: tuple[int, int] | None = None
     best_area = 0
+    for pid, hwnd, width, height in visible_windows(pids):
+        big_enough = width >= MIN_WINDOW_WIDTH and height >= MIN_WINDOW_HEIGHT
+        if big_enough and width * height > best_area:
+            best, best_area = (pid, hwnd), width * height
+    return best
+
+
+def visible_windows(pids: set[int]) -> list[tuple[int, int, int, int]]:
+    """Visible top-level windows owned by pids, as (pid, hwnd, width, height)."""
+    found = []
 
     def visit(hwnd, _):
-        nonlocal best, best_area
         owner = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
         if owner.value in pids and user32.IsWindowVisible(hwnd):
             rect = wintypes.RECT()
             user32.GetWindowRect(hwnd, ctypes.byref(rect))
-            width, height = rect.right - rect.left, rect.bottom - rect.top
-            big_enough = width >= MIN_WINDOW_WIDTH and height >= MIN_WINDOW_HEIGHT
-            if big_enough and width * height > best_area:
-                best, best_area = (owner.value, hwnd), width * height
+            found.append((owner.value, hwnd, rect.right - rect.left, rect.bottom - rect.top))
         return True
 
     user32.EnumWindows(EnumWindowsProc(visit), 0)
-    return best
+    return found
 
 
 def processes_named(name: str) -> list[psutil.Process]:
