@@ -184,7 +184,7 @@ frames presented through Direct3D and the like, so the stand-in game has
 ### Recorder (F3.1)
 
 Built (F3.1): `game_smoke_tester/recorder.py`. Records the game window
-from the same capture as the agent (30 fps), scaled to fit 1080p, to an
+from the same capture as the agent (30 fps), scaled to fit 720p (B5), to an
 H.264 MP4 through ffmpeg from `imageio-ffmpeg` (NVENC on the GPU, else
 libx264). Fragmented, so a cut-short video plays; video time is wall time
 from `Recorder.started`, which is also the run log's zero. The run log is built (F1.4,
@@ -250,6 +250,6 @@ feature is done.
 | Report | One self-contained HTML file written by Python; run-log formats for F2.1/F2.2 fixed in advance | Jinja2; a chart library; building F2.1/F2.2 first | HTML in Python strings | [2026-11-24 - Report](decisions.md#2026-11-24---report-one-html-file-written-by-python-run-log-formats-fixed-now-built-every-run) |
 | Watchdogs | Any exit before the session ends is a crash; hangs by our own `WM_NULL` ping (unanswered for 5 s), given 30 s to recover | Exit code 0 as a clean exit; `IsHungAppWindow` (wrong for South of Midnight, B6); stopping at once on a hang | A clean quit is a Fail; a little message traffic to the game's window; a game hung for good runs 35 s more | [2026-11-25 - Hangs by our own ping](decisions.md#2026-11-25---hangs-by-our-own-ping-still-30-s-to-recover), [2026-11-25 - Crashes](decisions.md#2026-11-25---crashes-any-exit-before-the-session-ends) |
 | Frame times | PresentMon console 2.6.0.0 from winget; the owner in Performance Log Users; chart the session, judge the play period | Frame arrivals from the window capture; reading the events in Python; running the tester as admin | An outside program and a group membership on the PC | [2026-11-25 - Frame times](decisions.md#2026-11-25---frame-times-presentmon-console-from-winget-with-performance-log-users), [2026-11-25 - FPS numbers](decisions.md#2026-11-25---fps-numbers-chart-the-session-judge-the-play-period) |
-| Video | H.264 MP4, 30 fps up to 1080p, from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
+| Video | H.264 MP4, 30 fps up to 720p (B5; was 1080p), from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
 | Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

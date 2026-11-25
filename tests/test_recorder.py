@@ -98,3 +98,47 @@ def test_missing_encoder_records_nothing_and_the_session_runs_on(
     assert recorder.encoder is None
     assert not isinstance(image, NoFrame)
     assert not path.exists()
+
+
+# --- B5: an encoder slower than real time: the lag is recorded, not hidden ---
+
+SLOW_ENCODER = Path(__file__).parent / "slow_encoder.py"
+
+
+def use_slow_encoder(monkeypatch, frames_per_s: float) -> None:
+    """Make the recorder pipe its frames to tests/slow_encoder.py instead of ffmpeg."""
+
+    def command(self, ffmpeg, encoder):
+        width, height = self.size
+        frame_bytes = width * height * 3 // 2  # yuv420p
+        return [sys.executable, str(SLOW_ENCODER), str(frame_bytes), str(frames_per_s)]
+
+    monkeypatch.setattr(Recorder, "_command", command)
+
+
+def test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size(
+    game, tmp_path, monkeypatch
+):
+    """B5 (the encoder takes 10 frames a second: the writer falls behind, and says so)"""
+    use_slow_encoder(monkeypatch, frames_per_s=10)
+
+    with WindowCapture(game.hwnd) as capture, Recorder(capture, tmp_path / "v.mp4") as recorder:
+        time.sleep(5)
+        lags = recorder.lags_so_far()
+
+    assert lags, "no video lag recorded"
+    [lag] = lags
+    assert 0 <= lag.at_s <= 2, lag  # behind by more than 1 s within about 1.5 s
+    assert lag.max_behind_s >= 2, lag  # 5 s at 10 of 30 frames a second: over 3 s behind
+    assert lag.duration_s > 0, lag
+
+
+def test_an_encoder_that_keeps_up_records_no_lag(game, tmp_path, monkeypatch):
+    """B5 (edge: 60 frames a second is faster than the 30 needed)"""
+    use_slow_encoder(monkeypatch, frames_per_s=60)
+
+    with WindowCapture(game.hwnd) as capture, Recorder(capture, tmp_path / "v.mp4") as recorder:
+        time.sleep(4)
+        lags = recorder.lags_so_far()
+
+    assert lags == []
