@@ -118,6 +118,31 @@ decision (screenshot, action, reason) is in the run log. Also S1.4.2 AC4
 | 2026-11-24 | a37f437 | Pass | F1.4 Done when, **South of Midnight**, run by the agent (Claude ran the command; owner watching). Outcome `played`: gameplay reached after 139 s (limit 5 min), played 185 s. 57 steps, 57 screenshots, a reason for each, no safe defaults needed. Skipped the intro (held B at "(B) to skip"), New Game, default difficulty, closed a tutorial popup; in play mostly moved (22 left-stick) and looked around (6 right-stick) with a few X/Y/RB presses. About 5.7 s a step. 57 calls, $0.187 at the cap's 2027 prices (about half at today's). Run folder `runs/20261124-145015-south-of-midnight/`. Owner's observations: skippable screens were skipped, but slowly (the intro's hold-to-skip took several tries; a 3-page tutorial popup took 9 steps, about 45 s). In play, only the first interaction worked (it guessed A, X, then Y before reading "Y Inspect"); after that it explored rooms at random and never followed the game's objective indicators. Follow-up: S1.4.6. Note: screenshots show the owner's Xbox gamertag; they stay local but are sent to Google with each call. |
 | 2026-11-24 | a37f437 | Pass | S1.4.2 AC4: `step_0004.jpg` (title screen and main menu) saved as `tests/data/local/title_screen.jpg`; `uv run --env-file .env pytest -m costs_money`: 1 passed in 4.09 s. Confirms gemini-3.8-flash accepts image input. |
 
+### S1.4.6 AC3 — The agent plays with purpose
+
+**What to check:** from South of Midnight's title screen, the agent reaches
+gameplay and plays for 3 minutes, heading for on-screen objectives and
+prompts rather than wandering. The run log shows it doing so more than
+once, and the owner judges the play purposeful. Record the cost per game.
+One real run, about $0.15 (thinking stays low).
+
+**Steps:**
+1. Close games. Run `uv run --env-file .env python -m game_smoke_tester games.toml`
+   and leave the PC alone.
+2. Open `runs/<time>/report.html` and watch the video beside the steps.
+3. In the steps (or `run_log.jsonl`), find reasons that name an objective
+   marker, waypoint or button prompt, and the notes the model kept
+   (`"note"` in step lines). More than one step should head for an
+   objective or press a prompted button.
+4. Judge the play: does it follow the game's lead, or wander? Note the
+   spend from the console's last line.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-25 | S1.4.6 branch, uncommitted | Partial | **South of Midnight** (`runs/20261125-135155/`, $0.177, 53 calls, played: gameplay after 45 s, 183 s of play). 9 of 42 play steps named an objective marker or prompt: it walked to an interaction marker on a picture frame, pressed Y on a "Y Inspect" prompt (a dialogue with a doll) and B on "B Back", and headed for a kitchen marker near the end. Notes kept: "B = skip cutscene", "Y = Inspect", "B = Back from inspect view". It also tried A, X and Y on a marker with no prompt, and spent long stretches turning the camera and walking room to room. Owner: navigation a bit faster, but it didn't reach all the markers; not purposeful. AC3 narrowed to what passed (heading for prompts and pressing them); the purposeful-play judgement moved to S1.4.7 (Phase 2), to be brainstormed. |
+
 ---
 
 ## F1.5 — One-game run command

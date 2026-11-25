@@ -3,12 +3,14 @@
 The agent loop (agent.py) calls Decider.decide() once per step with the
 latest capture (capture.py), the goal and the last few steps. The model is
 Gemini 3.8 Flash through google-genai (decisions 2026-11-24, vision model),
-asked for JSON: a screen type, a reason and one controller Action (F1.3).
+asked for JSON: a screen type, a reason, one controller Action (F1.3) and,
+when it has one, a short note worth remembering ("Y = inspect"). The Decider
+keeps the last MAX_NOTES distinct notes and sends them with every prompt.
 Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 3 failed calls in a row raise AgentError. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
 
-Built for S1.4.2.
+Built for S1.4.2; the "play" prompt and the notes for S1.4.6.
 """
 
 import io
@@ -39,6 +41,8 @@ TIMEOUT_S = 30
 MAX_OUTPUT_TOKENS = 1024
 JPEG_QUALITY = 80
 RECENT_STEPS = 5
+MAX_NOTES = 10  # S1.4.6 AC2: the newest are kept
+NOTE_MAX_CHARS = 200  # guessed: a note is a line, not an essay; keeps the prompt small
 FAILURES_FOR_AGENT_ERROR = 3
 
 SCREEN_TYPES = {"menu", "loading", "cutscene", "gameplay", "other"}
@@ -63,16 +67,22 @@ Directions: {", ".join(sorted(DIRECTIONS))}.
 duration_s is above 0 and at most 10.
 
 Also say what kind of screen this is (one of {", ".join(sorted(SCREEN_TYPES))}),
-and give a short reason for your action.
+and give a short reason for your action. If you learn something worth
+remembering for later steps (what a button does here, how to close a popup),
+add it as a short note, for example "Y = inspect". Your notes so far are sent
+with each step.
 
 Goals:
 - "reach gameplay": get from the title screen through the menus into the game
   itself, where you control the character. Accept defaults, skip or continue
   through intros and dialogue, start a new game.
-- "play": keep the game going like a curious player: keep moving, look around
-  with the camera, follow paths or objectives shown on screen, and use
-  interact or attack buttons now and then. Never open the pause menu, never
-  quit, and don't press start or back.
+- "play": play like a player following the game's lead.
+  Look first for objective markers, waypoints and button prompts on screen,
+  and head for them.
+  When an on-screen prompt shows a button, press the button the prompt shows.
+  With none in sight, keep moving, look around with the camera, follow
+  paths, and use interact or attack buttons now and then. Never open the
+  pause menu, never quit, and don't press start or back.
 """
 
 REPLY_SCHEMA = {
@@ -80,6 +90,7 @@ REPLY_SCHEMA = {
     "properties": {
         "screen_type": {"type": "string", "enum": sorted(SCREEN_TYPES)},
         "reason": {"type": "string"},
+        "note": {"type": "string"},
         "action": {
             "type": "object",
             "properties": {
@@ -127,6 +138,7 @@ class Decision:
     screen_type: str
     cost_usd: float
     problem: str | None = None
+    note: str | None = None  # something the model wants to remember (S1.4.6)
 
 
 ModelCall = Callable[[bytes, str], ModelReply]
@@ -142,13 +154,15 @@ class Decider:
     def __init__(self, call_model: ModelCall | None = None):
         self._call_model = call_model
         self._failures_in_a_row = 0
+        self.notes: list[str] = []  # oldest first, at most MAX_NOTES, no repeats
 
     def decide(self, screenshot: Image.Image, goal: str, recent: list[Step]) -> Decision:
         """The next action for screenshot. Raises AgentError on the 3rd failed call in a row."""
         if self._call_model is None:
             self._call_model = gemini_caller()
         try:
-            reply = self._call_model(jpeg_bytes(screenshot), prompt_for(goal, recent))
+            prompt = prompt_for(goal, recent, self.notes)
+            reply = self._call_model(jpeg_bytes(screenshot), prompt)
         except Exception as error:  # any failure, the SDK's timeout included
             self._failures_in_a_row += 1
             problem = f"model call failed: {error}"
@@ -162,17 +176,29 @@ class Decider:
         self._failures_in_a_row = 0
         cost = cost_usd(reply)
         try:
-            action, reason, screen_type = parse_reply(reply.text)
+            action, reason, screen_type, note = parse_reply(reply.text)
         except ValueError as error:
             problem = f"unusable reply: {error}"
             log.warning(problem)
             return Decision(SAFE_DEFAULT, "", "other", cost, problem)
-        return Decision(action, reason, screen_type, cost)
+        if note:
+            self.remember(note)
+        return Decision(action, reason, screen_type, cost, note=note)
+
+    def remember(self, note: str) -> None:
+        """Keep note as the newest; a repeat moves to the newest place; at most MAX_NOTES."""
+        if note in self.notes:
+            self.notes.remove(note)
+        self.notes.append(note)
+        del self.notes[:-MAX_NOTES]
 
 
-def prompt_for(goal: str, recent: list[Step]) -> str:
-    """The text sent with each screenshot: the goal and the last RECENT_STEPS steps."""
+def prompt_for(goal: str, recent: list[Step], notes: list[str] | None = None) -> str:
+    """The text sent with each screenshot: the goal, the notes so far and the last steps."""
     lines = [f'Goal: "{goal}".']
+    if notes:
+        lines.append("Notes you made so far, oldest first:")
+        lines.extend(f"- {note}" for note in notes)
     shown = recent[-RECENT_STEPS:]
     if shown:
         lines.append("Your last steps, oldest first:")
@@ -183,10 +209,12 @@ def prompt_for(goal: str, recent: list[Step]) -> str:
     return "\n".join(lines)
 
 
-def parse_reply(text: str) -> tuple[Action, str, str]:
-    """(action, reason, screen_type) from the model's JSON.
+def parse_reply(text: str) -> tuple[Action, str, str, str | None]:
+    """(action, reason, screen_type, note) from the model's JSON.
 
-    Raises ValueError saying what's wrong.
+    note is None if there's none, or it's blank or not text: a bad note never
+    makes a reply unusable. A long note is cut to NOTE_MAX_CHARS. Raises
+    ValueError saying what's wrong with the rest.
     """
     if not text.strip():
         raise ValueError("empty reply")
@@ -214,7 +242,9 @@ def parse_reply(text: str) -> tuple[Action, str, str]:
         check_action(action)
     except ActionError as error:
         raise ValueError(str(error)) from None
-    return action, reason, screen_type
+    note = data.get("note")
+    note = note.strip()[:NOTE_MAX_CHARS] if isinstance(note, str) and note.strip() else None
+    return action, reason, screen_type, note
 
 
 def cost_usd(reply: ModelReply) -> float:

@@ -208,18 +208,38 @@ has spent the cap, so that a run can't run up a bill.
 **Story:** As the owner, I want the agent to follow the game's objectives
 and on-screen prompts while it plays, so that a demo shows it playing like
 a player, not wandering.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to look first for objective markers, waypoints and button prompts and head for them, and to press the button an on-screen prompt shows.
-- [ ] AC2 [unit] Given earlier replies that included a note (such as "Y = inspect" or "B closes popups"), when the next step is decided, then the notes so far (up to 10, newest kept) are sent with the prompt.
-- [ ] AC3 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then the run log shows it heading for an on-screen objective or prompt more than once, and the owner judges the play purposeful; recorded with the cost per game.
+- [x] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to look first for objective markers, waypoints and button prompts and head for them, and to press the button an on-screen prompt shows.
+- [x] AC2 [unit] Given earlier replies that included a note (such as "Y = inspect" or "B closes popups"), when the next step is decided, then the notes so far (up to 10, newest kept) are sent with the prompt.
+- [x] AC3 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then the run log shows it heading for an on-screen objective or prompt more than once, and pressing the button a prompt shows; recorded with the cost per game. (Narrowed 2026-11-25, owner: the owner's judgement that the play is purposeful moved to S1.4.7.)
 
 **Notes:** From the owner's observations of the first F1.4 run
 (2026-11-24): it wandered after its first interaction and ignored the
 game's indicators. Build after F1.5. Changes the F1.4 design (a notes
 field in the reply; possibly medium thinking while playing, if the cost
 and speed allow), through its Changes list.
+
+#### S1.4.7 — Reach the game's objectives
+
+**Story:** As the owner, I want the agent to reach the objective markers
+it sees, not just head for them, so that a demo shows it playing like a
+player.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given South of Midnight from its title screen, when the agent reaches gameplay and plays for 3 minutes, then it reaches the objective markers it sees, and the owner judges the play purposeful; recorded with the cost per game.
+
+**Notes:** Phase 2 (demo-ready); not needed for Phase 1's exit. Split from
+S1.4.6 AC3 on 2026-11-25: after S1.4.6 the agent moved faster, went for
+prompts and pressed them, and kept useful notes, but didn't reach all the
+markers, and the owner didn't judge the play purposeful
+(`runs/20261125-135155/`). Needs a `/brainstorm` on how before more
+criteria and a design; ideas so far: medium thinking while playing
+(decisions 2026-11-25, play with purpose), a short plan kept across steps,
+tracking a marker until it's reached, and noticing when the same action
+isn't working (it tried A, X and Y on one marker with no prompt).
 
 #### S1.4.5 — Run log
 
@@ -603,6 +623,14 @@ I can compare them at a glance.
   exit run measures the writer's lag at no extra cost (run it beside
   `run_fake.py`'s measuring, or add the same timings), and that decides
   whether B5 is fixed before Phase 1 closes.
+- **Reproduced in a normal real run (2026-11-25, S1.4.6's AC3 run,
+  `runs/20261125-135155/`):** no widget or screenshot helper, real model,
+  real gameplay: the video is 219.9 s for a 227.8 s session, 7.9 s short.
+  So real gameplay is enough, and B5 now looks like a blocker for Phase
+  1's exit ("every claim in the report matches the video"). Next: the
+  same kind of run with the writer's lag and timings measured (as in
+  `spikes/B5-video-lag/`), to see whether ffmpeg or the conversion is the
+  bottleneck.
 - **Fix:** not known yet.
 
 **B4 — A stand-in game sometimes shows no window within 30 s**

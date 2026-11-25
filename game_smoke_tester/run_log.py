@@ -9,7 +9,8 @@ lines. The Gemini API key is replaced with "[redacted]" wherever it appears,
 before anything is written (NFR4). The watchdog (F2.1) writes issues from its
 own thread, so writing a line is locked. Design: docs/design/F1.4.md.
 
-Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1.
+Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1;
+a step's note for S1.4.6.
 """
 
 import json
@@ -65,9 +66,14 @@ class RunLog:
         cost_usd: float,
         screenshot_file: str,
         problem: str | None,
+        note: str | None = None,
     ) -> None:
-        """One agent step. at_s is seconds since the game's session started."""
+        """One agent step. at_s is seconds since the game's session started.
+
+        note, the model's note for this step (S1.4.6), is written only when given.
+        """
         fields = {k: v for k, v in vars(action).items() if v is not None}
+        extra = {"note": note} if note is not None else {}
         self._write(
             {
                 "type": "step",
@@ -78,6 +84,7 @@ class RunLog:
                 "cost_usd": cost_usd,
                 "screenshot_file": screenshot_file,
                 "problem": problem,
+                **extra,
             }
         )
 

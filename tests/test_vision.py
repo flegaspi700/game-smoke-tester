@@ -205,3 +205,85 @@ def test_real_model_returns_a_valid_action_for_a_real_title_screen():
     assert decision.screen_type in SCREEN_TYPES
     assert decision.reason
     assert decision.cost_usd > 0
+
+
+# --- S1.4.6 AC1: the "play" prompt says to head for objectives and press prompted buttons ---
+
+
+def test_play_prompt_says_to_head_for_objectives_and_press_the_prompted_button():
+    """S1.4.6 AC1 (what the model is sent for the "play" goal)"""
+    from game_smoke_tester.vision import SYSTEM_INSTRUCTION
+
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [])
+    sent = (SYSTEM_INSTRUCTION + "\n" + model.calls[0][1]).lower()
+
+    for words in ("objective markers", "waypoints", "button prompts", "head for them"):
+        assert words in sent, words
+    assert "press the button" in sent and "prompt shows" in sent
+
+
+# --- S1.4.6 AC2: notes from earlier replies (up to 10, newest kept) go with the next prompt ---
+
+
+def note_reply(note) -> ModelReply:
+    return reply({**GOOD, "note": note})
+
+
+def test_notes_from_earlier_replies_are_sent_with_the_next_prompt():
+    """S1.4.6 AC2"""
+    model = FakeModel(note_reply("Y = inspect"), note_reply("B closes popups"), reply(GOOD))
+    decider = Decider(model)
+
+    first = decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    assert first.note == "Y = inspect"
+    assert "Y = inspect" not in model.calls[0][1]  # no notes before the first reply
+    third_prompt = model.calls[2][1]
+    assert third_prompt.index("Y = inspect") < third_prompt.index("B closes popups")
+
+
+def test_only_the_newest_10_notes_are_kept_and_a_repeat_moves_to_the_newest():
+    """S1.4.6 AC2 (more than 10 notes; a note repeated)"""
+    notes = [f"note {n}" for n in range(12)] + ["note 3"]
+    model = FakeModel(*[note_reply(note) for note in notes], reply(GOOD))
+    decider = Decider(model)
+
+    for _ in range(len(notes) + 1):
+        decider.decide(SCREENSHOT, "play", [])
+
+    last_prompt = model.calls[-1][1]
+    # 12 notes keep notes 2-11; the repeated "note 3" then moves to the newest place.
+    for dropped in ("note 0", "note 1"):
+        assert f"- {dropped}\n" not in last_prompt + "\n"
+    for kept in ("note 2", "note 4", "note 11", "note 3"):
+        assert f"- {kept}" in last_prompt
+    assert last_prompt.count("- note 3") == 1
+    assert last_prompt.index("- note 11") < last_prompt.index("- note 3")
+
+
+@pytest.mark.parametrize("bad_note", ["", "   ", 42, None, ["Y"]])
+def test_a_blank_or_bad_note_is_ignored_not_an_unusable_reply(bad_note):
+    """S1.4.6 AC2 (edge: empty or wrong-typed note)"""
+    model = FakeModel(note_reply(bad_note), reply(GOOD))
+    decider = Decider(model)
+
+    first = decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    assert first.problem is None and first.note is None
+    assert "Notes" not in model.calls[1][1]
+
+
+def test_a_very_long_note_is_cut_to_200_characters():
+    """S1.4.6 AC2 (edge: the largest note the model might send)"""
+    model = FakeModel(note_reply("x" * 5000), reply(GOOD))
+    decider = Decider(model)
+
+    first = decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    assert first.note == "x" * 200
+    assert "x" * 201 not in model.calls[1][1]

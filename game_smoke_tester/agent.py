@@ -12,7 +12,7 @@ can't pause or quit. When the session ends, on_end (if given) gets the play
 period and returns fields for the result line (frame rate, F2.2).
 Design: docs/design/F1.4.md; on_end docs/design/F2.2.md.
 
-Built for S1.4.3 and S1.4.4; on_end for S2.2.1.
+Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6.
 """
 
 import logging
@@ -156,6 +156,7 @@ def run_agent(
             decision.cost_usd,
             screenshot_file,
             problem,
+            note=decision.note,
         )
 
         if goal == "reach gameplay":

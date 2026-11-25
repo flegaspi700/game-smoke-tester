@@ -6,6 +6,37 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - Play with purpose: prompt and notes, thinking stays low
+
+**Status:** Accepted
+
+**Context:** S1.4.6: in the first F1.4 run the agent wandered after its
+first interaction and ignored the game's objective markers. The story
+changes the "play" prompt and adds notes the model can carry between
+steps. The question was whether to also raise the model's thinking level
+while playing, which costs more and slows each step.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Keep thinking low; change the prompt and add notes | No change to cost or speed; the wandering may be the prompt's fault | Play may still look aimless | $0 more per run |
+| Medium thinking while playing (low for menus) | Likely more purposeful play | More output tokens per play step, fewer steps in 3 minutes | More per run, unmeasured |
+| Make the level a setting; measure both in two real runs | Decided on evidence | A setting to keep; two real runs | About $0.30-0.50 once |
+
+**Decision:** Thinking stays low on every step. The "play" prompt and the
+notes are the change; the AC3 run shows whether that's enough.
+
+**Why:** The owner's call, following the recommendation: try the cheap
+fix first.
+
+**Trade-offs accepted:** If the play still wanders, a second change (and
+cost) follows.
+
+**Revisit if:** The AC3 run, or later runs, still look aimless.
+
+---
+
 ## 2026-11-25 - Closing the game when the tester is killed: a kill-on-close job
 
 **Status:** Accepted
