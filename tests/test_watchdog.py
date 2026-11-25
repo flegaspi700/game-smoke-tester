@@ -191,3 +191,23 @@ def test_a_game_that_dies_while_hung_is_a_hang_then_a_crash(start_game, run_log)
     assert [issue["kind"] for issue in issues(run_log)] == ["hang", "crash"]
     assert hang_lines(run_log)[0]["detail"]["recovered"] is False
     assert stop.reason == "crash"
+
+
+# --- B6: Windows calling a window hung while it still answers messages isn't a hang ---
+
+
+def test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang(
+    start_game, run_log, monkeypatch
+):
+    """B6 (South of Midnight: IsHungAppWindow true while the game renders and answers)"""
+    from game_smoke_tester import watchdog
+
+    monkeypatch.setattr(watchdog.user32, "IsHungAppWindow", lambda hwnd: True)
+    game = start_game()  # responsive throughout
+    stop = StopSignal()
+
+    with Watchdog(game, run_log, stop, time.monotonic()):
+        time.sleep(7)
+
+    assert issues(run_log) == []
+    assert not stop.is_set()
