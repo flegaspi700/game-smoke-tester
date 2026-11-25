@@ -358,7 +358,7 @@ that hangs show up in the report.
 time, average FPS, 1% low and a stutter count for the play period, and the
 average is within 10% of what the Xbox Game Bar performance overlay shows
 for the same play.
-**Design:** docs/design/F2.2.md (Draft)
+**Design:** docs/design/F2.2.md (Approved 2026-11-25)
 
 #### S2.2.1 — Capture frame times
 
@@ -368,7 +368,7 @@ during the session.
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the stand-in game rendering at a known rate, when frame times are captured for 10 s, then the measured average FPS is within 5% of that rate.
-- [ ] AC2 [integration] Given the frame-time tool is missing or fails to start, when the run starts, then the run carries on and the report says "FPS not measured" and why.
+- [ ] AC2 [integration] Given the frame-time tool is missing or fails to start, when the run starts, then the run carries on and the report says "FPS not recorded" and why.
 
 #### S2.2.2 — FPS summary and frame drops
 
@@ -379,7 +379,7 @@ judge, so that I can see whether the game runs well.
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given frame times from the play period, when they're summarised, then average FPS, 1% low FPS and FPS per second match hand-computed values.
 - [ ] AC2 [unit] Given a second with FPS under the floor (default 30), when summarised, then a "frame drop" issue is recorded with its time; back-to-back seconds merge into one issue with a duration.
-- [ ] AC3 [unit] Given frames longer than 50 ms, when summarised, then each counts as a stutter, with the count and times recorded.
+- [ ] AC3 [unit] Given frames longer than 50 ms, when summarised, then each counts in the summary's stutter count, and stutters in the same second are one issue with its time and count.
 - [ ] AC4 [unit] Given no frame times, or less than 1 s of them, when summarised, then the result is "not enough data", not numbers.
 
 ### F2.3 — Freeze and black-screen watchdogs (Phase 2)

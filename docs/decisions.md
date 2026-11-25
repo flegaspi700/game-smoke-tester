@@ -6,6 +6,88 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-25 - FPS numbers: chart the session, judge the play period
+
+**Status:** Accepted
+
+**Context:** F2.2 turns frame times into the report's FPS numbers and
+warnings (S2.2.2). Loading screens and menus often run slowly, the
+Done-when check compares against the Xbox Game Bar overlay for the play
+period, and the unit tests need exact definitions.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Chart the whole session; numbers and warnings for the play period only | Chart shows loading too; no warnings from loading screens; matches Done when | Two time ranges to explain | $0 |
+| Everything over the whole session | Simplest | Loading-screen dips become frame drops | $0 |
+| Measure the play period only | No pre-gameplay data at all | Chart starts late; loading problems unseen | $0 |
+| FPS floor fixed at 30 / per-game `fps_floor` in the config | Fixed: no config change / Per game: tunable | Fixed: one floor for all / Per game: config and meta change | $0 |
+| 1% low = 1000 / 99th-percentile frame time / 1000 / mean of the slowest 1% | Percentile: simple, not skewed by one huge frame / Mean: weighs extreme frames | Percentile: ignores how bad the worst are / Mean: one hitch moves it | $0 |
+| Stutters: one issue per second / one issue per frame | Per second: a rough patch doesn't flood the list / Per frame: exactly the criterion | Per second: frames merged in the list (the summary still counts each) / Per frame: hundreds of rows | $0 |
+
+**Decision:** FPS per second for the whole session; average, 1% low,
+stutter count and the frame-drop and stutter warnings for the play period
+only. The floor is fixed at 30, one constant shared with the report. 1% low
+is 1000 / the 99th-percentile frame time by nearest rank. Stutters (frames
+over 50 ms) are each counted in the summary, and listed as one issue per
+second with their count.
+
+**Why:** The owner's call on each, following the recommendations: fewest
+false warnings, nothing new in the config, and definitions simple enough
+to check by hand.
+
+**Trade-offs accepted:** One floor for every game. The issue list groups
+stutters. 1% low says nothing about frames beyond the 99th percentile.
+
+**Revisit if:** A game needs a different floor, or the 1% low disagrees
+with the Game Bar overlay or other tools enough to confuse.
+
+---
+
+## 2026-11-25 - Frame times: PresentMon console from winget, with Performance Log Users
+
+**Status:** Accepted
+
+**Context:** F2.2 needs the time of each frame the game presents, close
+enough that the average is within 10% of the Xbox Game Bar overlay
+(F2.2 Done when) and within 5% on the stand-in game (S2.2.1 AC1).
+PresentMon isn't installed. Reading present events needs admin rights or
+membership in Performance Log Users. The tester runs unelevated and
+unattended, and the owner's account isn't in that group. AGENTS.md: the
+owner installs outside programs; the agent doesn't.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| PresentMon console (Intel, open source, MIT) | Per-present times from the same Windows events the Game Bar reads; used by FrameView and CapFrameX; CSV with QPC timestamps | An outside program to install; needs tracing permission | $0 |
+| Frame arrivals from the existing window capture | Nothing to install; no permission | Measures what Windows composites, not the game's presents; a still scene reads as 0 FPS; skewed by our own capture | $0 |
+| Read the present events directly in Python | No outside program | Same permission; much more code to parse events correctly | $0 |
+| Install: `winget install Intel.PresentMon.Console --version 2.6.0.0` / exe in a git-ignored `tools/` | winget: console only, on PATH, pinned / tools/: nothing system-wide | winget: a system install / tools/: manual download per PC | $0 |
+| Permission: join Performance Log Users / run the tester as admin / `--restart_as_admin` | Group: unelevated and unattended / Admin: no group change / Restart: per-run consent | Group: account can run performance traces / Admin: Game Pass launches from an elevated process can misbehave / Restart: a UAC prompt every run | $0 |
+
+**Decision:** PresentMon console 2.6.0.0, installed by the owner with
+`winget install Intel.PresentMon.Console --version 2.6.0.0` (console only:
+no service, no overlay). The tester finds `presentmon` on PATH. The owner's
+account joins Performance Log Users once (`net localgroup "Performance Log
+Users" <account> /add` from an admin terminal, then sign out and in). Frame
+time is `MsBetweenPresents`, with `--qpc_time_ms` timestamps on the run
+log's clock.
+
+**Why:** The only option that measures what the game presents, as the
+Game Bar does, without new Python code to parse trace events. It keeps the
+tester unelevated and unattended. The owner's call on all three.
+
+**Trade-offs accepted:** An outside program and a group membership on the
+PC. Not reproducible from `uv.lock` alone; the version is pinned here
+instead. Without either, runs carry on with "FPS not recorded".
+
+**Revisit if:** PresentMon can't see the Phase 1 game's frames, its cost
+breaks NFR3, or winget's package changes what it installs.
+
+---
+
 ## 2026-11-24 - Report: one HTML file written by Python, run-log formats fixed now, built every run
 
 **Status:** Accepted
