@@ -6,13 +6,15 @@ issues (F2.2) at the session's end, and the result line last. The
 report (F3.2) is built from it and can be checked against it. Each line is
 flushed as it's written, so a run that stops abruptly still leaves complete
 lines. The Gemini API key is replaced with "[redacted]" wherever it appears,
-before anything is written (NFR4). Design: docs/design/F1.4.md.
+before anything is written (NFR4). The watchdog (F2.1) writes issues from its
+own thread, so writing a line is locked. Design: docs/design/F1.4.md.
 
-Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2.
+Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1.
 """
 
 import json
 import os
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +31,7 @@ class RunLog:
         self.path = Path(path)
         self._file = None
         self._started = False
+        self._lock = threading.Lock()  # one line at a time: the watchdog writes from its thread
 
     def __enter__(self) -> RunLog:
         self._file = open(self.path, "w", encoding="utf-8", newline="\n")  # noqa: SIM115
@@ -99,5 +102,6 @@ class RunLog:
         secret = os.environ.get(API_KEY_VARIABLE)
         if secret:
             line = line.replace(secret, REDACTED)
-        self._file.write(line + "\n")
-        self._file.flush()
+        with self._lock:
+            self._file.write(line + "\n")
+            self._file.flush()

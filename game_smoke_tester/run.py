@@ -9,7 +9,8 @@ Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
 Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2;
-frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2.
+frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
+the crash and hang watchdog (Watchdog) for S2.1.1.
 """
 
 import argparse
@@ -32,6 +33,7 @@ from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.report import build_report
 from game_smoke_tester.run_log import REDACTED, RunLog
 from game_smoke_tester.vision import API_KEY_VARIABLE, MODEL, Decider
+from game_smoke_tester.watchdog import Watchdog
 
 EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
@@ -164,10 +166,14 @@ def run_game(
                 )
                 # Session time starts with the video, or now if there's no video.
                 started = recorder.started if recorder.started is not None else time.monotonic()
-                with FrameTimeRecorder(launched.pid, folder, started) as frame_times:
+                stop = StopSignal()  # set by the watchdog on a crash or hang
+                with (
+                    FrameTimeRecorder(launched.pid, folder, started) as frame_times,
+                    Watchdog(launched, run_log, stop, started),  # ends before the game is closed
+                ):
                     log.info("Agent playing %s", game.name)
                     outcome = run_agent(
-                        game, capture, controller, budget, run_log, StopSignal(), make_decider(),
+                        game, capture, controller, budget, run_log, stop, make_decider(),
                         started=started, result_extra=video,
                         on_end=lambda play_from_s, play_to_s: fps_fields(
                             frame_times, run_log, play_from_s, play_to_s
