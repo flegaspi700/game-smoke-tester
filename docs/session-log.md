@@ -6,6 +6,29 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — Phase 1 closed: retrospective and report
+
+**Worked on:** Phase 1 exit (exit run, end-of-phase checks), B8 logged, /report
+**Time spent:** Phase 1 in total: 14h logged (2026-11-23 to 25), plus about 1h closing it; no estimate to compare with.
+**Changed:**
+- Phase 1 exit run passed (`runs/20261125-144708/`, $0.192); NFR1-NFR5 met (NFR3: the tester costs 4.3% FPS); the threat model filled in; budget recorded ($15 a month, threshold $15; $1.25 spent); an outdated-dependency check added to the commands and the end-of-phase checks; B8 logged.
+- Phases table: Phase 1 Done 2026-11-25; Phase 2 Active from 2026-11-25. `portfolio.json`: lifecycle active, health green, Phase 2, the three risks below.
+
+**Retrospective (owner):**
+- **Went well:** the agent ran the game and walked the character around within a short time of starting the project.
+- **Didn't go well:** the character doesn't consistently interact with the objectives.
+- **Change for Phase 2:** fix the bugs, and have the character find and interact with objectives.
+
+**Risks reported:** video lags under heavy GPU load (B5, medium; flagged, CPU encoding later); the agent doesn't reach objectives, weakening the demo (S1.4.7, medium; brainstorm in Phase 2); spend rises with 3-5 games a run (low; caps and budget). No blockers or call-outs.
+
+**Stopped at:** On `docs/phase1-close` (this entry, the Phases table, `portfolio.json`, the NFR5 recheck, the outdated-dependency check and the budget threshold, uncommitted).
+**Next step:** Start Phase 2 with `/brainstorm` on S1.4.7 (how the agent finds and interacts with objectives), then `/breakdown` for Phase 2 with the open bugs (B4, B5, B7, B8) in its plan, per the retrospective.
+**Open questions:**
+- Phase 2's planned end date (for `next_milestone`).
+- A recovered hang still makes the verdict Fail. Keep, or make it a Warning?
+
+---
+
 ## 2026-11-25 — B5 partly fixed: lighter video encoding, lag reported
 
 **Worked on:** B5

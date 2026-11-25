@@ -9,7 +9,7 @@ What this project costs in money and time. Rules: the standard's `cost.md`.
 |---|---|
 | Monthly budget | $15 / month (Google AI Studio budget, set by the owner) |
 | Total budget | Not set |
-| Stop-and-decide threshold | Not set yet (owner to decide) |
+| Stop-and-decide threshold | $15 a month: the whole budget (owner, 2026-11-25) |
 | Time budget | Not set |
 
 ## Recurring costs
