@@ -267,6 +267,27 @@ the agent's previous 5 steps and its notes at that point. About $0.05.
 |---|---|---|---|
 | 2026-11-25 | S1.7.2 branch, uncommitted | Pass | South of Midnight, frames from `runs/20261125-135155/`, hint: "Objectives show as a white circle. Walk to one until a button prompt (such as Y) appears, then press that button. Don't press buttons at a circle until a prompt shows." 12 calls, $0.042. At the picture-frame circle with no prompt (steps 15-18), the model without the hint pressed X, X and Y in 3 of 4 frames (as the run did); with the hint it moved closer every time, once quoting it. With the "Y Inspect" prompt showing (step 26), both pressed Y. At the kitchen circle from a distance (step 52), both walked toward it. Owner: pass; the hint makes it approach until a prompt shows. Not shown: whether approaching brings the prompt up (the run's frames 16-18 already looked close), which is what the target and stuck rule (S1.7.3, S1.7.4) and S1.7.5's real run cover. One pass per frame; replies vary between calls. |
 
+### S1.7.5 — Reach objectives on South of Midnight (F1.7 Done when)
+
+**What to check:** S1.7.5 AC1: from the title screen, with its hint, the
+kept target and the stuck rule, the agent reaches objective markers it sees
+and uses their prompts more than once in 3 minutes of play, and the owner
+judges the play purposeful. About $0.20 and 6 minutes, hands off.
+
+**Steps:**
+1. A config with South of Midnight only and its `play_hint` (copied from
+   `games.example.toml`). Close or minimise other windows.
+2. Run `uv run --env-file .env python -m game_smoke_tester <that config>`
+   and leave the PC alone.
+3. Read the run log's targets, prompts pressed and `"stuck"` steps, and
+   watch the report's video.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-26 | 8370bb5 | Fail | `runs/20261126-114657/`, nobody touched the PC. Gameplay after 54 s, 181 s of play, 52 calls, $0.191. First marker reached and used: at 62 s it named the white circle on the kitchen wall as its target and kept it for 77 s, walking up and adjusting with no buttons pressed at the circle (the hint held), until "Y Inspect" showed at 139 s; it pressed Y, inspected, pressed B to leave. Second marker not reached: from 163 s to the end (about 70 s) its target changed about 8 times (sofa, picture frame, "the left", wall frame, counter box, table, counter) with several circles on screen, and the camera swung left and right. No stuck notice (the 3D camera kept the screen changing, a risk the design named). One marker's prompt used, not more than once: owner's verdict Fail. Video lag 3 times, up to 6.8 s (B5). |
+
 ---
 
 ## F3.2 — Run report
