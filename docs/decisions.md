@@ -6,6 +6,38 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-26 - Walking around obstacles: guidance in the play instructions
+
+**Status:** Accepted
+
+**Context:** S1.7.6. In both S1.7.5 runs Hazel walked into the kitchen
+counter on the straight line to a circle and took a while to go around
+it (`runs/20261126-121719/` 130-147 s; `runs/20261126-114657/` 90-128 s).
+The stuck rule didn't fire: the 3D camera kept the screen changing.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. A line in the play instructions: walk around something blocking the straight line to the target, on the open side, instead of pushing into it | Smallest; every game gets it; checkable offline on the saved frames | Still the model's judgement, one step at a time | $0 per step; about $0.05 to check |
+| B. Short move plans: 2-3 moves in one reply | Going around is one decision instead of several | Reply format and design change | Fewer calls per manoeuvre; half a day |
+| C. More thinking while playing | Better spatial judgement | 2-4 times the cost per play step, slower steps | More per run |
+
+**Decision:** A, checked by replaying the saved counter frames with and
+without the guidance (S1.7.6 AC2).
+
+**Why:** The owner's call, following the recommendation: the cheapest
+change aimed at what was seen, and the replay shows its effect before a
+real run.
+
+**Trade-offs accepted:** One step at a time, the model may still take a
+few steps to get around. B and C stay set aside.
+
+**Revisit if:** The replay shows no change, or later runs still lose time
+at obstacles: B next.
+
+---
+
 ## 2026-11-26 - After S1.7.5's first run: the owner's rules in the hint, and a target kept until ended
 
 **Status:** Accepted
