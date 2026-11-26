@@ -6,6 +6,29 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-25 — S1.6.4 and S1.7.2 done; F1.6 built, its real run still to do
+
+**Worked on:** S1.6.4, S1.7.2, F1.6 (S1.6.1-S1.6.3), B9
+**Time spent:** 1.8h (estimated: 16:48 to 18:38)
+**Changed:**
+- S1.6.4 (PR #42): the five Phase 2 games in `games.example.toml` (copied to `games.toml`) with their `app_id` and `process`; the example-config test now checks all five. The launcher started and closed each in 8-12 s with nothing left running and a clean captured frame (`spikes/S1.6.4-games/launch_each.py`, no model calls). Indiana Jones first opened on the second monitor; the owner moved it once. Every game shows the NVIDIA app's "Press Alt+Z" notice at start, drawn into its picture.
+- S1.7.2 (PR #43, run before F1.7's design as research): replaying saved South of Midnight frames ($0.042), the hint stopped the model pressing buttons at a circle with no prompt (3 of 4 frames without it, 0 with it) and it still pressed Y at a real prompt. Owner: pass. Whether approaching brings the prompt up is left to S1.7.3-S1.7.5.
+- F1.6 on `feature/F1.6-multi-game-runs` (3 commits, not pushed yet):
+  - S1.6.1: every game runs in turn; each result line has that game's own calls and spend (`Budget.start_game`); exit 1 if any game hit a tester error; Ctrl+C ends the run.
+  - S1.6.2: before each game, the previous game's leftovers are ended and noted (a `note` run-log line) and every input released.
+  - S1.6.3: once the run's cost cap is reached, the remaining games are skipped without launching ("skipped: cost cap", with their own folder).
+  - B9 logged: during long test runs all four XInput slots filled with the Xbox app's synthetic gamepads, so the pad couldn't be read back; the AC2 test checks the pad's own report instead.
+- `portfolio.json`: 28 of 38 stories, 5 open bugs (B4, B5, B7, B8, B9).
+
+**Stopped at:** On `feature/F1.6-multi-game-runs`: S1.6.1-S1.6.3 committed (1c78295, a0d7584, c2c9c3c) and this entry uncommitted; nothing pushed, no PR. Full suite on the branch: 281 passed (about 11 minutes now). `main` at 7d49d56. F1.6 isn't done until its manual check.
+**Next step:** F1.6's Done-when check: one real run of all five games with `uv run --env-file .env python -m game_smoke_tester games.toml` (about $1, 25-30 minutes, hands off). Check each game has its own result, a problem in one doesn't stop the others, and games 2-5 respond to the controller (B9). Record it in `docs/manual-tests.md` (F1.6), then push the branch and open F1.6's PR. Then `/design F1.7`.
+**Open questions:**
+- Hints for Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones (for S1.7.1).
+- Whether to turn off the NVIDIA app's overlay notice that appears in every game's first frames.
+- B9: does it affect real multi-game runs?
+
+---
+
 ## 2026-11-25 — S1.4.7 brainstormed; Phase 2 broken down
 
 **Worked on:** S1.4.7 (brainstorm), Phase 2 breakdown (S1.6.4, F1.7, F3.4)

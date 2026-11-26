@@ -10,7 +10,7 @@ before anything is written (NFR4). The watchdog (F2.1) writes issues from its
 own thread, so writing a line is locked. Design: docs/design/F1.4.md.
 
 Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1;
-a step's note for S1.4.6.
+a step's note for S1.4.6; note lines for S1.6.2.
 """
 
 import json
@@ -95,6 +95,10 @@ class RunLog:
     def fps(self, at_s: float, fps: int, worst_frame_ms: float | None) -> None:
         """One second's frame rate: the frames that started in it, and the longest."""
         self._write({"type": "fps", "at_s": at_s, "fps": fps, "worst_frame_ms": worst_frame_ms})
+
+    def note(self, text: str) -> None:
+        """Something the tester did that isn't a game issue, such as ending a leftover."""
+        self._write({"type": "note", "text": text})
 
     def result(self, outcome: str, calls: int, spent_usd: float, **detail) -> None:
         """The last line: how the game's session ended, the model calls made and their cost."""

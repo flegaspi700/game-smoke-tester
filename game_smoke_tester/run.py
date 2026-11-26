@@ -3,12 +3,16 @@
 `uv run --env-file .env python -m game_smoke_tester games.toml` (see
 __main__.py). Checks the config and the API key before creating anything,
 makes the run folder (runs/<time>/, with tester.log), plugs the controller in
-once for the run, and runs the first game in its own folder: launch, capture,
-agent (F1.4), always close. Every way a game ends writes its result line.
-Exit codes: 0 the run finished, 1 it couldn't start or broke, 130 Ctrl+C.
+once for the run, and runs every game in turn, each in its own folder:
+launch, capture, agent (F1.4), always close. Every way a game ends writes its
+result line, with that game's own model calls and spend; a game's crash or
+failed launch is its result, and the run moves on.
+Exit codes: 0 the run finished, 1 it couldn't start or a game hit a tester
+error, 130 Ctrl+C (which ends the run: no more games start).
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; the video (Recorder) for S3.1.1; the report for S3.2.2;
+Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3;
+the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5.
 """
@@ -28,7 +32,14 @@ from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
 from game_smoke_tester.controller import Controller, ControllerError
 from game_smoke_tester.frame_rate import FrameTimeRecorder, summarise
-from game_smoke_tester.launcher import LaunchError, close, launch
+from game_smoke_tester.launcher import (
+    LaunchedGame,
+    LaunchError,
+    close,
+    end_processes,
+    launch,
+    leftovers,
+)
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.report import build_report
 from game_smoke_tester.run_log import REDACTED, RunLog
@@ -38,6 +49,7 @@ from game_smoke_tester.watchdog import Watchdog
 EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
 VIDEO_FILE = "video.mp4"
+SKIPPED_CAP = "skipped: cost cap"
 
 log = logging.getLogger("game_smoke_tester")
 
@@ -100,16 +112,27 @@ def main(
 
 
 def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]) -> int:
-    """Plug the controller in, run the first game, and report the spend. Returns the exit code."""
+    """Plug the controller in, run every game in turn, and report the spend.
+
+    A game's own problems (a crash, not launching) are its result and the run
+    moves on. Returns the exit code: 1 if any game hit a tester error.
+    """
     log.info("Run folder: %s", run_folder)
-    if len(config.games) > 1:
-        log.warning(
-            "%d games listed: only the first runs until multi-game runs (F1.6)", len(config.games)
-        )
     budget = Budget.for_run(config)
+    outcomes: list[str] = []
+    previous: tuple[GameConfig, LaunchedGame] | None = None
     try:
         with Controller() as controller:  # once per run, before any game starts (F1.3)
-            outcome = run_game(1, config.games[0], run_folder, controller, budget, make_decider)
+            for number, game in enumerate(config.games, start=1):
+                if budget.exhausted:  # the cap covers the whole run (S1.6.3)
+                    outcomes.append(skip_game(number, game, run_folder, budget, SKIPPED_CAP))
+                    previous = None
+                    continue
+                outcome, launched = run_game(
+                    number, game, run_folder, controller, budget, make_decider, previous
+                )
+                outcomes.append(outcome)
+                previous = (game, launched) if launched is not None else None
     except ControllerError as error:
         log.error("%s", error)
         return EXIT_FAILED
@@ -123,7 +146,7 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
             budget.spent_usd,
             budget.cap_usd,
         )
-    return EXIT_FAILED if outcome == "tester error" else EXIT_OK
+    return EXIT_FAILED if "tester error" in outcomes else EXIT_OK
 
 
 def run_game(
@@ -133,25 +156,35 @@ def run_game(
     controller: Controller,
     budget: Budget,
     make_decider: Callable[[], Decider],
-) -> str:
-    """Launch, play and close one game in its own folder; returns its outcome.
+    previous: tuple[GameConfig, LaunchedGame] | None = None,
+) -> tuple[str, LaunchedGame | None]:
+    """Launch, play and close one game in its own folder; returns its outcome and launch.
 
-    However the game ends, it's closed and its result line written: Ctrl+C
-    ("stopped by user") is then re-raised; any other error is logged with its
-    traceback and returned as "tester error".
+    It starts from a clean slate (S1.6.2): anything previous (the game
+    before, and its launch) left running is ended and noted, and every
+    controller input is released. However the game ends, it's closed and its
+    result line written: Ctrl+C ("stopped by user") is then re-raised; any
+    other error is logged with its traceback and returned as "tester error".
+    The launch is None if the game didn't launch.
     """
     folder = run_folder / f"{number}-{slug(game.name)}"
     folder.mkdir()
+    budget.start_game()
     with RunLog(folder / "run_log.jsonl") as run_log:
         run_log.meta(game.name, settings(game, budget), versions())
+        if previous is not None:
+            end_leftovers(*previous, run_log)
+        controller.release_all()  # nothing held from before, whatever happened (S1.6.2)
         log.info("Launching %s", game.name)
         try:
             launched = launch(game)
         except LaunchError as error:
             outcome = f"didn't launch: {error}"
             log.warning("%s", outcome)
-            run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd)
-            return outcome
+            run_log.result(
+                outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd
+            )
+            return outcome, None
         video: dict = {}
         frame_times: FrameTimeRecorder | None = None
         try:
@@ -184,8 +217,8 @@ def run_game(
             log.warning("Ctrl+C: stopping %s", game.name)
             run_log.result(
                 outcome="stopped by user",
-                calls=budget.calls,
-                spent_usd=budget.spent_usd,
+                calls=budget.game_calls,
+                spent_usd=budget.game_spent_usd,
                 **video,
                 **fps_fields(frame_times, run_log),
             )
@@ -195,8 +228,8 @@ def run_game(
             log.exception("Tester error while running %s", game.name)
             run_log.result(
                 outcome=outcome,
-                calls=budget.calls,
-                spent_usd=budget.spent_usd,
+                calls=budget.game_calls,
+                spent_usd=budget.game_spent_usd,
                 error=f"{type(error).__name__}: {error}",
                 **video,
                 **fps_fields(frame_times, run_log),
@@ -208,7 +241,33 @@ def run_game(
                 log.warning("%s ignored the close request: ended it after 15 s", game.name)
             controller.release_all()
     log.info("%s: %s", game.name, outcome)
-    return outcome
+    return outcome, launched
+
+
+def skip_game(number: int, game: GameConfig, run_folder: Path, budget: Budget, why: str) -> str:
+    """Record game as not started: its own folder, a meta line and a result line. Returns why."""
+    folder = run_folder / f"{number}-{slug(game.name)}"
+    folder.mkdir()
+    budget.start_game()
+    with RunLog(folder / "run_log.jsonl") as run_log:
+        run_log.meta(game.name, settings(game, budget), versions())
+        run_log.result(outcome=why, calls=0, spent_usd=0.0)
+    log.warning("%s: %s (spent $%.3f of $%.2f)", game.name, why, budget.spent_usd, budget.cap_usd)
+    return why
+
+
+def end_leftovers(game: GameConfig, launched: LaunchedGame, run_log: RunLog) -> None:
+    """End whatever the previous game left running, and note it in this game's run log."""
+    found = leftovers(launched, game)
+    if launched.job is not None:
+        launched.job.close()  # its kill-on-close ends anything still in it
+    if not found:
+        return
+    names = ", ".join(f"{p.name()} {p.pid}" for p in found if p.is_running())
+    end_processes(found)
+    text = f"Ended {len(found)} process(es) left running by {game.name}: {names}"
+    log.warning("%s", text)
+    run_log.note(text)
 
 
 def write_video_lags(recorder: Recorder, run_log: RunLog) -> None:

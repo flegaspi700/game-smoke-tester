@@ -35,12 +35,18 @@ log = logging.getLogger(__name__)
 
 
 class Budget:
-    """The run's model spending: calls made and dollars spent, against a cap."""
+    """The run's model spending: calls made and dollars spent, against a cap.
+
+    The cap covers the whole run. start_game() marks where a game's own
+    spending starts, so its result line can report game_calls and
+    game_spent_usd (S1.6.1).
+    """
 
     def __init__(self, cap_usd: float):
         self.cap_usd = cap_usd
         self.calls = 0
         self.spent_usd = 0.0
+        self._game_start = (0, 0.0)  # (calls, spent_usd) when the current game started
 
     @classmethod
     def for_run(cls, run: RunConfig) -> Budget:
@@ -51,6 +57,20 @@ class Budget:
         """Count one model call and what it cost."""
         self.calls += 1
         self.spent_usd += cost_usd
+
+    def start_game(self) -> None:
+        """A new game starts: its own calls and spend count from here."""
+        self._game_start = (self.calls, self.spent_usd)
+
+    @property
+    def game_calls(self) -> int:
+        """Model calls made since the current game started."""
+        return self.calls - self._game_start[0]
+
+    @property
+    def game_spent_usd(self) -> float:
+        """Dollars spent since the current game started."""
+        return self.spent_usd - self._game_start[1]
 
     @property
     def exhausted(self) -> bool:
@@ -177,7 +197,9 @@ def run_agent(
     if on_end is not None:
         play_from_s = play_started - started if play_started is not None else None
         details.update(on_end(play_from_s, ended - started))
-    run_log.result(outcome=outcome, calls=budget.calls, spent_usd=budget.spent_usd, **details)
+    run_log.result(
+        outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd, **details
+    )
     return result
 
 

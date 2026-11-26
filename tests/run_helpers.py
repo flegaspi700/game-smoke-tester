@@ -65,3 +65,43 @@ def game_log(run_folder: Path) -> list[dict]:
     """The lines of the first game's run log in run_folder."""
     path = run_folder / "1-stand-in-game" / "run_log.jsonl"
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def write_games_config(
+    folder: Path, tag: str, games: list[tuple[str, list[str]]], cost_cap_usd: float | None = None
+) -> Path:
+    """A config with several games, each (name, extra stand-in options), all tagged with tag.
+
+    A game whose options are ["missing"] gets a command that doesn't exist.
+    """
+    path = folder / "games.toml"
+    lines = [f"cost_cap_usd = {cost_cap_usd}\n"] if cost_cap_usd is not None else []
+    for name, options in games:
+        if options == ["missing"]:
+            command = ["no_such_game.exe"]
+        else:
+            command = [sys.executable, str(STAND_IN_GAME), *options, "--tag", tag]
+        quoted = ", ".join(f"'{part}'" for part in command)
+        lines.append(
+            "[[games]]\n"
+            f'name = "{name}"\n'
+            f"command = [{quoted}]\n"
+            "play_time_min = 0.1\n"
+            "menu_timeout_min = 1\n"
+        )
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def game_logs(run_folder: Path) -> list[list[dict]]:
+    """The run-log lines of every game in run_folder, in game order."""
+    folders = sorted(
+        (f for f in run_folder.iterdir() if f.is_dir()), key=lambda f: int(f.name.split("-")[0])
+    )
+    return [
+        [
+            json.loads(line)
+            for line in (f / "run_log.jsonl").read_text(encoding="utf-8").splitlines()
+        ]
+        for f in folders
+    ]
