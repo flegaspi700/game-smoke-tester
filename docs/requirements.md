@@ -449,10 +449,10 @@ reworded; AC5 added. S1.7.3 got AC4 and AC5.
 
 **Story:** As the owner, I want to see the agent reach and use South of
 Midnight's objectives, so that the demo shows it playing like a player.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given South of Midnight from its title screen with its hint, when the agent reaches gameplay and plays for 3 minutes, then it reaches objective markers it sees and uses their prompts more than once, and the owner judges the play purposeful; recorded with the cost per game.
+- [x] AC1 [manual] Given South of Midnight from its title screen with its hint, when the agent reaches gameplay and plays for 3 minutes, then it reaches objective markers it sees and uses their prompts more than once, and the owner judges the play purposeful; recorded with the cost per game.
 
 **Notes:** S1.4.7's check, now with the hint, the kept target and the
 stuck rule.
