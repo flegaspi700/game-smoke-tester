@@ -6,6 +6,51 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-26 - The stuck rule: share of the screen changed, under 10% for 3 moves
+
+**Status:** Accepted
+
+**Context:** F1.7's design (S1.7.4). The reaching-objectives decision
+(2026-11-25) chose a "stuck" rule in the agent loop, and left how to
+define stuck to the design. In the 2026-11-26 five-game run, Silksong's
+agent pushed against a wall for about a minute, alternating stick right,
+A, X and up-right, while its stated aim changed. Measured on saved runs
+(`spikes/F1.7-frame-change/measure.py`, no model calls, $0): consecutive
+gameplay screenshots shrunk to grey 128 x 80, share of pixels whose
+brightness moved by more than 16 of 255. At Silksong's wall each move
+changed 0.1-7.7%, for 7 steps in a row, twice. Moving changed 17-65% in
+Silksong and at least 9% in the 3D games, across 184 pairs from 6
+sessions.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Same action repeated 3 times (simplest) | No image work | Misses Silksong's wall: the agent alternated actions while stuck | $0 |
+| Screen change: the last 3 moves (not waits) between gameplay screenshots each changed under 10% | Measured: fires only at Silksong's two stuck stretches, no false alarms in 184 pairs; a pure function F2.3 can reuse | Misses 3D games whose camera sways (South of Midnight's circle: 23-45% per press); a threshold that may not suit every game | $0, a few dozen prompt tokens when it fires |
+| The model reports "stuck" itself (a reply field) | Almost no code | The model already sees its last 5 steps and didn't notice for 7 steps in Silksong | A few output tokens per step |
+
+**Decision:** Screen change. Stuck when the last 3 actions in play were
+all moves (anything but a wait), each between two "gameplay"
+screenshots, and each changed under 10% of the shrunk grey screen. The
+next prompt then says the agent seems stuck, lists the 3 actions, and asks
+it to try something different or abandon its target. The notice repeats
+each step until the screen changes, and it's advice, not forced.
+
+**Why:** The owner's call, following the recommendation: it's the only
+option that catches the stuck case actually seen, and the measurement
+showed no false alarms in normal play.
+
+**Trade-offs accepted:** It doesn't catch a stuck agent in a 3D game
+whose camera keeps moving; the per-game hint (S1.7.2) and the kept target
+cover the case seen there. The threshold comes from 5 games.
+
+**Revisit if:** S1.7.5 or later runs show false "stuck" notices (for
+example while reading dialogue), or a stuck stretch the rule missed. Rerun
+the measuring spike on the new runs first.
+
+---
+
 ## 2026-11-25 - Reaching objectives: per-game hints and a "stuck" rule
 
 **Status:** Accepted
