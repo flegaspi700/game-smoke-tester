@@ -222,6 +222,27 @@ example config lists them (AC2). No model calls.
 |---|---|---|---|
 | 2026-11-25 | S1.6.4 branch, uncommitted | Pass | All five launched and closed, nothing left running; windows 1707 x 1067 at (0, 0) on the main monitor. Window after: South of Midnight 10.1 s, Silksong 8.3 s, Hi-Fi RUSH 10.8 s, Vampire Survivors 9.3 s, Indiana Jones 12.3 s. South of Midnight and Vampire Survivors ignored the close request and were ended after 15 s; the others closed when asked. Frames clean (logos, an autosave notice, a photosensitivity warning). Every game shows the NVIDIA app's "Press Alt+Z" overlay notice at start, drawn into the game's picture; it can be turned off in the NVIDIA app. AC2: `games.example.toml` lists the five games' `app_id` and `process`; `test_example_config_loads` checks them. |
 
+### F1.6 Done when — five games in one run
+
+**What to check:** one command runs the five Phase 2 games one after
+another with nobody touching the PC; each game has its own result; a
+problem in one game doesn't stop the others; games 2-5 still respond to
+the virtual controller (B9). About $1 and 25-30 minutes.
+
+**Steps:**
+1. Each game closed, `games.toml` copied from `games.example.toml`
+   (cost cap $2).
+2. Run `uv run --env-file .env python -m game_smoke_tester games.toml` and
+   leave the PC alone until it prints the report path.
+3. Check the result line and run log of each game, that its menu steps
+   went through on controller presses, and that nothing is left running.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-26 | 2b0bd50 | Pass (on games 2-5) | Not untouched throughout: at the start of game 1 the owner may have pressed Enter while working in another window, and clicked the South of Midnight window. Games 2-5 (four games, from 10:25) ran with nobody touching the PC, which meets the 3-to-5-game check; South of Midnight's results may have been affected by the input (it pressed A twice at Continue before the game loaded). Why the window needed a click is not known yet (the S1.1.1 spike found focus wasn't needed). `runs/20261126-102003/`, 22 min 49 s, 235 model calls, $0.784 of the $2 cap. All five "played" (gameplay reached, about 182 s of play each), each with its own folder, result line, video and report section. Per game (gameplay after / calls / cost / verdict): South of Midnight 69 s / 38 / $0.122 / Pass; Silksong 36 s / 44 / $0.146 / Pass; Hi-Fi RUSH 100 s / 45 / $0.148 / Warning (1 stutter); Vampire Survivors 52 s / 58 / $0.199 / Pass; Indiana Jones 48 s / 50 / $0.168 / Warning (frame drop to 22 fps for the whole session, average 24.7 fps, 130 stutters listed). Problems that didn't stop the run: a model call failed with 504 DEADLINE_EXCEEDED in South of Midnight (the agent carried on), its video fell up to 41.6 s behind (B5), and South of Midnight and Vampire Survivors ignored the close request and were ended after 15 s. B9 not seen: in games 2-5 the menus, save slots and level-up picks advanced on the agent's presses. No leftovers noted between games; nothing left running after (only the PresentMon service). Seen along the way: South of Midnight's verdict says "no issues" while its video-lag issue is listed (B8, again); Indiana Jones's issue list has 130 stutter lines; in Silksong the agent spent about a minute pushing against the right wall before turning back (F1.7's subject). |
+
 ---
 
 ## F1.7 — Reach the game's objectives
