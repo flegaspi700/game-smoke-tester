@@ -7,8 +7,11 @@ which keeps delivering them on its own thread; this keeps only the latest.
 grab() crops it to the window's content area (no title bar or borders) and
 scales it down for the model. A minimised or closed window gives a NoFrame
 with the reason instead of an error. Design: docs/design/F1.4.md.
+changed_share() measures how much of the picture changed between two frames;
+the agent's stuck rule uses it (S1.7.4, docs/design/F1.7.md).
 
-Built for S1.4.1; latest_content() and 30 frames a second for S3.1.1; edge trim for B2.
+Built for S1.4.1; latest_content() and 30 frames a second for S3.1.1; edge trim for B2;
+changed_share() for S1.7.4.
 """
 
 import contextlib
@@ -18,7 +21,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 
 import numpy
-from PIL import Image
+from PIL import Image, ImageChops
 from windows_capture import WindowsCapture
 
 DEFAULT_MAX_WIDTH = 1024
@@ -30,6 +33,11 @@ PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_
 # origin can round a pixel apart under display scaling, and a game Windows stretches for
 # scaling has its outermost pixels blended with the window frame.
 EDGE_TRIM = 2
+# changed_share() compares shrunk grey copies, which smooths out JPEG noise; a pixel
+# counts as changed when its brightness moved by more than the tolerance. Both
+# measured on saved runs (spikes/F1.7-frame-change, decisions 2026-11-26, stuck rule).
+CHANGE_SIZE = (128, 80)
+CHANGE_TOLERANCE = 16  # of 255
 
 user32 = ctypes.WinDLL("user32")
 user32.IsWindow.argtypes = [wintypes.HWND]
@@ -160,6 +168,20 @@ def content_box(hwnd: int) -> tuple[int, int, int, int]:
     finally:
         user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(previous))
     return origin.x - bounds.left, origin.y - bounds.top, client.right, client.bottom
+
+
+def changed_share(before: Image.Image, after: Image.Image) -> float:
+    """The share of the picture (0 to 1) that changed from before to after.
+
+    Both are shrunk to grey CHANGE_SIZE first, so frames of any size compare
+    without error. Identical frames, and two black ones, give 0.
+    """
+    small = [
+        image.convert("L").resize(CHANGE_SIZE, Image.Resampling.BILINEAR)
+        for image in (before, after)
+    ]
+    histogram = ImageChops.difference(*small).histogram()
+    return sum(histogram[CHANGE_TOLERANCE + 1 :]) / (CHANGE_SIZE[0] * CHANGE_SIZE[1])
 
 
 def scale_down(image: Image.Image, max_width: int) -> Image.Image:

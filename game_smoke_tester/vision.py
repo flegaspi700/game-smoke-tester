@@ -8,13 +8,15 @@ when it has one, a short note worth remembering ("Y = inspect"). The Decider
 keeps the last MAX_NOTES distinct notes and sends them with every prompt.
 While playing, the model also names the objective it's heading for (target);
 the Decider keeps it and sends it back until a reply marks it reached or
-abandoned (S1.7.3).
+abandoned (S1.7.3). When the agent loop finds its last moves barely changed
+the screen, the prompt says it seems stuck and lists them (S1.7.4).
 Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 3 failed calls in a row raise AgentError. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
 
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
-hint for S1.7.1 and the kept target for S1.7.3 (docs/design/F1.7.md).
+hint for S1.7.1, the kept target for S1.7.3 and the stuck notice for S1.7.4
+(docs/design/F1.7.md).
 """
 
 import io
@@ -171,18 +173,25 @@ class Decider:
         self.target: str | None = None  # what the agent is heading for while playing
 
     def decide(
-        self, screenshot: Image.Image, goal: str, recent: list[Step], hint: str | None = None
+        self,
+        screenshot: Image.Image,
+        goal: str,
+        recent: list[Step],
+        hint: str | None = None,
+        stuck: list[Action] | None = None,
     ) -> Decision:
         """The next action for screenshot. Raises AgentError on the 3rd failed call in a row.
 
         hint is the game's play_hint, sent only with the "play" goal (S1.7.1).
         The kept target is sent and updated only with the "play" goal (S1.7.3).
+        stuck, the moves that barely changed the screen, adds the stuck notice
+        with the "play" goal (S1.7.4).
         """
         if self._call_model is None:
             self._call_model = gemini_caller()
         target = self.target if goal == "play" else None
         try:
-            prompt = prompt_for(goal, recent, self.notes, hint, target)
+            prompt = prompt_for(goal, recent, self.notes, hint, target, stuck)
             reply = self._call_model(jpeg_bytes(screenshot), prompt)
         except Exception as error:  # any failure, the SDK's timeout included
             self._failures_in_a_row += 1
@@ -230,14 +239,22 @@ def prompt_for(
     notes: list[str] | None = None,
     hint: str | None = None,
     target: str | None = None,
+    stuck: list[Action] | None = None,
 ) -> str:
-    """The text sent with each screenshot: the goal, the game's hint (play only), the current
-    target, the notes so far and the last steps."""
+    """The text sent with each screenshot: the goal, the game's hint and the stuck notice (play
+    only), the current target, the notes so far and the last steps."""
     lines = [f'Goal: "{goal}".']
     if hint and goal == "play":
         lines.append(f"Hint for this game: {hint}")
     if target:
         lines.append(f"Current target: {target}")
+    if stuck and goal == "play":
+        moves = "; ".join(describe(action) for action in stuck)
+        lines.append(
+            f"You seem stuck: your last {len(stuck)} actions barely changed the screen: {moves}. "
+            "Try something different (another direction, the camera, another button), "
+            'or set target_status to "abandoned".'
+        )
     if notes:
         lines.append("Notes you made so far, oldest first:")
         lines.extend(f"- {note}" for note in notes)
@@ -249,6 +266,15 @@ def prompt_for(
             lines.append(f"- screen: {step.screen_type}; action: {fields}; reason: {step.reason}")
     lines.append("Choose the next action for this screenshot.")
     return "\n".join(lines)
+
+
+def describe(action: Action) -> str:
+    """An action in a few words: "press a", "hold x", "left stick right", "wait"."""
+    if action.kind == "stick":
+        return f"{action.stick} stick {action.direction}"
+    if action.kind in ("press", "hold"):
+        return f"{action.kind} {action.button}"
+    return action.kind
 
 
 def parse_reply(text: str) -> tuple[Action, str, str, str | None]:

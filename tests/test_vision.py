@@ -447,3 +447,44 @@ def test_the_model_is_told_to_name_its_target_and_mark_it_reached_or_abandoned()
     assert REPLY_SCHEMA["properties"]["target"] == {"type": "string"}
     assert REPLY_SCHEMA["properties"]["target_status"]["enum"] == ["abandoned", "reached"]
     assert "target" not in REPLY_SCHEMA["required"]
+
+
+# --- S1.7.4: the stuck notice in the "play" prompt ---
+
+STUCK = [
+    Action(kind="stick", stick="left", direction="right", duration_s=1),
+    Action(kind="press", button="a"),
+    Action(kind="hold", button="x", duration_s=0.5),
+]
+
+
+def test_the_stuck_notice_lists_the_3_actions_after_the_target():
+    """S1.7.4 AC1 (the prompt says it seems stuck and lists those 3 actions)"""
+    model = FakeModel(target_reply("the ledge"), reply(GOOD))
+    decider = Decider(model)
+    decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [], stuck=STUCK)
+
+    lines = model.calls[1][1].splitlines()
+    assert lines[1] == "Current target: the ledge"
+    assert lines[2] == (
+        "You seem stuck: your last 3 actions barely changed the screen: "
+        "left stick right; press a; hold x. Try something different (another direction, "
+        'the camera, another button), or set target_status to "abandoned".'
+    )
+
+
+def test_no_stuck_actions_adds_nothing_about_being_stuck():
+    """S1.7.4 AC2"""
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [], stuck=None)
+
+    assert model.calls[0][1] == 'Goal: "play".\nChoose the next action for this screenshot.'
+
+
+def test_the_stuck_notice_is_never_sent_while_reaching_gameplay():
+    """S1.7.4 AC3"""
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "reach gameplay", [], stuck=STUCK)
+
+    assert "stuck" not in model.calls[0][1]

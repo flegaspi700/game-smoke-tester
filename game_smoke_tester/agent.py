@@ -8,13 +8,16 @@ the window, saves the screenshot, asks the Decider (vision.py) for an
 action, logs the step and performs the action. The goal is "reach
 gameplay" until the model reports gameplay twice in a row, then "play" for
 the game's play time. Start and Back are refused while playing so the agent
-can't pause or quit. When the session ends, on_end (if given) gets the play
+can't pause or quit. While playing, when the last 3 moves each barely changed
+the screen (capture.changed_share), the next prompt says the agent seems stuck
+(S1.7.4). When the session ends, on_end (if given) gets the play
 period and returns fields for the result line (frame rate, F2.2).
-Design: docs/design/F1.4.md; on_end docs/design/F2.2.md.
+Design: docs/design/F1.4.md; on_end docs/design/F2.2.md; hint, target and
+stuck docs/design/F1.7.md.
 
 Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
 the game's play hint passed to the Decider for S1.7.1; the step's target for
-S1.7.3.
+S1.7.3; the stuck rule for S1.7.4.
 """
 
 import logging
@@ -23,7 +26,9 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from game_smoke_tester.capture import NoFrame, WindowCapture
+from PIL import Image
+
+from game_smoke_tester.capture import NoFrame, WindowCapture, changed_share
 from game_smoke_tester.config import GameConfig, RunConfig
 from game_smoke_tester.controller import Action, Controller
 from game_smoke_tester.run_log import RunLog
@@ -32,6 +37,10 @@ from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decider, Step
 GAMEPLAY_READINGS_NEEDED = 2
 REFUSED_WHILE_PLAYING = {"start", "back"}
 SCREENSHOT_QUALITY = 80
+STUCK_STEPS = 3  # S1.7.4 AC1
+# Measured on saved runs: a stuck agent changed 0.1-7.7% of the screen per move,
+# moving changed 9% or more (decisions 2026-11-26, the stuck rule).
+STUCK_CHANGE_BELOW = 0.10
 
 log = logging.getLogger(__name__)
 
@@ -133,6 +142,9 @@ def run_agent(
     recent: list[Step] = []
     step_number = 0
     error: str | None = None
+    previous_frame: Image.Image | None = None
+    previous_move: Action | None = None  # the last action, if it counts toward being stuck
+    still_moves: list[Action] = []  # moves in a row that barely changed the screen
 
     while True:
         elapsed = clock() - started
@@ -153,13 +165,16 @@ def run_agent(
         if isinstance(frame, NoFrame):
             run_log.step(elapsed, "other", SAFE_DEFAULT, "", 0.0, None, f"no frame: {frame.reason}")
             controller.perform(SAFE_DEFAULT)
+            previous_frame, previous_move, still_moves = None, None, []
             continue
 
         step_number += 1
         screenshot_file = f"step_{step_number:04}.jpg"
         frame.save(run_log.path.parent / screenshot_file, quality=SCREENSHOT_QUALITY)
+        still_moves = still_moves_after(still_moves, previous_frame, previous_move, frame)
+        stuck = still_moves[-STUCK_STEPS:] if len(still_moves) >= STUCK_STEPS else None
         try:
-            decision = decider.decide(frame, goal, recent, hint=game.play_hint)
+            decision = decider.decide(frame, goal, recent, hint=game.play_hint, stuck=stuck)
         except AgentError as failure:
             outcome, error = "agent error", str(failure)
             break
@@ -180,7 +195,10 @@ def run_agent(
             problem,
             note=decision.note,
             target=decision.target,
+            stuck=stuck is not None,
         )
+        counts = goal == "play" and decision.screen_type == "gameplay" and action.kind != "wait"
+        previous_frame, previous_move = frame, (action if counts else None)
 
         if goal == "reach gameplay":
             gameplay_readings = gameplay_readings + 1 if decision.screen_type == "gameplay" else 0
@@ -204,6 +222,22 @@ def run_agent(
         outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd, **details
     )
     return result
+
+
+def still_moves_after(
+    moves: list[Action], before: Image.Image | None, move: Action | None, after: Image.Image
+) -> list[Action]:
+    """The run of moves that barely changed the screen, once the after screenshot is in.
+
+    move is the action taken at the before screenshot, or None if it doesn't
+    count (not playing, not gameplay, a wait). It joins the run when it
+    changed under STUCK_CHANGE_BELOW of the screen; otherwise the run starts
+    over. The after screenshot's type isn't known yet: so small a change from
+    a gameplay screenshot counts as still gameplay.
+    """
+    if before is None or move is None or changed_share(before, after) >= STUCK_CHANGE_BELOW:
+        return []
+    return [*moves, move]
 
 
 def is_refused_while_playing(action: Action) -> bool:

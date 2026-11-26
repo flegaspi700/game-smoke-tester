@@ -424,14 +424,14 @@ halfway.
 **Story:** As the owner, I want the agent to notice when it's repeating
 itself without effect, so that it tries something else instead of getting
 stuck.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given 3 steps in play with any action but a wait, each followed by a gameplay screenshot that changed under 10% of the screen, when the next step is decided, then the prompt says it seems stuck and lists those 3 actions.
-- [ ] AC2 [unit] Given steps in play where the screen changes, when the next step is decided, then nothing about being stuck is added.
-- [ ] AC3 [unit] Given steps while reaching gameplay (menus, loading), when the next step is decided, then the stuck check doesn't apply.
-- [ ] AC4 [unit] Given two identical screenshots, or two black frames, when the change is measured, then it's 0 without an error; given a black frame after a lit one, then it's large.
-- [ ] AC5 [unit] Given a step whose prompt had the stuck notice, when it's logged, then its run-log line has "stuck": true.
+- [x] AC1 [integration] Given 3 steps in play with any action but a wait, each followed by a gameplay screenshot that changed under 10% of the screen, when the next step is decided, then the prompt says it seems stuck and lists those 3 actions.
+- [x] AC2 [unit] Given steps in play where the screen changes, when the next step is decided, then nothing about being stuck is added.
+- [x] AC3 [unit] Given steps while reaching gameplay (menus, loading), when the next step is decided, then the stuck check doesn't apply.
+- [x] AC4 [unit] Given two identical screenshots, or two black frames, when the change is measured, then it's 0 without an error; given a black frame after a lit one, then it's large.
+- [x] AC5 [unit] Given a step whose prompt had the stuck notice, when it's logged, then its run-log line has "stuck": true.
 
 **Notes:** Criteria changed 2026-11-26 in F1.7's design (owner): AC1 counts
 any action but a wait, not only presses, and drops "at the same target"

@@ -149,7 +149,10 @@ becomes a 1 s wait), and has the controller perform the action. Two
 gameplay readings in a row switch the goal from reaching gameplay to
 playing; Start and Back are refused while playing. Tracks the menu
 timeout, the play time and the cost cap, and stops when a watchdog sets the
-stop signal.
+stop signal. While playing (F1.7), the prompt also carries the game's
+`play_hint`, the target the model named and keeps until it's reached or
+abandoned, and a "seems stuck" notice when the last 3 moves each changed
+under 10% of the screen.
 
 ### Controller (F1.3)
 
@@ -232,10 +235,11 @@ feature is done.
   anything is pressed. The run holds `with Controller() as pad:` for the
   whole run; `ControllerError` if it can't plug in. Names and rules:
   `docs/design/F1.3.md`.
-- **Agent loop ↔ Vision model:** `Decider.decide(screenshot, goal, recent)
-  -> Decision(action, reason, screen_type, cost_usd, problem)`; 3 failed
-  calls in a row raise `AgentError`. Model, prompt and reply schema:
-  `docs/design/F1.4.md`.
+- **Agent loop ↔ Vision model:** `Decider.decide(screenshot, goal, recent,
+  hint=None, stuck=None) -> Decision(action, reason, screen_type, cost_usd,
+  problem, note, target)`; 3 failed calls in a row raise `AgentError`.
+  Model, prompt and reply schema: `docs/design/F1.4.md`; hint, target and
+  stuck notice: `docs/design/F1.7.md`.
 - **Run command → Agent loop:** `run_agent(game, capture, controller,
   budget, run_log, stop, decider) -> AgentResult(outcome,
   reached_gameplay_after_s, played_s)`; it writes the step lines and the

@@ -17,7 +17,7 @@ from game_smoke_tester.capture import NoFrame
 from game_smoke_tester.config import GameConfig, load_config
 from game_smoke_tester.controller import Action
 from game_smoke_tester.run_log import RunLog
-from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decision
+from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decider, Decision, ModelReply
 
 STEP_S = 3  # each fake action takes this long on the fake clock
 GAME = GameConfig(
@@ -71,10 +71,12 @@ class FakeGame:
         self.cost = cost
         self.goals: list[str] = []
         self.hints: list[str | None] = []
+        self.stucks: list[list[Action] | None] = []
 
-    def decide(self, screenshot, goal, recent, hint=None) -> Decision:
+    def decide(self, screenshot, goal, recent, hint=None, stuck=None) -> Decision:
         self.goals.append(goal)
         self.hints.append(hint)
+        self.stucks.append(stuck)
         screen = self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
         action = self.actions.pop(0) if self.actions else self.action
         return Decision(action, f"saw {screen}", screen, self.cost)
@@ -383,3 +385,99 @@ def test_a_steps_target_is_written_in_its_step_line(tmp_path, clock):
     steps = [line for line in lines if line["type"] == "step"]
     assert steps[2]["target"] == "the door"
     assert "target" not in steps[1] and "target" not in steps[3]
+
+
+# --- S1.7.4: noticing when stuck ---
+
+RIGHT = Action(kind="stick", stick="left", direction="right", duration_s=1)
+STILL = Image.new("RGB", (128, 80), (70, 90, 60))
+
+
+class SameScreenModel:
+    """A fake model behind the real Decider: always gameplay, always pushing right."""
+
+    def __init__(self):
+        self.prompts: list[str] = []
+
+    def __call__(self, image: bytes, prompt: str) -> ModelReply:
+        self.prompts.append(prompt)
+        payload = {
+            "screen_type": "gameplay",
+            "reason": "push right",
+            "action": {"kind": "stick", "stick": "left", "direction": "right", "duration_s": 1},
+        }
+        return ModelReply(json.dumps(payload), 1000, 50)
+
+
+def stuck_steps(lines) -> list[int]:
+    return [n for n, line in enumerate(steps_of(lines), start=1) if line.get("stuck")]
+
+
+def steps_of(lines) -> list[dict]:
+    return [line for line in lines if line["type"] == "step"]
+
+
+def test_three_moves_that_barely_change_the_screen_make_the_next_prompt_say_stuck(tmp_path, clock):
+    """S1.7.4 AC1 [integration] (agent loop, real Decider and run log, a picture that never
+    changes); S1.7.4 AC5 (the step line says "stuck": true)"""
+    model = SameScreenModel()
+
+    _, lines = run(tmp_path, Decider(model), clock, capture=FakeCapture([STILL] * 30))
+
+    # Steps 1-2 reach gameplay; play steps 3, 4 and 5 push right into a still picture,
+    # so step 6 (the 4th play step) is the first sent with the notice, and it repeats.
+    assert all("seem stuck" not in prompt for prompt in model.prompts[:5])
+    assert "left stick right; left stick right; left stick right" in model.prompts[5]
+    assert stuck_steps(lines)[:3] == [6, 7, 8]
+
+
+def alternating_frames(count: int) -> list[Image.Image]:
+    dark, light = Image.new("RGB", (128, 80), (20, 20, 20)), Image.new("RGB", (128, 80), (230,) * 3)
+    return [dark if n % 2 else light for n in range(count)]
+
+
+def test_moves_that_change_the_screen_are_never_stuck(tmp_path, clock):
+    """S1.7.4 AC2"""
+    game = FakeGame(["gameplay"], action=RIGHT)
+
+    _, lines = run(tmp_path, game, clock, capture=FakeCapture(alternating_frames(40)))
+
+    assert len(game.stucks) > 10 and set(map(bool, game.stucks)) == {False}
+    assert stuck_steps(lines) == []
+
+
+def test_the_stuck_check_does_not_apply_while_reaching_gameplay(tmp_path, clock):
+    """S1.7.4 AC3 (menus and loading: pressing A at a still screen for the whole menu timeout)"""
+    game = FakeGame(["menu"])
+
+    run(tmp_path, game, clock, capture=FakeCapture([STILL] * 60))
+
+    assert len(game.stucks) > 10 and set(map(bool, game.stucks)) == {False}
+
+
+def test_waiting_at_a_still_screen_is_not_stuck(tmp_path, clock):
+    """S1.7.4 AC1 (any action but a wait)"""
+    game = FakeGame(["gameplay"], action=Action(kind="wait", duration_s=1))
+
+    run(tmp_path, game, clock, capture=FakeCapture([STILL] * 40))
+
+    assert set(map(bool, game.stucks)) == {False}
+
+
+def test_the_stuck_notice_lists_the_last_3_moves_and_a_missing_frame_starts_over(tmp_path, clock):
+    """S1.7.4 AC1 (the 3 actions listed, newest last; edge: no frame breaks the run)"""
+    presses = [Action(kind="press", button=b) for b in "aabxyab"]
+    frames = [STILL] * 6 + [NoFrame("minimised")] + [STILL] * 20
+    game = FakeGame(["gameplay"], actions=presses, action=RIGHT)
+
+    run(tmp_path, game, clock, capture=FakeCapture(frames))
+
+    # Calls 1-2 reach gameplay (a, a). In play: b, x, y into a still picture, so call 6
+    # is stuck on them. Then no frame: the run starts over with a (call 6's), b, right...
+    buttons = lambda stuck: [a.button or a.direction for a in stuck] if stuck else None  # noqa: E731
+    assert [buttons(s) for s in game.stucks[:10]] == [
+        None, None, None, None, None,
+        ["b", "x", "y"],
+        None, None, None,
+        ["b", "right", "right"],
+    ]  # fmt: skip
