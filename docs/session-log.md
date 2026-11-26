@@ -6,6 +6,34 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-26 — F1.6 and F1.7 done; S1.7.6 started
+
+**Worked on:** F1.6 (Done-when run), F1.7 (design, S1.7.1, S1.7.3, S1.7.4, S1.7.5), S1.7.6
+**Time spent:** 2.5h (estimated: about 10:10 to 12:40)
+**Changed:**
+- F1.6 (PR #44, merged): the five-game run passed on games 2-5 (the owner touched the PC at the start of game 1): $0.784, 22 min 49 s, all five played, B9 not seen. Recorded in `docs/manual-tests.md`.
+- F1.7 design (PR #45, merged): hint, kept target, stuck rule. The 10% threshold was measured on saved runs (`spikes/F1.7-frame-change/`, $0). S1.7.3 and S1.7.4 criteria changed (owner); decision logged.
+- F1.7 (PR #46, merged):
+  - S1.7.1: `play_hint` in `games.toml`, sent while playing.
+  - S1.7.3: `target` and `target_status`, kept until reached or abandoned. AC6, added after the first S1.7.5 run: a new target is ignored while one is kept.
+  - S1.7.4: stuck notice after 3 moves that each changed under 10% of the screen (`capture.changed_share`).
+  - S1.7.5: first run failed (one marker, then switching between circles; $0.191). The owner's rules went into South of Midnight's hint (pick the circle seen first, then nearest, then leftmost; get really close). Second run passed: two markers used ($0.176).
+  - Decisions logged; F1.2, F1.4 and F1.7 design Changes lines; `docs/architecture.md` interface.
+- S1.7.6 (owner's suggestion: Hazel walked into the kitchen counter): story added to F1.7, built before F3.3. Decision: option A. AC1 done: the play instructions say to walk around what blocks the way. `spikes/S1.7.6-replay/replay.py` written for AC2, not run.
+- Remote branches for F1.6 and F1.7 deleted (owner asked).
+- `portfolio.json`: 32 of 39 stories, 5 open bugs.
+
+**Stopped at:** On `feature/S1.7.6-walk-around-obstacles` at 07a2d54 (AC1 committed; not pushed, no PR). S1.7.6 is In progress: AC2 (the paid replay) not run. The full suite was last run on 85e9b31 (331 passed); S1.7.6's vision tests pass (60), but the full suite hasn't run on this branch. `main` at eced70d.
+**Next step:** With the owner's go-ahead, run `$env:PYTHONPATH = "."; uv run --env-file .env python spikes/S1.7.6-replay/replay.py` (12 calls, about $0.05, no game needed). The owner judges `runs/s176/replay.md`: with the guidance, does it go around the counter (second run's steps 29-31) while staying at circles above the counter (first run's 20 and 24)? Record AC2 in `docs/manual-tests.md` (F1.7), run the full suite, mark S1.7.6 Done, then push and open the PR. Then `/story F3.3`.
+**Open questions:**
+- Go-ahead for the S1.7.6 replay (about $0.05).
+- `portfolio.json` risk "The agent doesn't reach objectives": lower, close, or keep until the other games have hints? (Needs `/report`.)
+- Hints for Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones. The owner's own `games.toml` has no `play_hint` yet: copy South of Midnight's from `games.example.toml`.
+- Does South of Midnight need to be the front window to take input? (The owner clicked it at the start of the F1.6 run.)
+- Still open from before: turn off the NVIDIA overlay notice before demo recordings? The monthly budget for `docs/budget.md`.
+
+---
+
 ## 2026-11-25 — S1.6.4 and S1.7.2 done; F1.6 built, its real run still to do
 
 **Worked on:** S1.6.4, S1.7.2, F1.6 (S1.6.1-S1.6.3), B9
