@@ -410,14 +410,14 @@ spike and a recorded result, nothing added to the app.
 **Story:** As the owner, I want the agent to keep heading for the same
 objective until it reaches it or gives up, so that it doesn't wander off
 halfway.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a reply in play that names a target, when the next step is decided, then the prompt says "Current target:" with it.
-- [ ] AC2 [unit] Given a reply that marks the target reached or abandoned, when the next step is decided, then no target is sent.
-- [ ] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
-- [ ] AC4 [unit] Given a kept target and a reply that names none, when the next step is decided, then the kept target is still sent.
-- [ ] AC5 [unit] Given a play step sent with a target, when it's logged, then its run-log line has "target".
+- [x] AC1 [unit] Given a reply in play that names a target, when the next step is decided, then the prompt says "Current target:" with it.
+- [x] AC2 [unit] Given a reply that marks the target reached or abandoned, when the next step is decided, then no target is sent.
+- [x] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
+- [x] AC4 [unit] Given a kept target and a reply that names none, when the next step is decided, then the kept target is still sent.
+- [x] AC5 [unit] Given a play step sent with a target, when it's logged, then its run-log line has "target".
 
 #### S1.7.4 — Notice when stuck
 

@@ -364,3 +364,22 @@ def test_the_games_play_hint_is_passed_to_every_decision(tmp_path, clock):
     run(tmp_path, decider, clock, game=game)
 
     assert decider.hints and set(decider.hints) == {"Head for white circles."}
+
+
+# --- S1.7.3 AC5: the target sent with a step is written in its step line ---
+
+
+def test_a_steps_target_is_written_in_its_step_line(tmp_path, clock):
+    """S1.7.3 AC5"""
+
+    class TargetingGame(FakeGame):
+        def decide(self, screenshot, goal, recent, **context) -> Decision:
+            decision = super().decide(screenshot, goal, recent, **context)
+            target = "the door" if len(self.goals) == 3 else None
+            return dataclasses.replace(decision, target=target)
+
+    _, lines = run(tmp_path, TargetingGame(["gameplay"]), clock)
+
+    steps = [line for line in lines if line["type"] == "step"]
+    assert steps[2]["target"] == "the door"
+    assert "target" not in steps[1] and "target" not in steps[3]

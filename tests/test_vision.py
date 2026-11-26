@@ -318,3 +318,132 @@ def test_no_hint_leaves_the_play_prompt_unchanged():
     Decider(model).decide(SCREENSHOT, "play", [], hint=None)
 
     assert model.calls[0][1] == 'Goal: "play".\nChoose the next action for this screenshot.'
+
+
+# --- S1.7.3: a target kept across steps while playing ---
+
+
+def target_reply(target=None, status=None) -> ModelReply:
+    payload = dict(GOOD)
+    if target is not None:
+        payload["target"] = target
+    if status is not None:
+        payload["target_status"] = status
+    return reply(payload)
+
+
+def play_prompts(*replies) -> tuple[list[str], list]:
+    """The prompts sent for len(replies) + 1 play steps, and the decisions."""
+    model = FakeModel(*replies, reply(GOOD))
+    decider = Decider(model)
+    decisions = [decider.decide(SCREENSHOT, "play", []) for _ in range(len(replies) + 1)]
+    return [prompt for _, prompt in model.calls], decisions
+
+
+def test_a_named_target_is_sent_with_the_next_prompt():
+    """S1.7.3 AC1"""
+    prompts, decisions = play_prompts(target_reply("white circle on the counter"))
+
+    assert "Current target" not in prompts[0]
+    assert "Current target: white circle on the counter" in prompts[1].splitlines()
+    assert decisions[0].target is None
+    assert decisions[1].target == "white circle on the counter"
+
+
+def test_the_target_line_comes_after_the_hint():
+    """S1.7.3 AC1 (prompt order: goal, hint, target; design F1.7)"""
+    model = FakeModel(target_reply("the door"), reply(GOOD))
+    decider = Decider(model)
+    decider.decide(SCREENSHOT, "play", [], hint="Head for doors.")
+    decider.decide(SCREENSHOT, "play", [], hint="Head for doors.")
+
+    lines = model.calls[1][1].splitlines()
+    assert lines[:3] == [
+        'Goal: "play".',
+        "Hint for this game: Head for doors.",
+        "Current target: the door",
+    ]
+
+
+@pytest.mark.parametrize("status", ["reached", "abandoned"])
+def test_a_target_marked_reached_or_abandoned_is_not_sent_again(status):
+    """S1.7.3 AC2"""
+    prompts, decisions = play_prompts(target_reply("the door"), target_reply(status=status))
+
+    assert "Current target: the door" in prompts[1]
+    assert "Current target" not in prompts[2]
+    assert decisions[2].target is None
+
+
+def test_a_target_named_in_the_reply_that_ends_one_is_ignored():
+    """S1.7.3 AC2 (edge: reached and a new target in one reply; design F1.7)"""
+    prompts, _ = play_prompts(target_reply("the door"), target_reply("the stairs", "reached"))
+
+    assert "Current target: the door" in prompts[1]
+    assert "Current target" not in prompts[2]
+
+
+@pytest.mark.parametrize("bad_target", ["", "   ", 42, None, ["door"]])
+def test_a_blank_or_bad_target_is_ignored(bad_target):
+    """S1.7.3 AC3 (blank or not text: the reply is still usable and the kept target stays)"""
+    prompts, decisions = play_prompts(
+        target_reply("the door"), reply({**GOOD, "target": bad_target})
+    )
+
+    assert decisions[1].problem is None
+    assert "Current target: the door" in prompts[2]
+
+
+def test_a_very_long_target_is_cut_to_200_characters():
+    """S1.7.3 AC3 (the largest target the model might send)"""
+    prompts, decisions = play_prompts(target_reply("y" * 5000))
+
+    assert decisions[1].target == "y" * 200
+    assert "y" * 201 not in prompts[1]
+
+
+def test_a_reply_with_no_target_keeps_the_current_one():
+    """S1.7.3 AC4"""
+    prompts, _ = play_prompts(target_reply("the door"), reply(GOOD), reply(GOOD))
+
+    assert "Current target: the door" in prompts[2]
+    assert "Current target: the door" in prompts[3]
+
+
+@pytest.mark.parametrize("status", ["done", 5, ""])
+def test_an_unknown_target_status_is_ignored(status):
+    """S1.7.3 AC2 (edge: only "reached" or "abandoned" end a target)"""
+    prompts, _ = play_prompts(target_reply("the door"), target_reply(status=status))
+
+    assert "Current target: the door" in prompts[2]
+
+
+def test_a_failed_or_unusable_reply_keeps_the_current_target():
+    """S1.7.3 AC4 (edge: a step that didn't get a usable reply)"""
+    prompts, _ = play_prompts(target_reply("the door"), RuntimeError("timeout"), reply("not json"))
+
+    assert "Current target: the door" in prompts[3]
+
+
+def test_targets_are_not_kept_or_sent_while_reaching_gameplay():
+    """S1.7.3 AC1 (targets are for play only; design F1.7)"""
+    model = FakeModel(target_reply("Continue button"), reply(GOOD), reply(GOOD))
+    decider = Decider(model)
+
+    decider.decide(SCREENSHOT, "reach gameplay", [])
+    second = decider.decide(SCREENSHOT, "reach gameplay", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    assert second.target is None
+    assert all("Current target" not in prompt for _, prompt in model.calls)
+
+
+def test_the_model_is_told_to_name_its_target_and_mark_it_reached_or_abandoned():
+    """S1.7.3 AC1-AC2 (the instruction and reply schema the model gets)"""
+    from game_smoke_tester.vision import REPLY_SCHEMA, SYSTEM_INSTRUCTION
+
+    assert "target" in SYSTEM_INSTRUCTION
+    assert '"reached"' in SYSTEM_INSTRUCTION and '"abandoned"' in SYSTEM_INSTRUCTION
+    assert REPLY_SCHEMA["properties"]["target"] == {"type": "string"}
+    assert REPLY_SCHEMA["properties"]["target_status"]["enum"] == ["abandoned", "reached"]
+    assert "target" not in REPLY_SCHEMA["required"]
