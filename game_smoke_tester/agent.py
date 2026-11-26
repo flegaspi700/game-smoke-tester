@@ -12,7 +12,8 @@ can't pause or quit. When the session ends, on_end (if given) gets the play
 period and returns fields for the result line (frame rate, F2.2).
 Design: docs/design/F1.4.md; on_end docs/design/F2.2.md.
 
-Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6.
+Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
+the game's play hint passed to the Decider for S1.7.1.
 """
 
 import logging
@@ -157,7 +158,7 @@ def run_agent(
         screenshot_file = f"step_{step_number:04}.jpg"
         frame.save(run_log.path.parent / screenshot_file, quality=SCREENSHOT_QUALITY)
         try:
-            decision = decider.decide(frame, goal, recent)
+            decision = decider.decide(frame, goal, recent, hint=game.play_hint)
         except AgentError as failure:
             outcome, error = "agent error", str(failure)
             break

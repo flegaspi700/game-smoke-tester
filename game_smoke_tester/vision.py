@@ -10,7 +10,8 @@ Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 3 failed calls in a row raise AgentError. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
 
-Built for S1.4.2; the "play" prompt and the notes for S1.4.6.
+Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
+hint for S1.7.1 (docs/design/F1.7.md).
 """
 
 import io
@@ -156,12 +157,17 @@ class Decider:
         self._failures_in_a_row = 0
         self.notes: list[str] = []  # oldest first, at most MAX_NOTES, no repeats
 
-    def decide(self, screenshot: Image.Image, goal: str, recent: list[Step]) -> Decision:
-        """The next action for screenshot. Raises AgentError on the 3rd failed call in a row."""
+    def decide(
+        self, screenshot: Image.Image, goal: str, recent: list[Step], hint: str | None = None
+    ) -> Decision:
+        """The next action for screenshot. Raises AgentError on the 3rd failed call in a row.
+
+        hint is the game's play_hint, sent only with the "play" goal (S1.7.1).
+        """
         if self._call_model is None:
             self._call_model = gemini_caller()
         try:
-            prompt = prompt_for(goal, recent, self.notes)
+            prompt = prompt_for(goal, recent, self.notes, hint)
             reply = self._call_model(jpeg_bytes(screenshot), prompt)
         except Exception as error:  # any failure, the SDK's timeout included
             self._failures_in_a_row += 1
@@ -193,9 +199,14 @@ class Decider:
         del self.notes[:-MAX_NOTES]
 
 
-def prompt_for(goal: str, recent: list[Step], notes: list[str] | None = None) -> str:
-    """The text sent with each screenshot: the goal, the notes so far and the last steps."""
+def prompt_for(
+    goal: str, recent: list[Step], notes: list[str] | None = None, hint: str | None = None
+) -> str:
+    """The text sent with each screenshot: the goal, the game's hint (play only), the notes so
+    far and the last steps."""
     lines = [f'Goal: "{goal}".']
+    if hint and goal == "play":
+        lines.append(f"Hint for this game: {hint}")
     if notes:
         lines.append("Notes you made so far, oldest first:")
         lines.extend(f"- {note}" for note in notes)

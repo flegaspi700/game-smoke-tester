@@ -287,3 +287,34 @@ def test_a_very_long_note_is_cut_to_200_characters():
 
     assert first.note == "x" * 200
     assert "x" * 201 not in model.calls[1][1]
+
+
+# --- S1.7.1: the game's hint goes with the "play" prompt ---
+
+HINT = "Objectives show as a white circle."
+
+
+def test_play_prompt_carries_the_games_hint_after_the_goal():
+    """S1.7.1 AC1"""
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [], hint=HINT)
+
+    lines = model.calls[0][1].splitlines()
+    assert lines[0] == 'Goal: "play".'
+    assert lines[1] == f"Hint for this game: {HINT}"
+
+
+def test_the_hint_is_not_sent_while_reaching_gameplay():
+    """S1.7.1 AC1 (the hint is for play only; design F1.7)"""
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "reach gameplay", [], hint=HINT)
+
+    assert "Hint" not in model.calls[0][1]
+
+
+def test_no_hint_leaves_the_play_prompt_unchanged():
+    """S1.7.1 AC2"""
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [], hint=None)
+
+    assert model.calls[0][1] == 'Goal: "play".\nChoose the next action for this screenshot.'

@@ -6,7 +6,7 @@ launcher (launcher.py) starts each GameConfig it returns. The file is TOML
 games.example.toml. Every problem is a ConfigError that names the file, the
 game when the problem belongs to one, and the field.
 
-Built for S1.2.1.
+Built for S1.2.1; play_hint for S1.7.1 (docs/design/F1.7.md).
 """
 
 import math
@@ -17,9 +17,18 @@ from pathlib import Path
 DEFAULT_PLAY_TIME_MIN = 3
 DEFAULT_MENU_TIMEOUT_MIN = 5
 DEFAULT_COST_CAP_USD = 2.0
+PLAY_HINT_MAX_CHARS = 500  # S1.7.1 AC3: a few sentences, so the prompt stays small
 
 RUN_KEYS = {"games", "cost_cap_usd"}
-GAME_KEYS = {"name", "app_id", "command", "process", "play_time_min", "menu_timeout_min"}
+GAME_KEYS = {
+    "name",
+    "app_id",
+    "command",
+    "process",
+    "play_time_min",
+    "menu_timeout_min",
+    "play_hint",
+}
 
 
 class ConfigError(Exception):
@@ -36,6 +45,7 @@ class GameConfig:
     process: str | None  # the game's exe name; required with app_id
     play_time_min: float = DEFAULT_PLAY_TIME_MIN
     menu_timeout_min: float = DEFAULT_MENU_TIMEOUT_MIN
+    play_hint: str | None = None  # what this game's objectives look like (S1.7.1)
 
 
 @dataclass(frozen=True)
@@ -99,6 +109,7 @@ def parse_game(table: dict, number: int, path: Path) -> GameConfig:
         menu_timeout_min=positive_number(
             table, "menu_timeout_min", DEFAULT_MENU_TIMEOUT_MIN, where
         ),
+        play_hint=play_hint(table, where),
     )
 
 
@@ -114,6 +125,18 @@ def optional_text(table: dict, key: str, where: str) -> str | None:
         return None
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{where}: {key} must be non-empty text")
+    return value
+
+
+def play_hint(table: dict, where: str) -> str | None:
+    """The game's play_hint: None when absent, else non-empty text of at most 500 characters."""
+    value = table.get("play_hint")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value) > PLAY_HINT_MAX_CHARS:
+        raise ConfigError(
+            f"{where}: play_hint must be non-empty text of at most {PLAY_HINT_MAX_CHARS} characters"
+        )
     return value
 
 

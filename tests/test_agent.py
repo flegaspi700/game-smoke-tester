@@ -6,6 +6,7 @@ by each action's length, and FakeCapture returns a small image. So a
 3-minute play time runs in milliseconds, with no window, pad or model.
 """
 
+import dataclasses
 import json
 
 import pytest
@@ -69,9 +70,11 @@ class FakeGame:
         self.actions = list(actions or [])
         self.cost = cost
         self.goals: list[str] = []
+        self.hints: list[str | None] = []
 
-    def decide(self, screenshot, goal, recent) -> Decision:
+    def decide(self, screenshot, goal, recent, hint=None) -> Decision:
         self.goals.append(goal)
+        self.hints.append(hint)
         screen = self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
         action = self.actions.pop(0) if self.actions else self.action
         return Decision(action, f"saw {screen}", screen, self.cost)
@@ -181,7 +184,7 @@ def test_agent_error_ends_the_game_as_agent_error(tmp_path, clock):
     """S1.4.3 AC4 and S1.4.2 AC3 (3 failed calls in a row end the game)"""
 
     class Unreachable:
-        def decide(self, screenshot, goal, recent):
+        def decide(self, screenshot, goal, recent, **context):
             raise AgentError("3 model calls failed in a row; last: 503")
 
     result, lines = run(tmp_path, Unreachable(), clock)
@@ -335,8 +338,8 @@ def test_a_decisions_note_is_written_in_its_step_line(tmp_path, clock):
     """S1.4.6 AC2 (notes visible in the run log for the AC3 check)"""
 
     class NotingGame(FakeGame):
-        def decide(self, screenshot, goal, recent) -> Decision:
-            decision = super().decide(screenshot, goal, recent)
+        def decide(self, screenshot, goal, recent, **context) -> Decision:
+            decision = super().decide(screenshot, goal, recent, **context)
             note = "B closes popups" if len(self.goals) == 1 else None
             return Decision(
                 decision.action, decision.reason, decision.screen_type, decision.cost_usd,
@@ -348,3 +351,16 @@ def test_a_decisions_note_is_written_in_its_step_line(tmp_path, clock):
     steps = [line for line in lines if line["type"] == "step"]
     assert steps[0]["note"] == "B closes popups"
     assert "note" not in steps[1]
+
+
+# --- S1.7.1: the game's hint is passed to the decider ---
+
+
+def test_the_games_play_hint_is_passed_to_every_decision(tmp_path, clock):
+    """S1.7.1 AC1 (from the game's config to the prompt)"""
+    game = dataclasses.replace(GAME, play_hint="Head for white circles.")
+    decider = FakeGame(["gameplay"])
+
+    run(tmp_path, decider, clock, game=game)
+
+    assert decider.hints and set(decider.hints) == {"Head for white circles."}

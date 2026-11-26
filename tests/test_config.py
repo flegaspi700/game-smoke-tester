@@ -172,3 +172,55 @@ def test_example_config_loads():
         ("Indiana Jones and the Great Circle", "TheGreatCircle.exe"),
     ]
     assert all(g.app_id and g.command is None for g in run.games)
+
+
+# --- S1.7.1: a per-game play hint ---
+
+HINT = "Objectives show as a white circle. Walk to one until a button prompt appears."
+
+
+def test_a_games_play_hint_is_loaded_with_it(tmp_path):
+    """S1.7.1 AC1 (the hint in games.toml reaches the game's config)"""
+    text = f'[[games]]\nname = "Hint Game"\ncommand = ["a.exe"]\nplay_hint = "{HINT}"\n'
+    run = load_config(write_config(tmp_path, text))
+
+    assert run.games[0].play_hint == HINT
+
+
+def test_a_game_with_no_hint_has_none(tmp_path):
+    """S1.7.1 AC2"""
+    run = load_config(write_config(tmp_path, APP_GAME))
+
+    assert run.games[0].play_hint is None
+
+
+@pytest.mark.parametrize("value", ['""', '"   "', "42", "true", '["walk"]', '"' + "x" * 501 + '"'])
+def test_a_bad_play_hint_fails_naming_game_and_field(tmp_path, value):
+    """S1.7.1 AC3 (empty, not text, or longer than 500 characters)"""
+    text = f'[[games]]\nname = "Hint Game"\ncommand = ["a.exe"]\nplay_hint = {value}\n'
+    with pytest.raises(
+        ConfigError, match=r"Hint Game.*play_hint must be non-empty text of at most 500"
+    ):
+        load_config(write_config(tmp_path, text))
+
+
+def test_a_500_character_hint_is_allowed(tmp_path):
+    """S1.7.1 AC3 (edge: the longest hint allowed)"""
+    hint = "x" * 500
+    text = f'[[games]]\nname = "Hint Game"\ncommand = ["a.exe"]\nplay_hint = "{hint}"\n'
+    run = load_config(write_config(tmp_path, text))
+
+    assert run.games[0].play_hint == hint
+
+
+def test_example_config_gives_south_of_midnight_the_hint_s1_7_2_tested():
+    """S1.7.1 AC1 (the example carries the tested hint; the other games have none for now)"""
+    run = load_config(Path(__file__).parent.parent / "games.example.toml")
+
+    hints = {g.name: g.play_hint for g in run.games}
+    assert hints.pop("South of Midnight") == (
+        "Objectives show as a white circle. Walk to one until a button prompt "
+        "(such as Y) appears, then press that button. Don't press buttons at a circle "
+        "until a prompt shows."
+    )
+    assert set(hints.values()) == {None}

@@ -43,7 +43,7 @@ class FakeDecider:
         self.raise_at_step = raise_at_step
         self.steps = 0
 
-    def decide(self, screenshot, goal, recent) -> Decision:
+    def decide(self, screenshot, goal, recent, **context) -> Decision:
         self.steps += 1
         if self.raise_at_step and self.steps == self.raise_at_step[0]:
             raise self.raise_at_step[1]

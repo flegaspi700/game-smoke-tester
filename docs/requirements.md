@@ -384,12 +384,12 @@ noticing it's stuck. Replaces S1.4.7.
 **Story:** As the owner, I want to give each game a short hint about what
 its objectives look like and how to use them, so that the agent knows what
 to head for.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a game with a `play_hint` in `games.toml`, when the play prompt is built, then it includes the hint as that game's hint.
-- [ ] AC2 [unit] Given a game with no hint, when the play prompt is built, then it's unchanged.
-- [ ] AC3 [unit] Given a hint that's empty, not text, or longer than 500 characters, when the config loads, then it fails with a message naming the game and the field.
+- [x] AC1 [unit] Given a game with a `play_hint` in `games.toml`, when the play prompt is built, then it includes the hint as that game's hint.
+- [x] AC2 [unit] Given a game with no hint, when the play prompt is built, then it's unchanged.
+- [x] AC3 [unit] Given a hint that's empty, not text, or longer than 500 characters, when the config loads, then it fails with a message naming the game and the field.
 
 #### S1.7.2 — Offline replay check
 
