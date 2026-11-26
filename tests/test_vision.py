@@ -488,3 +488,26 @@ def test_the_stuck_notice_is_never_sent_while_reaching_gameplay():
     Decider(model).decide(SCREENSHOT, "reach gameplay", [], stuck=STUCK)
 
     assert "stuck" not in model.calls[0][1]
+
+
+def test_a_new_target_does_not_replace_the_kept_one_until_it_is_ended():
+    """S1.7.3 AC6 (stick to one marker: in S1.7.5's first run it switched about 8 times)"""
+    prompts, _ = play_prompts(
+        target_reply("circle on the kitchen wall"),
+        target_reply("circle by the sofa"),
+        target_reply(status="abandoned"),
+        target_reply("circle by the sofa"),
+    )
+
+    assert "Current target: circle on the kitchen wall" in prompts[2]
+    assert "Current target" not in prompts[3]
+    assert "Current target: circle by the sofa" in prompts[4]
+
+
+def test_the_model_is_told_to_keep_its_target_until_reached_or_abandoned():
+    """S1.7.3 AC6 (the instruction matches the rule)"""
+    from game_smoke_tester.vision import SYSTEM_INSTRUCTION
+
+    text = " ".join(SYSTEM_INSTRUCTION.split())
+    assert "Keep it until it's reached or abandoned" in text
+    assert "a new target counts only after that" in text

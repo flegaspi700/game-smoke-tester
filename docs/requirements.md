@@ -418,6 +418,11 @@ halfway.
 - [x] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
 - [x] AC4 [unit] Given a kept target and a reply that names none, when the next step is decided, then the kept target is still sent.
 - [x] AC5 [unit] Given a play step sent with a target, when it's logged, then its run-log line has "target".
+- [x] AC6 [unit] Given a kept target and a reply that names a different one without marking the kept one reached or abandoned, when the next step is decided, then the kept target is still sent.
+
+**Notes:** AC6 added 2026-11-26 after S1.7.5's first run, where the agent
+switched between several visible circles about 8 times (owner's choice,
+decisions 2026-11-26, after S1.7.5's first run).
 
 #### S1.7.4 — Notice when stuck
 

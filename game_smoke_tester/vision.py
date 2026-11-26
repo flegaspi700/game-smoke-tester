@@ -7,9 +7,10 @@ asked for JSON: a screen type, a reason, one controller Action (F1.3) and,
 when it has one, a short note worth remembering ("Y = inspect"). The Decider
 keeps the last MAX_NOTES distinct notes and sends them with every prompt.
 While playing, the model also names the objective it's heading for (target);
-the Decider keeps it and sends it back until a reply marks it reached or
-abandoned (S1.7.3). When the agent loop finds its last moves barely changed
-the screen, the prompt says it seems stuck and lists them (S1.7.4).
+the Decider keeps it, ignoring any other target named meanwhile, and sends
+it back until a reply marks it reached or abandoned (S1.7.3). When the agent
+loop finds its last moves barely changed the screen, the prompt says it seems
+stuck and lists them (S1.7.4).
 Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 3 failed calls in a row raise AgentError. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
@@ -93,8 +94,9 @@ Goals:
   pause menu, never quit, and don't press start or back.
   Name the objective you're heading for as target, in a few words (for
   example "white circle on the kitchen counter"). It's sent back to you as
-  your current target until you set target_status to "reached" when you get
-  there, or "abandoned" if you can't get there.
+  your current target. Keep it until it's reached or abandoned: set
+  target_status to "reached" when you get there, or "abandoned" if you
+  can't; a new target counts only after that.
 """
 
 REPLY_SCHEMA = {
@@ -225,11 +227,12 @@ class Decider:
         del self.notes[:-MAX_NOTES]
 
     def keep_target(self, target: str | None, status: str | None) -> None:
-        """A status ends the kept target (a target in the same reply is ignored); else a
-        named target replaces it, and no target keeps it."""
+        """A status ends the kept target (a target in the same reply is ignored). A named
+        target is kept only when there's none: until the current one is ended, a new or
+        reworded one is ignored, so the agent sticks to one objective (S1.7.3 AC6)."""
         if status:
             self.target = None
-        elif target:
+        elif target and self.target is None:
             self.target = target
 
 

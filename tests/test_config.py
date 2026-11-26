@@ -213,14 +213,16 @@ def test_a_500_character_hint_is_allowed(tmp_path):
     assert run.games[0].play_hint == hint
 
 
-def test_example_config_gives_south_of_midnight_the_hint_s1_7_2_tested():
-    """S1.7.1 AC1 (the example carries the tested hint; the other games have none for now)"""
+def test_example_config_gives_south_of_midnight_the_owners_hint():
+    """S1.7.1 AC1 (the example carries South of Midnight's hint: S1.7.2's, plus the owner's
+    rules from S1.7.5's first run; the other games have none for now)"""
     run = load_config(Path(__file__).parent.parent / "games.example.toml")
 
     hints = {g.name: g.play_hint for g in run.games}
     assert hints.pop("South of Midnight") == (
-        "Objectives show as a white circle. Walk to one until a button prompt "
-        "(such as Y) appears, then press that button. Don't press buttons at a circle "
-        "until a prompt shows."
+        "Objectives show as a white circle. When several show, pick the one you saw first; "
+        "if unsure, the nearest; then the one on the left. Walk Hazel right up to it, really "
+        "close: only then does a button prompt (such as Y) appear. Then press that button. "
+        "Don't press buttons at a circle until a prompt shows."
     )
     assert set(hints.values()) == {None}
