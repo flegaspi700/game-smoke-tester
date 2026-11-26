@@ -20,6 +20,10 @@ app_id = "Microsoft.XGSMidnight_8wekyb3d8bbwe!AppUE4GameShipping"
 process = "SouthOfMidnight.exe"
 play_time_min = 3       # optional, default 3
 menu_timeout_min = 5    # optional, default 5
+# optional: what this game's objectives look like and how to use them, at most
+# 500 characters. Sent while playing. S1.7.2 tested the first and last sentences;
+# the owner added which circle to pick and how close to get after S1.7.5's first run.
+play_hint = "Objectives show as a white circle. When several show, pick the one you saw first; if unsure, the nearest; then the one on the left. Walk Hazel right up to it, really close: only then does a button prompt (such as Y) appear. Then press that button. Don't press buttons at a circle until a prompt shows."
 
 [[games]]
 name = "Hollow Knight: Silksong"

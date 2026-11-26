@@ -6,6 +6,44 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-26 - After S1.7.5's first run: the owner's rules in the hint, and a target kept until ended
+
+**Status:** Accepted
+
+**Context:** S1.7.5's first real run failed (`runs/20261126-114657/`,
+$0.191). The agent recognised the circles and kept its first target for
+77 s until the "Y Inspect" prompt showed, but needed that long to get
+close enough. With several circles on screen afterwards it switched
+targets about 8 times and reached none. The owner suggested recording
+their own play as a "good scenario" to show the model.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. The owner's knowledge in the hint, and a target that a new one can't replace until it's reached or abandoned | Aims at both failures seen; small; no cost per step | Still text; the model must judge "really close" from pictures | $0 per step; about $0.20 per check run |
+| B. Labelled example screenshots from the owner's play, sent with each play step (the 2026-11-25 decision's B) | Shows what "close enough" looks like | Doesn't stop the switching; images in every call; a design change | About +$0.05-0.15 a game |
+| C. A recorded demonstration: the owner's controller inputs with the video | Closest to "do what I did" | A new recording tool and design; days; doesn't fit before Phase 2 ends | Bigger prompts |
+
+**Decision:** A. The owner gave the rules without needing to play:
+Hazel must get really close to a marker for its prompt; with several
+markers, pick the one seen first, then the nearest, then the one on the
+left. They go in South of Midnight's `play_hint`. A target named while one
+is kept is ignored (S1.7.3 AC6), and the system instruction says to keep
+the target until it's reached or abandoned.
+
+**Why:** The owner's call, following the recommendation: the run showed
+recognition wasn't the problem; getting close and committing were.
+
+**Trade-offs accepted:** A model that wrongly keeps an unreachable target
+depends on abandoning it (the stuck notice suggests that). B and C stay
+set aside.
+
+**Revisit if:** S1.7.5's next run still doesn't bring up prompts more
+than once: B next, from a recording of the owner's play.
+
+---
+
 ## 2026-11-26 - The stuck rule: share of the screen changed, under 10% for 3 moves
 
 **Status:** Accepted

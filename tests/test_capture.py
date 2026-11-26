@@ -12,6 +12,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from game_smoke_tester.capture import NoFrame, WindowCapture
 from game_smoke_tester.config import GameConfig
@@ -146,3 +147,66 @@ def test_crop_has_no_window_border_wherever_the_window_is(game):
                 (row, column),
                 tuple(int(v) for v in pixels[row, column]),
             )
+
+
+# --- S1.7.4 AC4: how much the screen changed between two frames (unit tests, no window) ---
+
+
+def test_identical_frames_have_no_change():
+    """S1.7.4 AC4"""
+    from game_smoke_tester.capture import changed_share
+
+    frame = Image.new("RGB", (1024, 639), (40, 120, 200))
+    frame.paste((250, 250, 250), (100, 100, 300, 200))
+
+    assert changed_share(frame, frame.copy()) == 0.0
+
+
+def test_two_black_frames_have_no_change():
+    """S1.7.4 AC4 (a black or blank frame, without an error)"""
+    from game_smoke_tester.capture import changed_share
+
+    black = Image.new("RGB", (1024, 639), (0, 0, 0))
+
+    assert changed_share(black, black.copy()) == 0.0
+
+
+def test_a_black_frame_after_a_lit_one_is_a_large_change():
+    """S1.7.4 AC4"""
+    from game_smoke_tester.capture import changed_share
+
+    lit = Image.new("RGB", (1024, 639), (180, 180, 180))
+    black = Image.new("RGB", (1024, 639), (0, 0, 0))
+
+    assert changed_share(lit, black) > 0.9
+
+
+def test_change_is_the_share_of_the_picture_that_moved():
+    """S1.7.4 AC1 (what "changed under 10% of the screen" measures)"""
+    from game_smoke_tester.capture import changed_share
+
+    before = Image.new("RGB", (1024, 640), (60, 60, 60))
+    after = before.copy()
+    after.paste((220, 220, 220), (0, 0, 256, 640))  # the left quarter
+
+    assert changed_share(before, after) == pytest.approx(0.25, abs=0.02)
+
+
+def test_a_small_brightness_shift_is_not_change():
+    """S1.7.4 AC4 (JPEG noise and flicker of a few levels don't count; tolerance 16 of 255)"""
+    from game_smoke_tester.capture import changed_share
+
+    before = Image.new("RGB", (1024, 639), (100, 100, 100))
+    after = Image.new("RGB", (1024, 639), (110, 110, 110))
+
+    assert changed_share(before, after) == 0.0
+
+
+def test_frames_of_different_sizes_are_compared_without_error():
+    """S1.7.4 AC4 (edge: the window was resized between steps; tiny frames)"""
+    from game_smoke_tester.capture import changed_share
+
+    big = Image.new("RGB", (1024, 639), (90, 90, 90))
+    small = Image.new("RGB", (3, 2), (90, 90, 90))
+
+    assert changed_share(big, small) == 0.0

@@ -384,12 +384,12 @@ noticing it's stuck. Replaces S1.4.7.
 **Story:** As the owner, I want to give each game a short hint about what
 its objectives look like and how to use them, so that the agent knows what
 to head for.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a game with a `play_hint` in `games.toml`, when the play prompt is built, then it includes the hint as that game's hint.
-- [ ] AC2 [unit] Given a game with no hint, when the play prompt is built, then it's unchanged.
-- [ ] AC3 [unit] Given a hint that's empty, not text, or longer than 500 characters, when the config loads, then it fails with a message naming the game and the field.
+- [x] AC1 [unit] Given a game with a `play_hint` in `games.toml`, when the play prompt is built, then it includes the hint as that game's hint.
+- [x] AC2 [unit] Given a game with no hint, when the play prompt is built, then it's unchanged.
+- [x] AC3 [unit] Given a hint that's empty, not text, or longer than 500 characters, when the config loads, then it fails with a message naming the game and the field.
 
 #### S1.7.2 — Offline replay check
 
@@ -410,28 +410,33 @@ spike and a recorded result, nothing added to the app.
 **Story:** As the owner, I want the agent to keep heading for the same
 objective until it reaches it or gives up, so that it doesn't wander off
 halfway.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a reply in play that names a target, when the next step is decided, then the prompt says "Current target:" with it.
-- [ ] AC2 [unit] Given a reply that marks the target reached or abandoned, when the next step is decided, then no target is sent.
-- [ ] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
-- [ ] AC4 [unit] Given a kept target and a reply that names none, when the next step is decided, then the kept target is still sent.
-- [ ] AC5 [unit] Given a play step sent with a target, when it's logged, then its run-log line has "target".
+- [x] AC1 [unit] Given a reply in play that names a target, when the next step is decided, then the prompt says "Current target:" with it.
+- [x] AC2 [unit] Given a reply that marks the target reached or abandoned, when the next step is decided, then no target is sent.
+- [x] AC3 [unit] Given a target that's blank, not text, or longer than 200 characters, when it's kept, then it's ignored, ignored, or cut to 200 characters.
+- [x] AC4 [unit] Given a kept target and a reply that names none, when the next step is decided, then the kept target is still sent.
+- [x] AC5 [unit] Given a play step sent with a target, when it's logged, then its run-log line has "target".
+- [x] AC6 [unit] Given a kept target and a reply that names a different one without marking the kept one reached or abandoned, when the next step is decided, then the kept target is still sent.
+
+**Notes:** AC6 added 2026-11-26 after S1.7.5's first run, where the agent
+switched between several visible circles about 8 times (owner's choice,
+decisions 2026-11-26, after S1.7.5's first run).
 
 #### S1.7.4 — Notice when stuck
 
 **Story:** As the owner, I want the agent to notice when it's repeating
 itself without effect, so that it tries something else instead of getting
 stuck.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given 3 steps in play with any action but a wait, each followed by a gameplay screenshot that changed under 10% of the screen, when the next step is decided, then the prompt says it seems stuck and lists those 3 actions.
-- [ ] AC2 [unit] Given steps in play where the screen changes, when the next step is decided, then nothing about being stuck is added.
-- [ ] AC3 [unit] Given steps while reaching gameplay (menus, loading), when the next step is decided, then the stuck check doesn't apply.
-- [ ] AC4 [unit] Given two identical screenshots, or two black frames, when the change is measured, then it's 0 without an error; given a black frame after a lit one, then it's large.
-- [ ] AC5 [unit] Given a step whose prompt had the stuck notice, when it's logged, then its run-log line has "stuck": true.
+- [x] AC1 [integration] Given 3 steps in play with any action but a wait, each followed by a gameplay screenshot that changed under 10% of the screen, when the next step is decided, then the prompt says it seems stuck and lists those 3 actions.
+- [x] AC2 [unit] Given steps in play where the screen changes, when the next step is decided, then nothing about being stuck is added.
+- [x] AC3 [unit] Given steps while reaching gameplay (menus, loading), when the next step is decided, then the stuck check doesn't apply.
+- [x] AC4 [unit] Given two identical screenshots, or two black frames, when the change is measured, then it's 0 without an error; given a black frame after a lit one, then it's large.
+- [x] AC5 [unit] Given a step whose prompt had the stuck notice, when it's logged, then its run-log line has "stuck": true.
 
 **Notes:** Criteria changed 2026-11-26 in F1.7's design (owner): AC1 counts
 any action but a wait, not only presses, and drops "at the same target"
@@ -444,10 +449,10 @@ reworded; AC5 added. S1.7.3 got AC4 and AC5.
 
 **Story:** As the owner, I want to see the agent reach and use South of
 Midnight's objectives, so that the demo shows it playing like a player.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given South of Midnight from its title screen with its hint, when the agent reaches gameplay and plays for 3 minutes, then it reaches objective markers it sees and uses their prompts more than once, and the owner judges the play purposeful; recorded with the cost per game.
+- [x] AC1 [manual] Given South of Midnight from its title screen with its hint, when the agent reaches gameplay and plays for 3 minutes, then it reaches objective markers it sees and uses their prompts more than once, and the owner judges the play purposeful; recorded with the cost per game.
 
 **Notes:** S1.4.7's check, now with the hint, the kept target and the
 stuck rule.

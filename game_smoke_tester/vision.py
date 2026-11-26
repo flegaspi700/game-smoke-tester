@@ -6,11 +6,18 @@ Gemini 3.8 Flash through google-genai (decisions 2026-11-24, vision model),
 asked for JSON: a screen type, a reason, one controller Action (F1.3) and,
 when it has one, a short note worth remembering ("Y = inspect"). The Decider
 keeps the last MAX_NOTES distinct notes and sends them with every prompt.
+While playing, the model also names the objective it's heading for (target);
+the Decider keeps it, ignoring any other target named meanwhile, and sends
+it back until a reply marks it reached or abandoned (S1.7.3). When the agent
+loop finds its last moves barely changed the screen, the prompt says it seems
+stuck and lists them (S1.7.4).
 Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 3 failed calls in a row raise AgentError. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
 
-Built for S1.4.2; the "play" prompt and the notes for S1.4.6.
+Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
+hint for S1.7.1, the kept target for S1.7.3 and the stuck notice for S1.7.4
+(docs/design/F1.7.md).
 """
 
 import io
@@ -43,6 +50,8 @@ JPEG_QUALITY = 80
 RECENT_STEPS = 5
 MAX_NOTES = 10  # S1.4.6 AC2: the newest are kept
 NOTE_MAX_CHARS = 200  # guessed: a note is a line, not an essay; keeps the prompt small
+TARGET_MAX_CHARS = 200  # S1.7.3 AC3: a target names one thing on screen
+TARGET_ENDS = {"reached", "abandoned"}  # the target_status values that end a target
 FAILURES_FOR_AGENT_ERROR = 3
 
 SCREEN_TYPES = {"menu", "loading", "cutscene", "gameplay", "other"}
@@ -83,6 +92,11 @@ Goals:
   With none in sight, keep moving, look around with the camera, follow
   paths, and use interact or attack buttons now and then. Never open the
   pause menu, never quit, and don't press start or back.
+  Name the objective you're heading for as target, in a few words (for
+  example "white circle on the kitchen counter"). It's sent back to you as
+  your current target. Keep it until it's reached or abandoned: set
+  target_status to "reached" when you get there, or "abandoned" if you
+  can't; a new target counts only after that.
 """
 
 REPLY_SCHEMA = {
@@ -91,6 +105,8 @@ REPLY_SCHEMA = {
         "screen_type": {"type": "string", "enum": sorted(SCREEN_TYPES)},
         "reason": {"type": "string"},
         "note": {"type": "string"},
+        "target": {"type": "string"},
+        "target_status": {"type": "string", "enum": sorted(TARGET_ENDS)},
         "action": {
             "type": "object",
             "properties": {
@@ -139,6 +155,7 @@ class Decision:
     cost_usd: float
     problem: str | None = None
     note: str | None = None  # something the model wants to remember (S1.4.6)
+    target: str | None = None  # the target sent with this step's prompt (S1.7.3)
 
 
 ModelCall = Callable[[bytes, str], ModelReply]
@@ -155,13 +172,28 @@ class Decider:
         self._call_model = call_model
         self._failures_in_a_row = 0
         self.notes: list[str] = []  # oldest first, at most MAX_NOTES, no repeats
+        self.target: str | None = None  # what the agent is heading for while playing
 
-    def decide(self, screenshot: Image.Image, goal: str, recent: list[Step]) -> Decision:
-        """The next action for screenshot. Raises AgentError on the 3rd failed call in a row."""
+    def decide(
+        self,
+        screenshot: Image.Image,
+        goal: str,
+        recent: list[Step],
+        hint: str | None = None,
+        stuck: list[Action] | None = None,
+    ) -> Decision:
+        """The next action for screenshot. Raises AgentError on the 3rd failed call in a row.
+
+        hint is the game's play_hint, sent only with the "play" goal (S1.7.1).
+        The kept target is sent and updated only with the "play" goal (S1.7.3).
+        stuck, the moves that barely changed the screen, adds the stuck notice
+        with the "play" goal (S1.7.4).
+        """
         if self._call_model is None:
             self._call_model = gemini_caller()
+        target = self.target if goal == "play" else None
         try:
-            prompt = prompt_for(goal, recent, self.notes)
+            prompt = prompt_for(goal, recent, self.notes, hint, target, stuck)
             reply = self._call_model(jpeg_bytes(screenshot), prompt)
         except Exception as error:  # any failure, the SDK's timeout included
             self._failures_in_a_row += 1
@@ -171,7 +203,7 @@ class Decider:
                 raise AgentError(
                     f"{FAILURES_FOR_AGENT_ERROR} model calls failed in a row; last: {error}"
                 ) from error
-            return Decision(SAFE_DEFAULT, "", "other", 0.0, problem)
+            return Decision(SAFE_DEFAULT, "", "other", 0.0, problem, target=target)
 
         self._failures_in_a_row = 0
         cost = cost_usd(reply)
@@ -180,10 +212,12 @@ class Decider:
         except ValueError as error:
             problem = f"unusable reply: {error}"
             log.warning(problem)
-            return Decision(SAFE_DEFAULT, "", "other", cost, problem)
+            return Decision(SAFE_DEFAULT, "", "other", cost, problem, target=target)
         if note:
             self.remember(note)
-        return Decision(action, reason, screen_type, cost, note=note)
+        if goal == "play":
+            self.keep_target(*parse_target(reply.text))
+        return Decision(action, reason, screen_type, cost, note=note, target=target)
 
     def remember(self, note: str) -> None:
         """Keep note as the newest; a repeat moves to the newest place; at most MAX_NOTES."""
@@ -192,10 +226,38 @@ class Decider:
         self.notes.append(note)
         del self.notes[:-MAX_NOTES]
 
+    def keep_target(self, target: str | None, status: str | None) -> None:
+        """A status ends the kept target (a target in the same reply is ignored). A named
+        target is kept only when there's none: until the current one is ended, a new or
+        reworded one is ignored, so the agent sticks to one objective (S1.7.3 AC6)."""
+        if status:
+            self.target = None
+        elif target and self.target is None:
+            self.target = target
 
-def prompt_for(goal: str, recent: list[Step], notes: list[str] | None = None) -> str:
-    """The text sent with each screenshot: the goal, the notes so far and the last steps."""
+
+def prompt_for(
+    goal: str,
+    recent: list[Step],
+    notes: list[str] | None = None,
+    hint: str | None = None,
+    target: str | None = None,
+    stuck: list[Action] | None = None,
+) -> str:
+    """The text sent with each screenshot: the goal, the game's hint and the stuck notice (play
+    only), the current target, the notes so far and the last steps."""
     lines = [f'Goal: "{goal}".']
+    if hint and goal == "play":
+        lines.append(f"Hint for this game: {hint}")
+    if target:
+        lines.append(f"Current target: {target}")
+    if stuck and goal == "play":
+        moves = "; ".join(describe(action) for action in stuck)
+        lines.append(
+            f"You seem stuck: your last {len(stuck)} actions barely changed the screen: {moves}. "
+            "Try something different (another direction, the camera, another button), "
+            'or set target_status to "abandoned".'
+        )
     if notes:
         lines.append("Notes you made so far, oldest first:")
         lines.extend(f"- {note}" for note in notes)
@@ -207,6 +269,15 @@ def prompt_for(goal: str, recent: list[Step], notes: list[str] | None = None) ->
             lines.append(f"- screen: {step.screen_type}; action: {fields}; reason: {step.reason}")
     lines.append("Choose the next action for this screenshot.")
     return "\n".join(lines)
+
+
+def describe(action: Action) -> str:
+    """An action in a few words: "press a", "hold x", "left stick right", "wait"."""
+    if action.kind == "stick":
+        return f"{action.stick} stick {action.direction}"
+    if action.kind in ("press", "hold"):
+        return f"{action.kind} {action.button}"
+    return action.kind
 
 
 def parse_reply(text: str) -> tuple[Action, str, str, str | None]:
@@ -245,6 +316,22 @@ def parse_reply(text: str) -> tuple[Action, str, str, str | None]:
     note = data.get("note")
     note = note.strip()[:NOTE_MAX_CHARS] if isinstance(note, str) and note.strip() else None
     return action, reason, screen_type, note
+
+
+def parse_target(text: str) -> tuple[str | None, str | None]:
+    """(target, target_status) from a reply parse_reply already accepted.
+
+    Never makes a reply unusable: a blank or non-text target is None, a long
+    one is cut to TARGET_MAX_CHARS, and a status other than "reached" or
+    "abandoned" is None.
+    """
+    data = json.loads(text)
+    target = data.get("target")
+    target = (
+        target.strip()[:TARGET_MAX_CHARS] if isinstance(target, str) and target.strip() else None
+    )
+    status = data.get("target_status")
+    return target, status if status in TARGET_ENDS else None
 
 
 def cost_usd(reply: ModelReply) -> float:

@@ -205,3 +205,20 @@ def test_a_step_line_carries_its_note_only_when_it_has_one(tmp_path):
     first, second = lines(path)[1:]
     assert first["note"] == "Y = inspect"
     assert "note" not in second
+
+
+# --- S1.7.4 AC5: a step sent with the stuck notice says so ---
+
+
+def test_a_step_sent_with_the_stuck_notice_has_stuck_true(tmp_path):
+    """S1.7.4 AC5 (and S1.7.3 AC5: the target, written only when given)"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="G", settings={}, versions={})
+        for stuck, target in ((True, "the ledge"), (False, None)):
+            log.step(1.0, "gameplay", Action(kind="press", button="a"), "r", 0.0, "s.jpg", None,
+                     target=target, stuck=stuck)  # fmt: skip
+
+    steps = lines(path)[1:]
+    assert steps[0]["stuck"] is True and steps[0]["target"] == "the ledge"
+    assert "stuck" not in steps[1] and "target" not in steps[1]
