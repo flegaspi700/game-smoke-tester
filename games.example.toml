@@ -29,19 +29,27 @@ play_hint = "Objectives show as a white circle. When several show, pick the one 
 name = "Hollow Knight: Silksong"
 app_id = "TeamCherry.HollowKnightSilksong_y4jvztpgccj42!Hollow.Knight.Silksong"
 process = "Hollow Knight Silksong.exe"
+# Hint written 2026-11-30 from the F1.6 run and the owner's notes; not yet tried.
+play_hint = "A 2D side-view game: the way on is off the left or right edge of the screen, or up on a ledge. Move Hornet left or right with the left stick, holding it for long moves. A jumps; hold A (about 1 s) for a higher jump. If a move barely changes the screen, something blocks the way: attack it with X first, as some walls and objects break; if it doesn't, jump or hold A to get over it; if that fails twice, go the other way. Attack enemies with X when they're close."
 
 [[games]]
 name = "Hi-Fi RUSH"
 app_id = "BethesdaSoftworks.Hibiki_3275kfvn8vcwc!AppHiFiRUSHShipping"
 process = "Hi-Fi-RUSH.exe"
+# Hint written 2026-11-30 from what the agent did in the F1.6 run; not yet tried.
+play_hint = "A 3D action game: Chai runs with the left stick, the camera turns with the right stick, A jumps, X and Y attack. The level is a path: follow the open walkway and stairs, not fences, walls or benches; if you run into one, turn the camera to find the open way and go around. Enemies and objects outlined in green are there to hit: go up to them and attack with X and Y, jumping with A if they're high."
 
 [[games]]
 name = "Vampire Survivors"
 app_id = "poncle.VampireSurvivors_9pv5cyp4vwdsr!Game"
 process = "VampireSurvivors.exe"
+# Hint written 2026-11-30 from the F1.6 run and the owner's notes; not yet tried.
+play_hint = "Weapons fire by themselves and kill enemies, which drop gems: the goal is to pick up those gems. Moving is your only job, so keep moving as fast as you can: push the left stick for 2 to 3 s every move, never wait. Never walk toward enemies or into a crowd: go for gems lying in open space, and steer away from enemies that get close. When a level-up box with choices appears, it's a menu: pick one with A."
 
 # A GPU stress test: heavy scenes, so expect video-lag flags (B5).
 [[games]]
 name = "Indiana Jones and the Great Circle"
 app_id = "BethesdaSoftworks.ProjectRelic_3275kfvn8vcwc!Game"
 process = "TheGreatCircle.exe"
+# Hint written 2026-11-30 from what the agent did in the F1.6 run; not yet tried.
+play_hint = "A first-person game: you see through Indy's eyes. The left stick walks, the right stick turns the view: use short turns, it turns fast. Keep the view level, not at the floor or sky. If the screen is a close-up of rock, wall or floor, you're facing a wall: turn a quarter with the right stick and walk on. Follow open passages, light and torches. When a button prompt shows on screen, press that button."
