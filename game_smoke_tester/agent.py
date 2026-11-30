@@ -19,7 +19,8 @@ stuck docs/design/F1.7.md.
 
 Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
 the game's play hint passed to the Decider for S1.7.1; the step's target for
-S1.7.3; the stuck rule for S1.7.4; PlayState for S2.3.1.
+S1.7.3; the stuck rule for S1.7.4; PlayState for S2.3.1; its screen type kept over a
+failed call for B14.
 """
 
 import logging
@@ -229,7 +230,8 @@ def run_agent(
             target=decision.target,
             stuck=stuck is not None,
         )
-        play_state.update(screen_type=decision.screen_type)
+        if decision.problem is None:  # a failed or unusable call's "other" is no reading (B14)
+            play_state.update(screen_type=decision.screen_type)
         counts = goal == "play" and decision.screen_type == "gameplay" and action.kind != "wait"
         previous_frame, previous_move = frame, (action if counts else None)
 

@@ -481,3 +481,51 @@ def test_the_stuck_notice_lists_the_last_3_moves_and_a_missing_frame_starts_over
         None, None, None,
         ["b", "right", "right"],
     ]  # fmt: skip
+
+
+# --- B14: a failed model call doesn't change what the agent thinks is on screen ---
+
+
+class WatchedGame:
+    """Scripted decisions; at each step it notes the PlayState the picture watch would read."""
+
+    def __init__(self, play_state, decisions):
+        self.play_state = play_state
+        self.decisions = list(decisions)
+        self.seen: list[str] = []
+
+    def decide(self, screenshot, goal, recent, hint=None, stuck=None) -> Decision:
+        self.seen.append(self.play_state.read().screen_type)
+        return self.decisions.pop(0) if len(self.decisions) > 1 else self.decisions[0]
+
+
+def test_a_failed_model_call_keeps_the_last_screen_type_for_the_picture_watch(tmp_path, clock):
+    """B14 (Vampire Survivors' Game Over screen, a still menu, was called a freeze after a
+    timed-out call recorded the screen as "other")"""
+    from game_smoke_tester.agent import PlayState
+
+    play_state = PlayState()
+    failed = Decision(SAFE_DEFAULT, "", "other", 0.0, "model call failed: 504 DEADLINE_EXCEEDED")
+    unusable = Decision(SAFE_DEFAULT, "", "other", 0.01, "unusable reply: no action")
+    press = Action(kind="press", button="a")
+    game = WatchedGame(
+        play_state,
+        [
+            Decision(press, "x", "gameplay", 0.01),
+            Decision(press, "x", "gameplay", 0.01),
+            Decision(press, "Game Over: press A", "menu", 0.01),
+            failed,
+            unusable,
+            Decision(press, "x", "gameplay", 0.01),
+        ],
+    )
+    log_path = tmp_path / "run_log.jsonl"
+    with RunLog(log_path) as log:
+        log.meta(game=GAME.name, settings={}, versions={})
+        run_agent(
+            GAME, FakeCapture(), FakeController(clock), Budget(cap_usd=100), log,
+            StopSignal(), game, clock=clock, play_state=play_state,
+        )  # fmt: skip
+
+    # What the watch read before each step: still "menu" after the failed and unusable calls.
+    assert game.seen[:7] == ["", "gameplay", "gameplay", "menu", "menu", "menu", "gameplay"]

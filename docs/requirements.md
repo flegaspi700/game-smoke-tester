@@ -730,6 +730,23 @@ the video there, so that I can see what caused a dip.
 | B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
 | B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only) | Closed: not a bug (the PC was in use) | Not reproduced with the PC idle (30 of 30 in a loop; a full suite of 390). Diagnostic: the stand-in's `--frame-log`, printed by the three tests when they fail; `tests/test_frame_rate.py`: `test_the_stand_in_logs_the_frames_it_flips_each_second` |
 | B13 | A small character attacking in place in a 2D game is called a freeze | F2.3 (S2.3.1), found 2026-11-30 in the Phase 2 exit run | High (a game that ran fine gets a false Fail verdict, so the report contradicts its video) | Fixed | `tests/test_picture_watch.py`: `test_a_small_character_attacking_in_place_is_not_a_freeze` |
+| B14 | A failed model call makes a still menu look like a freeze | F2.3 (S2.3.1) with F1.4's failed-call steps, found 2026-11-30 in the second Phase 2 exit run | High (a false Fail verdict, as B13) | Fixed | `tests/test_agent.py`: `test_a_failed_model_call_keeps_the_last_screen_type_for_the_picture_watch` |
+
+**B14 — A failed model call makes a still menu look like a freeze**
+- **Steps:** the second Phase 2 exit run, `runs/20261130-140319/`,
+  Vampire Survivors: the character died at about 339 s and the Game Over
+  screen (a still menu, waiting for REVIVE) showed; two model calls in
+  that stretch timed out (504).
+- **Expected:** no freeze: S2.3.1 AC2 leaves a still menu alone, and the
+  model called the screen "menu" (373.6 s).
+- **Actual:** "freeze at 339.2 s for 45.7 s", a Fail verdict. A failed or
+  unusable model call's step has screen type "other" (vision.py's
+  placeholder), and the agent passed it to the picture watch, overwriting
+  "menu". With the agent's A press on the menu, the still Game Over screen
+  then counted as a freeze.
+- **Fix:** 2026-11-30: the agent passes a step's screen type to the
+  picture watch only when the model's reply was used (no problem), so a
+  failed call keeps the last real reading.
 
 **B13 — A small character attacking in place in a 2D game is called a freeze**
 - **Steps:** the Phase 2 exit run, `runs/20261130-130629/`, Hollow Knight:
