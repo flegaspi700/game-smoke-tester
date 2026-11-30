@@ -36,3 +36,4 @@ monthly budget.
 | Month | Budget | Actual | Biggest cost | Notes |
 |---|---|---|---|---|
 | 2026-11 (to the 25th) | $15 | $1.25 model spend (from run logs) | Real runs of South of Midnight, $0.12-0.19 each | 9 real runs (2026-11-24: $0.24; 2026-11-25: $1.01). Not counted: the occasional `costs_money` test and the first spike calls, a few cents. Time: 14h logged in `docs/session-log.md` (2026-11-23 to 25), plus the Phase 1 close. |
+| 2026-11 (to the 30th) | $15 | $3.99 model spend (from run logs and replays) | Multi-game runs: the F1.6 run ($0.784) and three Phase 2 exit runs ($0.436, $0.472, $0.598) | 15 real runs and 2 replays: 24th $0.24, 25th $1.01, 26th $1.15, 30th $1.51, replays $0.09. Not counted: the occasional `costs_money` test, a few cents. Time: about 2.5h on the 26th and a long session on the 30th (`docs/session-log.md`). |
