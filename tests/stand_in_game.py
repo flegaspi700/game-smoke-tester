@@ -4,7 +4,8 @@ Tests start it through the launcher (game_smoke_tester/launcher.py) instead of
 a real game, and its options make it misbehave on demand. Later features add
 options (controller input, frame rate, freezing, going black).
 Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1;
---direct3d for S2.2.1; --hang-after and --hang-for for S2.1.2.
+--direct3d for S2.2.1; --hang-after and --hang-for for S2.1.2; --animate, --freeze-*
+and --black-* for F2.3.
 
 Options:
     --window-delay S   wait S seconds before opening the window
@@ -20,6 +21,12 @@ Options:
     --hang-after S     stop taking window messages S seconds after the window opens,
                        so Windows calls it "Not Responding" 5 s later
     --hang-for S       ...for S seconds, then carry on (default: for good)
+    --animate          draw a white bar moving across, so the picture keeps changing
+    --freeze-after S   stop changing the picture S seconds after the window opens,
+                       while still taking window messages (not a hang)
+    --freeze-for S     ...for S seconds, then carry on (default: for good)
+    --black-after S    draw only black S seconds after the window opens
+    --black-for S      ...for S seconds, then carry on (default: for good)
 """
 
 import argparse
@@ -31,6 +38,10 @@ import time
 WINDOW_SIZE = (800, 600)
 BLUE = (30, 60, 90)
 RED = (200, 30, 30)
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+BAR_WIDTH = 80
+BAR_SPEED_PX_S = 200  # a 0.5 s apart pair of pictures differs over about 20% of the window
 FRAMES_PER_SECOND = 60
 EXIT_CODE_BY_ITSELF = 3
 
@@ -47,6 +58,11 @@ def main() -> int:
     parser.add_argument("--direct3d", action="store_true")
     parser.add_argument("--hang-after", type=float, default=None)
     parser.add_argument("--hang-for", type=float, default=None)
+    parser.add_argument("--animate", action="store_true")
+    parser.add_argument("--freeze-after", type=float, default=None)
+    parser.add_argument("--freeze-for", type=float, default=None)
+    parser.add_argument("--black-after", type=float, default=None)
+    parser.add_argument("--black-for", type=float, default=None)
     args = parser.parse_args()
 
     if args.via_helper:
@@ -92,14 +108,28 @@ def main() -> int:
                     return 0
             if time_to_exit():
                 return EXIT_CODE_BY_ITSELF
-            flashing = (
-                args.flash_after is not None and time.monotonic() - opened >= args.flash_after
-            )
-            screen.fill(RED if flashing else BLUE)
-            pygame.display.flip()
+            since_open = time.monotonic() - opened
+            if during(since_open, args.black_after, args.black_for):
+                screen.fill(BLACK)
+                pygame.display.flip()
+            elif not during(since_open, args.freeze_after, args.freeze_for):
+                flashing = args.flash_after is not None and since_open >= args.flash_after
+                screen.fill(RED if flashing else BLUE)
+                if args.animate:
+                    x = int(since_open * BAR_SPEED_PX_S) % (WINDOW_SIZE[0] + BAR_WIDTH) - BAR_WIDTH
+                    pygame.draw.rect(screen, WHITE, (x, 0, BAR_WIDTH, WINDOW_SIZE[1]))
+                pygame.display.flip()
+            # Frozen: nothing is drawn or presented, but window messages are still taken.
             clock.tick(FRAMES_PER_SECOND)
     finally:
         pygame.quit()
+
+
+def during(now_s: float, after_s: float | None, for_s: float | None) -> bool:
+    """True from after_s for for_s seconds (for good if for_s is None); never if after_s is None."""
+    if after_s is None or now_s < after_s:
+        return False
+    return for_s is None or now_s < after_s + for_s
 
 
 def hang(seconds: float | None) -> None:
