@@ -556,7 +556,7 @@ in the Phase 2 exit runs).
 **Done when:** [manual] in a real Silksong run, Hornet gets onto a ledge or
 past an obstacle with a combined action or a move plan, as the video
 shows.
-**Design:** docs/design/F1.10.md (Draft)
+**Design:** docs/design/F1.10.md (Approved 2026-11-30)
 
 #### S1.10.1 — Combined action
 
@@ -566,7 +566,7 @@ platformers need.
 **Status:** Ready
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a combined action, when it's checked, then a valid stick, direction, button and duration pass, and anything missing or unknown is refused with the reason.
+- [ ] AC1 [unit] Given a combined action, when it's checked, then a valid stick, direction, button and duration pass, and an optional `button_hold_s` that's above 0 and no longer than the move; anything missing, unknown or out of range is refused with the reason. (Changed 2026-11-30 with the design: `button_hold_s`.)
 - [ ] AC2 [integration] Given the virtual pad, when a combined action runs, then the stick and the button go down together, and both are released at the end.
 - [ ] AC3 [unit] Given the "play" goal, when the prompt is built, then it describes combined actions.
 
@@ -579,9 +579,10 @@ obstacle or up a ledge in one go, without 4-5 s between moves.
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a reply with 1 to 3 actions, when it's parsed, then all are kept in order.
-- [ ] AC2 [unit] Given a reply with more than 3 actions, or an invalid one among them, when it's parsed, then only the valid ones up to the first 3 are kept, with the problem noted.
+- [ ] AC2 [unit] Given a reply with more than 3 actions, or an invalid one among them, when it's parsed, then the reply's action must be good (or the whole reply is unusable, as now); among the `then` actions, bad ones are dropped, at most 2 are kept, and the plan lasts at most 10 s; what's dropped is noted. (Changed 2026-11-30 with the design.)
 - [ ] AC3 [unit] Given a stop signal (a crash or hang) during a plan, when the next action is due, then the rest of the plan is dropped.
 - [ ] AC4 [unit] Given Start or Back in a plan while playing, when it's performed, then they're refused, as for single actions.
+- [ ] AC5 [unit] Given the "reach gameplay" goal, when a reply has a `move` or `then`, then the `move` is refused (the safe wait, the problem noted) and `then` is dropped. (Added 2026-11-30 with the design: plans and combined actions only while playing.)
 
 #### S1.10.3 — The run log and report show plans
 

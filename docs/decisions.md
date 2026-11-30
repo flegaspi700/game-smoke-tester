@@ -6,6 +6,41 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - Combined actions and move plans: a "move" kind and "then"
+
+**Status:** Accepted
+
+**Context:** F1.10. The agent does one action per step, a step every 3.5 s
+on Gemini 4 Hydrogen (about 9 s on 3.8 Flash), so it can't jump while
+moving or steer in the air: Silksong's Hornet can't get onto ledges, and
+Hi-Fi RUSH's Chai got stuck on a railing (the owner's notes, 2026-11-30).
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Combined action: one new kind `move` (stick + a button, tapped or held for `button_hold_s`) | One shape covers jump-while-moving and a held jump; one more kind for the model | An optional field for one kind | Small |
+| Combined action: two kinds, `stick_press` and `stick_hold` | Each simple | Two more kinds to choose from; no jump held for part of a move | Small |
+| Plan: keep `action`, add optional `then` (up to 2 more) | Older run logs, the report and most tests unchanged; fields written only when used | Two places an action can be | Small |
+| Plan: `action` becomes `actions`, a list of 1-3 | One shape | Every reply, parser, run log, report and many tests change; old run logs need a fallback | Medium |
+| When: while playing only | Menus keep one look per press (the New Game slip, S1.8.2) | Menus stay one step at a time | - |
+| When: always | Faster through menus | A wrong plan on a menu does more before the next look | - |
+
+**Decision:** a `move` kind with optional `button_hold_s`; plans as
+`action` plus up to 2 `then` actions, at most 10 s together; both only with
+the "play" goal. Design: `docs/design/F1.10.md`.
+
+**Why:** The owner's call, following the recommendations: the smallest
+change to the reply and the run log, and no risk added on menus.
+
+**Trade-offs accepted:** A plan runs up to 10 s without a new screenshot;
+the stop signal and play time are checked between its actions.
+
+**Revisit if:** S1.10.4's replay or run shows the model misusing plans
+(long plans for plain walking), or a game needs plans in menus.
+
+---
+
 ## 2026-11-30 - Vision model: Gemini 4 Hydrogen
 
 **Status:** Accepted
