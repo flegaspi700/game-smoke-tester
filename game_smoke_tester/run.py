@@ -14,7 +14,8 @@ Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3;
 the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
-the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5.
+the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5;
+the freeze and black-screen watch (PictureWatch) for S2.3.1 and S2.3.2.
 """
 
 import argparse
@@ -27,7 +28,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from game_smoke_tester import __version__
-from game_smoke_tester.agent import Budget, StopSignal, run_agent
+from game_smoke_tester.agent import Budget, PlayState, StopSignal, run_agent
 from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
 from game_smoke_tester.controller import Controller, ControllerError
@@ -40,6 +41,7 @@ from game_smoke_tester.launcher import (
     launch,
     leftovers,
 )
+from game_smoke_tester.picture_watch import PictureWatch
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.report import build_report
 from game_smoke_tester.run_log import REDACTED, RunLog
@@ -200,18 +202,22 @@ def run_game(
                 # Session time starts with the video, or now if there's no video.
                 started = recorder.started if recorder.started is not None else time.monotonic()
                 stop = StopSignal()  # set by the watchdog on a crash or hang
+                play_state = PlayState()  # what the agent is doing, for the picture watch
                 with (
                     FrameTimeRecorder(launched.pid, folder, started) as frame_times,
                     Watchdog(launched, run_log, stop, started),  # ends before the game is closed
+                    PictureWatch(capture, run_log, play_state, started) as picture_watch,
                 ):
                     log.info("Agent playing %s", game.name)
                     outcome = run_agent(
                         game, capture, controller, budget, run_log, stop, make_decider(),
                         started=started, result_extra=video,
                         on_end=lambda play_from_s, play_to_s: (
-                            write_video_lags(recorder, run_log)
+                            picture_watch.stop()  # its issues go before the result line
+                            or write_video_lags(recorder, run_log)
                             or fps_fields(frame_times, run_log, play_from_s, play_to_s)
                         ),
+                        play_state=play_state,
                     ).outcome  # fmt: skip
         except KeyboardInterrupt:
             log.warning("Ctrl+C: stopping %s", game.name)

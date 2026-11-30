@@ -11,20 +11,22 @@ the game's play time. Start and Back are refused while playing so the agent
 can't pause or quit. While playing, when the last 3 moves each barely changed
 the screen (capture.changed_share), the next prompt says the agent seems stuck
 (S1.7.4). When the session ends, on_end (if given) gets the play
-period and returns fields for the result line (frame rate, F2.2).
+period and returns fields for the result line (frame rate, F2.2). A
+PlayState (if given) shares what the agent is doing (playing or not, the
+last screen type, when it last sent input) with the picture watch (F2.3).
 Design: docs/design/F1.4.md; on_end docs/design/F2.2.md; hint, target and
 stuck docs/design/F1.7.md.
 
 Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
 the game's play hint passed to the Decider for S1.7.1; the step's target for
-S1.7.3; the stuck rule for S1.7.4.
+S1.7.3; the stuck rule for S1.7.4; PlayState for S2.3.1.
 """
 
 import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PIL import Image
 
@@ -102,6 +104,33 @@ class StopSignal(threading.Event):
 
 
 @dataclass(frozen=True)
+class PlaySnapshot:
+    """What the agent is doing at one moment: playing (the "play" goal), the last screen
+    type it reported, and when it last sent input (session seconds; None if not yet)."""
+
+    playing: bool
+    screen_type: str
+    last_input_s: float | None
+
+
+class PlayState:
+    """Set by the agent loop, read by the picture watch's thread (F2.3)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._snapshot = PlaySnapshot(playing=False, screen_type="", last_input_s=None)
+
+    def update(self, **fields) -> None:
+        """Change some of playing, screen_type and last_input_s."""
+        with self._lock:
+            self._snapshot = replace(self._snapshot, **fields)
+
+    def read(self) -> PlaySnapshot:
+        with self._lock:
+            return self._snapshot
+
+
+@dataclass(frozen=True)
 class AgentResult:
     """How the game's session ended."""
 
@@ -123,6 +152,7 @@ def run_agent(
     started: float | None = None,
     result_extra: dict | None = None,
     on_end: Callable[[float | None, float], dict] | None = None,
+    play_state: PlayState | None = None,
 ) -> AgentResult:
     """Run the step loop for game until it ends; writes the steps and a result line.
 
@@ -132,8 +162,10 @@ def run_agent(
     on_end, if given, is called once when the session ends, before the
     result line, with the play period in session seconds: (start, end), the
     start None if gameplay wasn't reached. The dict it returns is added to
-    the result line.
+    the result line. play_state, if given, is kept up to date for the picture
+    watch (F2.3).
     """
+    play_state = play_state or PlayState()  # nobody reads it, but the loop stays the same
     started = clock() if started is None else started
     goal = "reach gameplay"
     gameplay_readings = 0
@@ -197,6 +229,7 @@ def run_agent(
             target=decision.target,
             stuck=stuck is not None,
         )
+        play_state.update(screen_type=decision.screen_type)
         counts = goal == "play" and decision.screen_type == "gameplay" and action.kind != "wait"
         previous_frame, previous_move = frame, (action if counts else None)
 
@@ -205,9 +238,13 @@ def run_agent(
             if gameplay_readings >= GAMEPLAY_READINGS_NEEDED:
                 reached_after = clock() - started
                 goal, play_started = "play", clock()
+                play_state.update(playing=True)
         recent.append(Step(decision.screen_type, action, decision.reason))
+        if action.kind != "wait":
+            play_state.update(last_input_s=clock() - started)
         controller.perform(action)
 
+    play_state.update(playing=False)
     ended = clock()
     played_s = ended - play_started if play_started is not None else 0.0
     result = AgentResult(outcome, reached_after, played_s)

@@ -6,6 +6,41 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - Freezes and black screens: a watchdog thread on the captured picture
+
+**Status:** Accepted
+
+**Context:** F2.3 (no design). A freeze is a picture changing over under
+1% of its pixels for 10 s while the agent sends input, off menus and
+loading screens (S2.3.1); a black screen is 98% or more near-black for
+10 s (S2.3.2). The agent takes a screenshot about every 4-5 s (median in
+the F1.6 run, up to 29 s apart), so 10 s spans only 2-3 of them.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. A watchdog thread, as F2.1's: the latest captured picture twice a second; the agent shares its screen type and last input (`agent.PlayState`) | Start and duration to about 0.5 s; a slow model call can't hide or stretch a problem | A thread and shared state | Small; a 1024-px picture compared twice a second |
+| B. In the agent loop, on each step's screenshot | Simplest; the loop already knows the screen type and input | Times only to a step (4-5 s); a slow call stretches or hides one | Smallest |
+| C. A design first (`/design F2.3`) | Reviewed before building | Slower for a small feature | Half a day |
+
+**Decision:** A. The checks are a pure `PictureChecker` (unit-tested with
+made-up pictures and times) inside a `PictureWatch` thread
+(`game_smoke_tester/picture_watch.py`). Problems are written when they end,
+or when the session ends, before the result line. Play goes on.
+
+**Why:** The owner's call, following the recommendation: accurate times
+for the report and the video, as the hang watchdog gives.
+
+**Trade-offs accepted:** One more thread per session. A black picture
+isn't also a freeze. A freeze needs input sent after the picture stopped
+changing, so a frozen picture while the agent only waits isn't reported.
+
+**Revisit if:** The checks cost the game measurable FPS (NFR3), or real
+games give false freezes (a static scene while pressing a dead button).
+
+---
+
 ## 2026-11-30 - A recovered hang is a Warning
 
 **Status:** Accepted

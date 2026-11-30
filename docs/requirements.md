@@ -544,27 +544,28 @@ judge, so that I can see whether the game runs well.
 **Done when:** [integration] against the stand-in game told to freeze its
 picture, then to go black, during play, each is recorded once with its
 type, time and duration.
-**Design:** not needed
+**Design:** not needed (decision 2026-11-30: a watchdog thread on the
+captured picture)
 
 #### S2.3.1 — Detect a frozen picture
 
 **Story:** As the owner, I want to know when the picture stops changing
 while the agent is playing, so that freezes show up in the report.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given frames during play that stay the same (under 1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded.
-- [ ] AC2 [unit] Given a still picture while the agent isn't sending input or the screen type is menu or loading, when checked, then nothing is recorded.
+- [x] AC1 [unit] Given frames during play that stay the same (under 1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded.
+- [x] AC2 [unit] Given a still picture while the agent isn't sending input or the screen type is menu or loading, when checked, then nothing is recorded.
 
 #### S2.3.2 — Detect a black screen
 
 **Story:** As the owner, I want to know when the screen goes black during
 play, so that black screens show up in the report.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given frames during play where 98% or more of the pixels are near-black for 10 s or more, when checked, then a "black screen" issue is recorded with its start and duration.
-- [ ] AC2 [unit] Given a dark scene with some lit pixels, or a black screen shorter than 10 s (a fade), when checked, then nothing is recorded.
+- [x] AC1 [unit] Given frames during play where 98% or more of the pixels are near-black for 10 s or more, when checked, then a "black screen" issue is recorded with its start and duration.
+- [x] AC2 [unit] Given a dark scene with some lit pixels, or a black screen shorter than 10 s (a fade), when checked, then nothing is recorded.
 
 ### E3 — Record and report
 
@@ -727,6 +728,24 @@ the video there, so that I can see what caused a dip.
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
 | B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
+| B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only, so far) | Open | Not yet reproduced on demand: `tests/test_frame_rate.py`: `test_ten_seconds_of_the_stand_in_at_60_fps_average_within_5_percent`, `test_stop_is_idempotent_and_leaves_no_presentmon_running`; `tests/test_run.py`: `test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary` |
+
+**B12 — PresentMon sometimes catches few or no frames from the stand-in game during a full suite run**
+- **Steps:** run the full suite (`uv run pytest`). Seen twice on
+  2026-11-30: on F3.4's branch about 10:52-11:04 (2 failed, 361 passed;
+  the owner was using the PC then) and on F2.3's branch about 11:39-11:51
+  (3 failed, 386 passed). A full run between them passed.
+- **Expected:** PresentMon records the stand-in's frames (drawn through
+  Direct3D at 60 FPS) for as long as it runs.
+- **Actual:** "FPS not recorded: no frames from the game's process", or
+  only the first 1-2.5 s of frames (1 `fps` line where 5 were expected;
+  "159 frames recorded"). The same tests passed alone straight after.
+- **Suspected (not confirmed):** PresentMon losing the stand-in's present
+  events under load: a trace session left over or still ending from an
+  earlier test (see B7), or the machine being busy. Not linked to F3.4 or
+  F2.3: two of the tests drive `FrameTimeRecorder` directly.
+- **Fix:** not known yet. Full outputs kept for the session (scratchpad
+  `suite-s342.txt`, `suite-f23.txt`).
 
 **B11 — Every game's FPS chart has the same title and description ids**
 - **Steps:** build a report for a run of two or more games with FPS
