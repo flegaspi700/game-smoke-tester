@@ -511,3 +511,18 @@ def test_the_model_is_told_to_keep_its_target_until_reached_or_abandoned():
     text = " ".join(SYSTEM_INSTRUCTION.split())
     assert "Keep it until it's reached or abandoned" in text
     assert "a new target counts only after that" in text
+
+
+# --- S1.7.6: walking around obstacles ---
+
+
+def test_play_instructions_say_to_walk_around_what_blocks_the_way():
+    """S1.7.6 AC1"""
+    from game_smoke_tester.vision import SYSTEM_INSTRUCTION
+
+    text = " ".join(SYSTEM_INSTRUCTION.split())
+    assert (
+        "If something blocks the straight line to your target (a counter, furniture, a wall), "
+        "don't push into it: walk around it along the open floor, on the side with the "
+        "clearer path, then head for the target again."
+    ) in text

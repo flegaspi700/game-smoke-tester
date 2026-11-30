@@ -16,8 +16,8 @@ Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
 token usage at the model's price. Design: docs/design/F1.4.md.
 
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
-hint for S1.7.1, the kept target for S1.7.3 and the stuck notice for S1.7.4
-(docs/design/F1.7.md).
+hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
+walking around obstacles for S1.7.6 (docs/design/F1.7.md).
 """
 
 import io
@@ -97,6 +97,9 @@ Goals:
   your current target. Keep it until it's reached or abandoned: set
   target_status to "reached" when you get there, or "abandoned" if you
   can't; a new target counts only after that.
+  If something blocks the straight line to your target (a counter,
+  furniture, a wall), don't push into it: walk around it along the open
+  floor, on the side with the clearer path, then head for the target again.
 """
 
 REPLY_SCHEMA = {
