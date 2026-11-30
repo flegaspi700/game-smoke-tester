@@ -669,3 +669,172 @@ def test_no_retry_when_the_cost_cap_is_reached():
 
     assert len(model.calls) == 1 and decision.action == SAFE_DEFAULT
     assert "DEADLINE_EXCEEDED" in decision.problem and decision.retried is None
+
+
+# --- S1.10.1 AC3: the "play" instructions describe the combined action ---
+
+
+def test_play_instructions_describe_the_move_action():
+    """S1.10.1 AC3"""
+    from game_smoke_tester.vision import REPLY_SCHEMA, SYSTEM_INSTRUCTION
+
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [])
+    sent = " ".join((SYSTEM_INSTRUCTION + "\n" + model.calls[0][1]).lower().split())
+
+    assert "move:" in sent and "button_hold_s" in sent
+    assert "jump while moving" in sent
+    # The S1.10.4 replay: the model left out button and duration_s (8 of 9 frames), so the
+    # instructions say all four are needed and show a whole move to copy.
+    assert "always needs stick, direction, duration_s and button" in sent
+    example = (
+        '{"kind": "move", "stick": "left", "direction": "left", "duration_s": 0.8, '
+        '"button": "a", "button_hold_s": 0.5}'
+    )
+    assert example in SYSTEM_INSTRUCTION
+    kinds = {shape["properties"]["kind"]["enum"][0]: shape for shape in action_shapes(REPLY_SCHEMA)}
+    assert "button_hold_s" in kinds["move"]["properties"]
+
+
+# --- S1.10.2: move plans: the reply's action plus up to 2 "then" actions, while playing ---
+
+JUMP_RIGHT = {
+    "kind": "move", "stick": "left", "direction": "right", "duration_s": 0.8, "button": "a",
+}  # fmt: skip
+ATTACK = {"kind": "press", "button": "x"}
+STEER = {"kind": "stick", "stick": "left", "direction": "left", "duration_s": 0.5}
+
+
+def plan_reply(then, action=JUMP_RIGHT):
+    return reply({"screen_type": "gameplay", "reason": "ledge", "action": action, "then": then})
+
+
+@pytest.mark.parametrize("then", [[], [ATTACK], [ATTACK, STEER]], ids=["no then", "one", "two"])
+def test_a_plan_of_1_to_3_actions_is_kept_in_order(then):
+    """S1.10.2 AC1"""
+    decision = Decider(FakeModel(plan_reply(then))).decide(SCREENSHOT, "play", [])
+
+    assert decision.action == Action(**JUMP_RIGHT)
+    assert decision.then == tuple(Action(**fields) for fields in then)
+    assert decision.dropped is None and decision.problem is None
+
+
+def test_a_reply_without_then_has_no_plan():
+    """S1.10.2 AC1 (edge: older-style replies)"""
+    decision = Decider(FakeModel(reply(GOOD))).decide(SCREENSHOT, "play", [])
+
+    assert decision.then == () and decision.dropped is None
+
+
+def test_more_than_2_then_actions_keeps_the_first_2_and_notes_the_rest():
+    """S1.10.2 AC2 (more than 3 actions in all)"""
+    then = [ATTACK, STEER, {"kind": "press", "button": "y"}, ATTACK]
+
+    decision = Decider(FakeModel(plan_reply(then))).decide(SCREENSHOT, "play", [])
+
+    assert decision.then == (Action(**ATTACK), Action(**STEER))
+    assert "then[2]" in decision.dropped and "then[3]" in decision.dropped
+
+
+def test_a_bad_then_action_is_dropped_and_the_good_ones_kept():
+    """S1.10.2 AC2 (an invalid one among them)"""
+    then = [{"kind": "press", "button": "z"}, "jump", {"kind": "fly"}, ATTACK]
+
+    decision = Decider(FakeModel(plan_reply(then))).decide(SCREENSHOT, "play", [])
+
+    assert decision.then == (Action(**ATTACK),)
+    for where in ("then[0]", "then[1]", "then[2]"):
+        assert where in decision.dropped
+    assert "unknown button 'z'" in decision.dropped and decision.problem is None
+
+
+def test_a_bad_main_action_makes_the_whole_reply_unusable_as_now():
+    """S1.10.2 AC2 (the reply's action must be good)"""
+    bad = {"kind": "press", "button": "z"}
+
+    decision = Decider(FakeModel(plan_reply([ATTACK], action=bad))).decide(SCREENSHOT, "play", [])
+
+    assert decision.action == SAFE_DEFAULT and "unusable reply" in decision.problem
+    assert decision.then == ()
+
+
+def test_a_plan_lasts_at_most_10_s():
+    """S1.10.2 AC2 (the action that would take the plan past 10 s is dropped, with the rest)"""
+    long_steer = {**STEER, "duration_s": 6}
+    then = [long_steer, long_steer]  # 0.8 + 6 = 6.8 s kept; another 6 would make 12.8 s
+
+    decision = Decider(FakeModel(plan_reply(then))).decide(SCREENSHOT, "play", [])
+
+    assert decision.then == (Action(**long_steer),)
+    assert "then[1]" in decision.dropped and "10 s" in decision.dropped
+
+
+def test_then_that_is_not_a_list_is_dropped():
+    """S1.10.2 AC2 (edge: a malformed then)"""
+    decision = Decider(FakeModel(plan_reply(ATTACK))).decide(SCREENSHOT, "play", [])
+
+    assert decision.then == () and "then" in decision.dropped
+    assert decision.action == Action(**JUMP_RIGHT)
+
+
+def test_reaching_gameplay_refuses_a_move_and_drops_then():
+    """S1.10.2 AC5 (plans and combined actions only while playing)"""
+    menu = {"screen_type": "menu", "reason": "x", "action": JUMP_RIGHT, "then": [ATTACK]}
+
+    decision = Decider(FakeModel(reply(menu))).decide(SCREENSHOT, "reach gameplay", [])
+
+    assert decision.action == SAFE_DEFAULT and "move" in decision.problem
+    assert decision.then == ()
+
+
+def test_reaching_gameplay_drops_then_but_keeps_a_plain_action():
+    """S1.10.2 AC5 (a press with a then: the press stands, the then is dropped)"""
+    menu = {"screen_type": "menu", "reason": "x", "action": ATTACK, "then": [STEER]}
+
+    decision = Decider(FakeModel(reply(menu))).decide(SCREENSHOT, "reach gameplay", [])
+
+    assert decision.action == Action(**ATTACK) and decision.problem is None
+    assert decision.then == () and "only while playing" in decision.dropped
+
+
+def test_play_instructions_describe_then():
+    """S1.10.2 AC1 (the model is told about plans, in the play part only)"""
+    from game_smoke_tester.vision import REPLY_SCHEMA, SYSTEM_INSTRUCTION
+
+    text = " ".join(SYSTEM_INSTRUCTION.lower().split())
+    play_part = text[text.index('- "play"') :]
+    assert "then:" in play_part and "up to 2" in play_part
+    assert REPLY_SCHEMA["properties"]["then"]["type"] == "array"
+
+
+# --- S1.10.4 (S1.10.1 AC1, S1.10.2 AC1): the reply schema requires each kind's own fields ---
+
+
+def action_shapes(schema: dict) -> list[dict]:
+    """The per-kind shapes an action may take in the reply schema."""
+    return schema["properties"]["action"]["anyOf"]
+
+
+def test_the_reply_schema_requires_each_kinds_fields():
+    """S1.10.1 AC1 in the reply schema (the S1.10.4 replay: told only in words, the model left
+    out a move's button and duration_s in 8 of 9 replies)"""
+    from game_smoke_tester.controller import KIND_FIELDS, OPTIONAL_KIND_FIELDS
+    from game_smoke_tester.vision import REPLY_SCHEMA
+
+    shapes = {
+        shape["properties"]["kind"]["enum"][0]: shape for shape in action_shapes(REPLY_SCHEMA)
+    }
+
+    assert set(shapes) == set(KIND_FIELDS)
+    for kind, shape in shapes.items():
+        assert set(shape["required"]) == {"kind", *KIND_FIELDS[kind]}, kind
+        allowed = {"kind", *KIND_FIELDS[kind], *OPTIONAL_KIND_FIELDS.get(kind, set())}
+        assert set(shape["properties"]) == allowed, kind
+    assert shapes["move"]["required"] == ["kind", "button", "direction", "duration_s", "stick"]
+
+
+def test_then_items_take_the_same_per_kind_shapes():
+    """S1.10.2 AC1 in the reply schema"""
+    from game_smoke_tester.vision import REPLY_SCHEMA
+
+    assert REPLY_SCHEMA["properties"]["then"]["items"] == REPLY_SCHEMA["properties"]["action"]

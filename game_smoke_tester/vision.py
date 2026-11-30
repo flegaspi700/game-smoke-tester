@@ -19,7 +19,9 @@ token usage at the model's price. Design: docs/design/F1.4.md.
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
 hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
 walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
-continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1.
+continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1; the
+"move" action in the play instructions for S1.10.1, and move plans ("then") for S1.10.2
+(docs/design/F1.10.md).
 """
 
 import io
@@ -35,7 +37,10 @@ from game_smoke_tester.controller import (
     BUTTONS,
     DIRECTIONS,
     KIND_FIELDS,
+    MAX_DURATION_S,
+    OPTIONAL_KIND_FIELDS,
     STICKS,
+    TAP_S,
     Action,
     ActionError,
     check_action,
@@ -50,6 +55,8 @@ TIMEOUT_S = 30
 MAX_OUTPUT_TOKENS = 1024
 JPEG_QUALITY = 80
 RECENT_STEPS = 5
+MAX_THEN = 2  # a plan is at most 3 actions: the reply's action and 2 more (S1.10.2)
+MAX_PLAN_S = MAX_DURATION_S  # a plan's actions together last at most 10 s (S1.10.2)
 MAX_NOTES = 10  # S1.4.6 AC2: the newest are kept
 NOTE_MAX_CHARS = 200  # guessed: a note is a line, not an essay; keeps the prompt small
 TARGET_MAX_CHARS = 200  # S1.7.3 AC3: a target names one thing on screen
@@ -59,9 +66,16 @@ FAILURES_FOR_AGENT_ERROR = 3
 SCREEN_TYPES = {"menu", "loading", "cutscene", "gameplay", "other"}
 GOALS = {"reach gameplay", "play"}
 SAFE_DEFAULT = Action(kind="wait", duration_s=1)
-ACTION_FIELDS = {"kind", "button", "stick", "direction", "duration_s"}
+ACTION_FIELDS = {"kind", "button", "stick", "direction", "duration_s", "button_hold_s"}
 
 log = logging.getLogger(__name__)
+
+# A whole "move" for the instructions: in the S1.10.4 replay the model left out button and
+# duration_s in 8 of 9 replies when only the field names were listed.
+MOVE_EXAMPLE = json.dumps(
+    {"kind": "move", "stick": "left", "direction": "left", "duration_s": 0.8, "button": "a",
+     "button_hold_s": 0.5}
+)  # fmt: skip
 
 SYSTEM_INSTRUCTION = f"""\
 You are testing a PC game with an Xbox controller. Each turn you see one
@@ -103,8 +117,46 @@ Goals:
   If something blocks the straight line to your target (a counter,
   furniture, a wall), don't push into it: walk around it along the open
   floor, on the side with the clearer path, then head for the target again.
+  While playing you may also use move: push a stick and press a button at
+  the same moment, to jump while moving or attack while moving. A move
+  always needs stick, direction, duration_s and button (the button to
+  press, such as the jump button), and may add button_hold_s: how long to
+  hold that button (at most duration_s; a longer hold often means a higher
+  jump). Without button_hold_s the button is tapped. A whole move, jumping
+  left with a held jump button:
+  {MOVE_EXAMPLE}
+  While playing you may also give then: up to 2 more actions, done straight
+  after action with no new look at the screen, for things that must happen
+  in quick succession (jump, then steer in the air; jump, then attack). A
+  plan lasts at most 10 s; keep it short, and use single actions for plain
+  walking.
 """
 
+FIELD_SCHEMAS = {
+    "button": {"type": "string", "enum": sorted(BUTTONS)},
+    "stick": {"type": "string", "enum": sorted(STICKS)},
+    "direction": {"type": "string", "enum": sorted(DIRECTIONS)},
+    "duration_s": {"type": "number"},
+    "button_hold_s": {"type": "number"},
+}
+
+
+def kind_schema(kind: str) -> dict:
+    """One kind of action as a JSON schema: exactly its fields, the needed ones required."""
+    fields = sorted(KIND_FIELDS[kind] | OPTIONAL_KIND_FIELDS.get(kind, set()))
+    return {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": [kind]},
+            **{field: FIELD_SCHEMAS[field] for field in fields},
+        },
+        "required": ["kind", *sorted(KIND_FIELDS[kind])],
+    }
+
+
+# One shape per kind, so the model can't leave out a field its kind needs: in the S1.10.4
+# replay, with only "kind" required, it sent a move without its button in 8 of 9 replies.
+ACTION_SCHEMA = {"anyOf": [kind_schema(kind) for kind in sorted(KIND_FIELDS)]}
 REPLY_SCHEMA = {
     "type": "object",
     "properties": {
@@ -113,17 +165,8 @@ REPLY_SCHEMA = {
         "note": {"type": "string"},
         "target": {"type": "string"},
         "target_status": {"type": "string", "enum": sorted(TARGET_ENDS)},
-        "action": {
-            "type": "object",
-            "properties": {
-                "kind": {"type": "string", "enum": sorted(KIND_FIELDS)},
-                "button": {"type": "string", "enum": sorted(BUTTONS)},
-                "stick": {"type": "string", "enum": sorted(STICKS)},
-                "direction": {"type": "string", "enum": sorted(DIRECTIONS)},
-                "duration_s": {"type": "number"},
-            },
-            "required": ["kind"],
-        },
+        "action": ACTION_SCHEMA,
+        "then": {"type": "array", "items": ACTION_SCHEMA},  # a move plan (S1.10.2)
     },
     "required": ["screen_type", "reason", "action"],
 }
@@ -149,6 +192,7 @@ class Step:
     screen_type: str
     action: Action
     reason: str
+    then: tuple[Action, ...] = ()  # the plan's actions after action (S1.10.2)
 
 
 @dataclass(frozen=True)
@@ -163,6 +207,8 @@ class Decision:
     note: str | None = None  # something the model wants to remember (S1.4.6)
     target: str | None = None  # the target sent with this step's prompt (S1.7.3)
     retried: str | None = None  # the timeout that made this step ask again (S1.9.1)
+    then: tuple[Action, ...] = ()  # the plan's actions after action (S1.10.2)
+    dropped: str | None = None  # why some of the reply's then actions were dropped (S1.10.2)
 
 
 ModelCall = Callable[[bytes, str], ModelReply]
@@ -238,11 +284,28 @@ class Decider:
             )
         if note:
             self.remember(note)
-        if goal == "play":
-            self.keep_target(*parse_target(reply.text))
+        if goal != "play":
+            # Plans and combined actions are only for playing (S1.10.2 AC5).
+            dropped = "then dropped: plans are only while playing" if "then" in reply.text else None
+            if action.kind == "move":
+                problem = "refused move: combined actions are only while playing"
+                log.warning(problem)
+                return Decision(
+                    SAFE_DEFAULT, "", screen_type, cost, problem,
+                    target=target, retried=retried, dropped=dropped,
+                )  # fmt: skip
+            return Decision(
+                action, reason, screen_type, cost,
+                note=note, target=target, retried=retried, dropped=dropped,
+            )  # fmt: skip
+        self.keep_target(*parse_target(reply.text))
+        then, dropped = parse_plan(reply.text, action)
+        if dropped:
+            log.warning("plan: %s", dropped)
         return Decision(
-            action, reason, screen_type, cost, note=note, target=target, retried=retried
-        )
+            action, reason, screen_type, cost,
+            note=note, target=target, retried=retried, then=then, dropped=dropped,
+        )  # fmt: skip
 
     def remember(self, note: str) -> None:
         """Keep note as the newest; a repeat moves to the newest place; at most MAX_NOTES."""
@@ -291,15 +354,21 @@ def prompt_for(
         lines.append("Your last steps, oldest first:")
         for step in shown:
             fields = {k: v for k, v in vars(step.action).items() if v is not None}
-            lines.append(f"- screen: {step.screen_type}; action: {fields}; reason: {step.reason}")
+            then = "".join(f"; then: {describe(extra)}" for extra in step.then)
+            lines.append(
+                f"- screen: {step.screen_type}; action: {fields}{then}; reason: {step.reason}"
+            )
     lines.append("Choose the next action for this screenshot.")
     return "\n".join(lines)
 
 
 def describe(action: Action) -> str:
-    """An action in a few words: "press a", "hold x", "left stick right", "wait"."""
+    """An action in a few words: "press a", "left stick right", "left stick right + a", "wait"."""
     if action.kind == "stick":
         return f"{action.stick} stick {action.direction}"
+    if action.kind == "move":
+        held = f" held {action.button_hold_s:g} s" if action.button_hold_s else ""
+        return f"{action.stick} stick {action.direction} + {action.button}{held}"
     if action.kind in ("press", "hold"):
         return f"{action.kind} {action.button}"
     return action.kind
@@ -341,6 +410,51 @@ def parse_reply(text: str) -> tuple[Action, str, str, str | None]:
     note = data.get("note")
     note = note.strip()[:NOTE_MAX_CHARS] if isinstance(note, str) and note.strip() else None
     return action, reason, screen_type, note
+
+
+def action_seconds(action: Action) -> float:
+    """How long an action takes: a press is a TAP_S tap, the others their duration_s."""
+    return TAP_S if action.kind == "press" else action.duration_s
+
+
+def parse_plan(text: str, first: Action) -> tuple[tuple[Action, ...], str | None]:
+    """(then, dropped) from a reply parse_reply already accepted, whose action is first.
+
+    then is up to MAX_THEN good actions from the reply's "then", in order;
+    a bad one is dropped, as is any past MAX_THEN, and any that would take
+    the plan (first included) past MAX_PLAN_S, with the rest. dropped says
+    what was dropped and why, or is None (S1.10.2).
+    """
+    raw = json.loads(text).get("then")
+    if raw is None:
+        return (), None
+    if not isinstance(raw, list):
+        return (), f"then isn't a list: {raw!r}"[:120]
+    kept: list[Action] = []
+    problems: list[str] = []
+    seconds = action_seconds(first)
+    for index, fields in enumerate(raw):
+        where = f"then[{index}]"
+        if len(kept) == MAX_THEN:
+            problems.append(f"{where}: a plan is at most {MAX_THEN + 1} actions")
+            continue
+        try:
+            if not isinstance(fields, dict):
+                raise ActionError(f"not an action: {fields!r}")
+            unknown = set(fields) - ACTION_FIELDS
+            if unknown:
+                raise ActionError(f"unknown field {sorted(unknown)[0]!r}")
+            action = Action(**fields)
+            check_action(action)
+        except ActionError as error:
+            problems.append(f"{where}: {error}")
+            continue
+        if seconds + action_seconds(action) > MAX_PLAN_S:
+            problems.append(f"{where}: the plan would pass {MAX_PLAN_S:g} s; the rest dropped")
+            break
+        kept.append(action)
+        seconds += action_seconds(action)
+    return tuple(kept), "; ".join(problems) or None
 
 
 def parse_target(text: str) -> tuple[str | None, str | None]:

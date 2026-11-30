@@ -11,7 +11,8 @@ own thread, so writing a line is locked. Design: docs/design/F1.4.md.
 
 Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1;
 a step's note for S1.4.6; note lines for S1.6.2; a step's target for S1.7.3; "stuck" for S1.7.4;
-the result line's end_time for S3.3.1; a step's "retried" for S1.9.1.
+the result line's end_time for S3.3.1; a step's "retried" for S1.9.1; a step's "then" and
+"dropped" for S1.10.3.
 """
 
 import json
@@ -71,6 +72,8 @@ class RunLog:
         target: str | None = None,
         stuck: bool = False,
         retried: str | None = None,
+        then: tuple[Action, ...] = (),
+        dropped: str | None = None,
     ) -> None:
         """One agent step. at_s is seconds since the game's session started.
 
@@ -78,7 +81,8 @@ class RunLog:
         sent with its prompt (S1.7.3), are written only when given; "stuck":
         true only when its prompt had the stuck notice (S1.7.4); retried, the
         timeout that made the step ask the model again, only when there was one
-        (S1.9.1).
+        (S1.9.1); then, a move plan's further actions, and dropped, what was
+        left out of the plan, only when there are any (S1.10.3).
         """
         fields = {k: v for k, v in vars(action).items() if v is not None}
         extra = {"note": note} if note is not None else {}
@@ -88,6 +92,10 @@ class RunLog:
             extra["stuck"] = True
         if retried is not None:
             extra["retried"] = retried
+        if then:  # a move plan's further actions, in order (S1.10.3)
+            extra["then"] = [{k: v for k, v in vars(a).items() if v is not None} for a in then]
+        if dropped is not None:
+            extra["dropped"] = dropped
         self._write(
             {
                 "type": "step",

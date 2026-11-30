@@ -12,7 +12,8 @@ which also fixes the run-log formats the watchdogs (F2.1) and frame times
 Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video);
 the results table across games for S3.3.1; the run's spend as the sum of its games for B10;
 a recovered hang as a Warning for S3.4.1; "no game issues" for B8; stutter counts for S3.4.2;
-jumping the video from the FPS chart and table for S3.4.3; each chart's own ids for B11.
+jumping the video from the FPS chart and table for S3.4.3; each chart's own ids for B11;
+a step's move plan and what was dropped from it for S1.10.3.
 """
 
 import argparse
@@ -343,7 +344,15 @@ def video_part(game: GameReport, video_id: str) -> tuple[str, bool]:
 
 
 def describe_action(action: dict) -> str:
-    """ "press a", "hold b 1 s", "stick left up-left 1.5 s", "wait 1 s"."""
+    """ "press a", "hold b 1 s", "stick left up-left 1.5 s", "wait 1 s",
+    "move left right 0.8 s + a held 0.5 s" (S1.10.3)."""
+    if action.get("kind") == "move":
+        text = (
+            f"move {action.get('stick')} {action.get('direction', '').replace('_', '-')} "
+            f"{action.get('duration_s', 0):g} s + {action.get('button')}"
+        )
+        hold = action.get("button_hold_s")
+        return text + (f" held {hold:g} s" if hold else "")
     words = [action.get("kind", "?")]
     if action.get("button"):
         words.append(action["button"])
@@ -352,6 +361,12 @@ def describe_action(action: dict) -> str:
     if action.get("duration_s") is not None:
         words.append(f"{action['duration_s']:g} s")
     return " ".join(words)
+
+
+def describe_step_actions(step: dict) -> str:
+    """A step's action, then each action of its move plan (S1.10.3)."""
+    actions = [step.get("action", {}), *step.get("then", [])]
+    return ", then ".join(describe_action(action) for action in actions)
 
 
 def steps_part(game: GameReport, video_id: str | None) -> str:
@@ -374,9 +389,11 @@ def steps_part(game: GameReport, video_id: str | None) -> str:
         body = (
             f"{picture}"
             f'<span class="step-meta">{clock_time(at)} · {escape(step.get("screen_type", ""))} · '
-            f"{escape(describe_action(step.get('action', {})))}</span>"
+            f"{escape(describe_step_actions(step))}</span>"
             f'<span class="step-reason">{escape(step.get("reason") or "")}</span>'
         )
+        if step.get("dropped"):
+            body += f'<span class="step-dropped">dropped: {escape(step["dropped"])}</span>'
         if video_id:
             items.append(
                 f'<li><button type="button" class="step" data-video="{video_id}" '
@@ -568,6 +585,7 @@ button:hover { border-color: var(--focus); }
 .step img, .step-missing { grid-row: span 2; width: 5.5rem; height: auto; }
 .step-missing { font-size: .8rem; color: var(--muted); font-style: italic; }
 .step-meta { font-size: .85rem; color: var(--muted); }
+.step-dropped { grid-column: 2; font-size: .8rem; color: var(--warning); }
 .step[aria-current="step"] { background: var(--panel); box-shadow: inset 4px 0 0 var(--focus); }
 table { border-collapse: collapse; margin-top: .5rem; }
 th, td { border: 1px solid var(--line); padding: .15rem .6rem; text-align: right; }

@@ -14,7 +14,8 @@ drops it to unplug. It doesn't report which XInput slot the pad got: ViGEm's
 answer is wrong when another controller is plugged in (decisions 2026-11-24),
 and games read any slot.
 
-Built for S1.3.1 and S1.3.2.
+Built for S1.3.1 and S1.3.2; the "move" kind (a stick and a button together) for S1.10.1
+(docs/design/F1.10.md).
 """
 
 import math
@@ -59,8 +60,10 @@ KIND_FIELDS = {
     "hold": {"button", "duration_s"},
     "stick": {"stick", "direction", "duration_s"},
     "wait": {"duration_s"},
+    "move": {"stick", "direction", "duration_s", "button"},  # S1.10.1: both together
 }
-OPTIONAL_FIELDS = ("button", "stick", "direction", "duration_s")
+OPTIONAL_KIND_FIELDS = {"move": {"button_hold_s"}}  # allowed for that kind, not needed
+OPTIONAL_FIELDS = ("button", "stick", "direction", "duration_s", "button_hold_s")
 MAX_DURATION_S = 10
 TAP_S = 0.15
 PLUG_IN_TRIES = 3
@@ -101,7 +104,8 @@ class Action:
     button: str | None = None  # press, hold
     stick: str | None = None  # stick
     direction: str | None = None  # stick
-    duration_s: float | None = None  # hold, stick, wait: above 0, at most MAX_DURATION_S
+    duration_s: float | None = None  # hold, stick, wait, move: above 0, at most MAX_DURATION_S
+    button_hold_s: float | None = None  # move only: hold the button this long (else a tap)
 
 
 def check_action(action: Action) -> None:
@@ -109,11 +113,12 @@ def check_action(action: Action) -> None:
     needed = KIND_FIELDS.get(action.kind)
     if needed is None:
         raise ActionError(f"unknown kind {action.kind!r} (use one of {sorted(KIND_FIELDS)})")
+    allowed = needed | OPTIONAL_KIND_FIELDS.get(action.kind, set())
     for field in OPTIONAL_FIELDS:
         present = getattr(action, field) is not None
         if field in needed and not present:
             raise ActionError(f"{action.kind} needs {field}")
-        if field not in needed and present:
+        if field not in allowed and present:
             raise ActionError(f"{action.kind} doesn't take {field}")
 
     if "button" in needed and action.button not in BUTTONS:
@@ -131,6 +136,14 @@ def check_action(action: Action) -> None:
         if not is_number or not math.isfinite(duration) or not 0 < duration <= MAX_DURATION_S:
             raise ActionError(
                 f"duration_s must be above 0 and at most {MAX_DURATION_S} (got {duration!r})"
+            )
+    hold = action.button_hold_s
+    if hold is not None:
+        is_number = isinstance(hold, int | float) and not isinstance(hold, bool)
+        if not is_number or not math.isfinite(hold) or not 0 < hold <= action.duration_s:
+            raise ActionError(
+                f"button_hold_s must be above 0 and at most the move's duration_s "
+                f"({action.duration_s!r}) (got {hold!r})"
             )
 
 
@@ -198,7 +211,9 @@ class Controller:
     def perform(self, action: Action) -> None:
         """Check action, then carry it out; returns when it's over.
 
-        A press is a TAP_S tap; a hold or stick push lasts its duration_s.
+        A press is a TAP_S tap; a hold or stick push lasts its duration_s. A
+        move pushes the stick for duration_s and, at the same moment, taps the
+        button, or holds it for button_hold_s (S1.10.1).
         Raises ActionError before touching the pad if the action is bad. Any
         error during the action releases every input before it goes on up.
         """
@@ -213,6 +228,13 @@ class Controller:
             elif action.kind == "stick":
                 self._set_stick(action.stick, *DIRECTION_XY[action.direction])
                 sleep(action.duration_s)
+            elif action.kind == "move":
+                self._set_stick(action.stick, *DIRECTION_XY[action.direction])
+                self._set_button(action.button, pressed=True)
+                held_s = min(action.button_hold_s or TAP_S, action.duration_s)
+                sleep(held_s)
+                self._set_button(action.button, pressed=False)
+                sleep(action.duration_s - held_s)
             else:  # wait
                 sleep(action.duration_s)
         finally:
