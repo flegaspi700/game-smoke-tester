@@ -59,11 +59,11 @@ def picture_issues(tmp_path, tag, problem: str) -> tuple[int, list[dict], str]:
     code = main([str(config)], make_decider=PressingDecider, runs_dir=runs)
     [run_folder] = run_folders(runs)
     lines = game_log(run_folder)
+    assert lines[-1]["type"] == "result"  # the watch's issues come before the result line
     issues = [ln for ln in lines if ln["type"] == "issue" and ln["kind"] in PICTURE_KINDS]
     return code, issues, (run_folder / "report.html").read_text(encoding="utf-8")
 
 
-@pytest.mark.xfail(reason="F2.3 isn't built yet", strict=True)
 def test_a_frozen_picture_is_recorded_once_with_its_time_and_duration(tmp_path, tag, key):
     """F2.3 Done when (the freeze)"""
     code, issues, report = picture_issues(tmp_path, tag, "freeze")
@@ -77,7 +77,6 @@ def test_a_frozen_picture_is_recorded_once_with_its_time_and_duration(tmp_path, 
     assert tagged_still_running(tag) == []
 
 
-@pytest.mark.xfail(reason="F2.3 isn't built yet", strict=True)
 def test_a_black_screen_is_recorded_once_with_its_time_and_duration(tmp_path, tag, key):
     """F2.3 Done when (the black screen)"""
     code, issues, report = picture_issues(tmp_path, tag, "black")
