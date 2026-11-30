@@ -6,6 +6,27 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-30 — Phases 3 and 4 planned; F1.8, F1.9 and F1.10 done (Gemini 4 Hydrogen, retries, jumping onto ledges)
+
+**Worked on:** /breakdown (Phases 3 and 4), S1.8.1, S1.8.2, F1.9 (S1.9.1), F1.10 design and S1.10.1-S1.10.4
+**Time spent:** 2.7h (estimated: about 15:47 to 18:26)
+**Changed:**
+- Breakdown (PR #59): Phase 3 "Demo-polished" (planned end 2026-12-07): the model choice, fewer lost steps, combined actions and move plans, B5 and B4, the demo package (new epic E4). Phase 4 "Control panel" (about 2026-12-21, new epic E5): a page on 127.0.0.1 to list, add and remove games (with an online check: Gemini search, then local signs, then the owner), start runs (a short demo run), and watch the live feed. Vision sentence added. 57 stories.
+- S1.8.1 (PR #60): 20 saved frames on `gemini-3.8-flash`, `gemini-3.5-flash-lite` and `gemini-4-hydrogen` ($0.21); `gemini-nano-banana-2.1` tried too: an image model, no text replies. Owner chose Hydrogen (median 2.8 s against 8.3 s, as good or better); decision logged. S4.1.1 AC3 added: the README explains the cost (measured: 33 calls, $0.12 a game on 3.8 Flash).
+- S1.8.2 (PR #61): the agent uses Hydrogen. Its first real run followed the instructions' old "start a new game" and started one in South of Midnight; the reach-gameplay instruction now says Continue, Resume or Load first (AC3, owner). Repeat run chose Continue: 61 calls, $0.327 a game, no failed calls. Cost cap $3 in the games config (owner).
+- F1.9 (PR #62): a timed-out call is retried once, unless the cap is reached; the step line notes "retried". Acceptance test first.
+- F1.10: design approved (PR #63; a `move` kind, plans as `action` + up to 2 `then`, play only; decision logged; three criteria made exact or added). Built (PR #64): `move` read back on the real pad; plans with stop and play-time checks; run log and report. The replays showed the model leaving out a move's button until the reply schema gave each kind its own shape with its fields required (9 of 9 usable after). Real Silksong run ($0.403): Hornet jumped onto the upper ledge with a move at 50 s and onto a mossy ledge with a plan at 174 s; owner checked the video.
+- Spent since the Phase 2 report: about $1.61 (model comparison $0.21, Nano Banana probes $0.05, two South of Midnight runs on Hydrogen $0.74, three Silksong replays and a probe $0.21, the Silksong run $0.40); November about $5.60 in all (the earlier $3.99 at 2027 prices, plus this). `portfolio.json`: Phase 3, 46 of 57 stories, 3 open bugs.
+
+**Stopped at:** `main` at cc42314, everything merged; this entry on `docs/session-log-2026-11-30-evening`, uncommitted. Last full suite (F1.10 branch, now on main): 454 passed, 1 deselected.
+**Next step:** `/fix-bug B5` (video lag under heavy GPU load: the CPU-encoding idea in its entry, likely a decision), then `/fix-bug B4`, then `/story F4.1` (README with the "What it costs" section, demo script, recording), then the Phase 3 exit run (five games on Hydrogen, about $1.65-2.05 within the $3 cap).
+**Open questions:**
+- Is the owner's South of Midnight save the original, or the new game's from S1.8.2's first run? (Asked, not answered.)
+- `/report` for Phase 3 when it closes: Hydrogen's cost a game ($0.33-0.41) against the $15 monthly budget (November about $5.60 so far).
+- Still open from before: turn off the NVIDIA overlay before demo recordings?
+
+---
+
 ## 2026-11-30 — Phase 2 closed: exit run passed, retrospective and report
 
 **Worked on:** B12, B13, B14, play hints, the Phase 2 exit run (three runs), end-of-phase checks, /report
