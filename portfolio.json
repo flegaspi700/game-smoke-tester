@@ -15,11 +15,14 @@
   },
   "progress": {
     "stories_done": 39,
-    "stories_total": 39,
+    "stories_total": 57,
     "open_bugs": 3,
     "as_of": "2026-11-30"
   },
-  "next_milestone": null,
+  "next_milestone": {
+    "name": "Phase 3 done",
+    "date": "2026-12-07"
+  },
   "risks": [
     {
       "title": "Video lags under heavy GPU load (B5)",
