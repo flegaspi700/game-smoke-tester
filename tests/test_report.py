@@ -86,7 +86,10 @@ def test_report_works_offline_from_the_folder(tmp_path):
     assert parser.links, "the report should link the video"
     for link in parser.links:
         assert not link.startswith(("/", "file:")), link
-        assert (run / link).exists(), link
+        if link.startswith("#"):  # a link within the page (S3.3.1's table): its target exists
+            assert f'id="{link[1:]}"' in html, link
+        else:
+            assert (run / link).exists(), link
 
 
 def test_text_from_the_run_log_is_escaped(tmp_path):

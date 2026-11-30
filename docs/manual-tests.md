@@ -347,6 +347,32 @@ which real runs don't have until F2.1 and F2.2).
 
 ---
 
+## F3.3 — Results across games
+
+### F3.3 Done when — the results table
+
+**What to check:** F3.3 Done when: after a multi-game run, the report
+opens on a results table with one row per game, each linking to that
+game's section. Uses the F1.6 five-game run, rebuilt ($0, no game needed).
+
+**Steps:**
+1. Rebuild its report: `uv run python -m game_smoke_tester.report runs/20261126-102003`.
+2. Open `runs/20261126-102003/report.html` by double-click.
+3. Check the table is the first thing under the heading: one row per game
+   (name, verdict, time to gameplay, average FPS, 1% low, issues, cost),
+   and the whole run's duration and total cost below.
+4. Click each game's name: the page jumps to that game's section. Also
+   with the keyboard (Tab to the name, Enter), and in dark mode.
+5. Check the numbers against each game's section, and the totals against
+   `tester.log` ("Model calls: 235, spent $0.784"; 10:20:03 to 10:42:52).
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+
+---
+
 ## F2.2 — Frame rate and stutter
 
 **What to check:** F2.2 Done when: for South of Midnight, the report shows

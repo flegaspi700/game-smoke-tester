@@ -195,7 +195,7 @@ H.264 MP4 through ffmpeg from `imageio-ffmpeg` (NVENC on the GPU, else
 libx264). Fragmented, so a cut-short video plays; video time is wall time
 from `Recorder.started`, which is also the run log's zero. The run log is built (F1.4,
 `game_smoke_tester/run_log.py`): JSON lines (a meta line, then step and
-issue lines, then a result line with the calls and spend), each flushed as
+issue lines, then a result line with the calls, spend and end time), each flushed as
 it's written, with the API key redacted.
 
 ### Report builder (F3.2, F3.3)
@@ -207,8 +207,11 @@ facts, its video with the agent's steps beside it (highlighted as it
 plays, click to jump), the issues (click to jump) and an FPS chart with a
 data table; "not recorded" with the reason for anything missing. Built at
 the end of every run, or rebuilt with `python -m game_smoke_tester.report
-<run folder>`. Works offline; everything from the run log is escaped. The
-results table across games is F3.3.
+<run folder>`. Works offline; everything from the run log is escaped.
+Built (F3.3): a results table at the top, a row per game linking to its
+section (verdict, time to gameplay, FPS, 1% low, issue count, cost; the
+reason instead of numbers for a game that was skipped or didn't launch),
+and the run's duration and total cost.
 
 ## Interfaces
 
