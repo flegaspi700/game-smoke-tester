@@ -73,7 +73,7 @@ class FakeGame:
         self.hints: list[str | None] = []
         self.stucks: list[list[Action] | None] = []
 
-    def decide(self, screenshot, goal, recent, hint=None, stuck=None) -> Decision:
+    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
         self.goals.append(goal)
         self.hints.append(hint)
         self.stucks.append(stuck)
@@ -494,7 +494,7 @@ class WatchedGame:
         self.decisions = list(decisions)
         self.seen: list[str] = []
 
-    def decide(self, screenshot, goal, recent, hint=None, stuck=None) -> Decision:
+    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
         self.seen.append(self.play_state.read().screen_type)
         return self.decisions.pop(0) if len(self.decisions) > 1 else self.decisions[0]
 

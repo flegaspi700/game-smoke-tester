@@ -543,13 +543,13 @@ then answers, the step uses the answer and the run log notes the retry.
 **Story:** As the owner, I want a timed-out model call tried again once,
 so that a slow reply doesn't cost the agent a step (14, 9 and 3 timeouts
 in the Phase 2 exit runs).
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a call that times out, when the agent decides, then it retries once and the step uses the retry's reply, with both calls' cost counted.
-- [ ] AC2 [unit] Given two timeouts in a row, when the agent decides, then it falls back to a short wait with the problem noted, as now.
-- [ ] AC3 [unit] Given an unusable reply (not a timeout), when the agent decides, then there's no retry.
-- [ ] AC4 [unit] Given the cost cap reached during the step, when a retry would be needed, then there's no retry.
+- [x] AC1 [unit] Given a call that times out, when the agent decides, then it retries once and the step uses the retry's reply, with both calls' cost counted.
+- [x] AC2 [unit] Given two timeouts in a row, when the agent decides, then it falls back to a short wait with the problem noted, as now.
+- [x] AC3 [unit] Given an unusable reply (not a timeout), when the agent decides, then there's no retry.
+- [x] AC4 [unit] Given the cost cap reached during the step, when a retry would be needed, then there's no retry.
 
 ### F1.10 — Combined actions and move plans (Phase 3)
 
