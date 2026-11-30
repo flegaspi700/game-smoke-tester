@@ -154,9 +154,10 @@ def test_unusable_reply_gives_the_safe_default_and_logs_the_problem(payload, pro
 
 @pytest.mark.parametrize("error", [RuntimeError("503 unavailable"), TimeoutError("30 s")])
 def test_failed_call_gives_the_safe_default_and_logs_the_error(error, caplog):
-    """S1.4.2 AC3 (fails, or takes longer than 30 s: the SDK's timeout raises)"""
+    """S1.4.2 AC3 (fails, or takes longer than 30 s: the SDK's timeout raises; a timeout is
+    retried once since S1.9.1, so the fake fails twice)"""
     with caplog.at_level(logging.WARNING, logger="game_smoke_tester.vision"):
-        decision = Decider(call_model=FakeModel(error)).decide(SCREENSHOT, "play", [])
+        decision = Decider(call_model=FakeModel(error, error)).decide(SCREENSHOT, "play", [])
 
     assert decision.action == SAFE_DEFAULT
     assert decision.cost_usd == 0
@@ -590,3 +591,81 @@ def test_reach_gameplay_says_to_continue_and_start_a_new_game_only_without_a_sav
     assert "continue, resume or load" in sent
     assert "new game only when there's none" in sent
     assert "start a new game." not in sent  # the old, unconditional line
+
+
+# --- S1.9.1: a timed-out call is tried again once ---
+
+TIMED_OUT = TimeoutError("504 DEADLINE_EXCEEDED: Deadline expired before operation could complete.")
+
+
+def test_a_timed_out_call_is_retried_once_and_the_step_uses_the_retry(caplog):
+    """S1.9.1 AC1"""
+    model = FakeModel(TIMED_OUT, reply(GOOD, 2000, 100))
+
+    with caplog.at_level(logging.WARNING, logger="game_smoke_tester.vision"):
+        decision = Decider(call_model=model).decide(SCREENSHOT, "play", [])
+
+    assert len(model.calls) == 2 and model.calls[0] == model.calls[1]  # the same request again
+    assert decision.action == Action(kind="press", button="a") and decision.problem is None
+    assert "DEADLINE_EXCEEDED" in decision.retried
+    assert decision.cost_usd == pytest.approx(0.00375)  # the timed-out call has no tokens: $0
+    assert "retrying once" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error", [TIMED_OUT, TimeoutError("30 s"), RuntimeError("Request timed out")]
+)
+def test_the_kinds_of_timeout_are_all_retried(error):
+    """S1.9.1 AC1 (the server's 504 DEADLINE_EXCEEDED, Python's TimeoutError, the SDK's
+    "timed out")"""
+    model = FakeModel(error, reply(GOOD))
+
+    decision = Decider(call_model=model).decide(SCREENSHOT, "play", [])
+
+    assert len(model.calls) == 2 and decision.problem is None
+
+
+def test_two_timeouts_in_a_row_fall_back_to_the_safe_wait():
+    """S1.9.1 AC2"""
+    model = FakeModel(TIMED_OUT, TimeoutError("again"), reply(GOOD))
+    decider = Decider(call_model=model)
+
+    decision = decider.decide(SCREENSHOT, "play", [])
+
+    assert len(model.calls) == 2  # one retry, no more
+    assert decision.action == SAFE_DEFAULT and decision.cost_usd == 0
+    assert "again" in decision.problem and "DEADLINE_EXCEEDED" in decision.problem
+    assert decider.decide(SCREENSHOT, "play", []).problem is None  # the next step goes on
+
+
+def test_two_timeouts_count_as_one_failed_step_toward_the_agent_error():
+    """S1.9.1 AC2 (as now: 3 failed steps in a row, not 3 calls, end the game)"""
+    decider = Decider(call_model=FakeModel(*[TIMED_OUT] * 6))
+    decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    with pytest.raises(AgentError, match="3 model calls failed in a row"):
+        decider.decide(SCREENSHOT, "play", [])
+
+
+@pytest.mark.parametrize(
+    "first", [RuntimeError("503 unavailable"), reply(""), reply({"screen_type": "menu"})]
+)
+def test_other_failures_and_unusable_replies_are_not_retried(first):
+    """S1.9.1 AC3 (only a timeout gets a second try)"""
+    model = FakeModel(first, reply(GOOD))
+
+    decision = Decider(call_model=model).decide(SCREENSHOT, "play", [])
+
+    assert len(model.calls) == 1 and decision.action == SAFE_DEFAULT
+    assert decision.retried is None
+
+
+def test_no_retry_when_the_cost_cap_is_reached():
+    """S1.9.1 AC4 (the agent says whether another call may be made)"""
+    model = FakeModel(TIMED_OUT, reply(GOOD))
+
+    decision = Decider(call_model=model).decide(SCREENSHOT, "play", [], may_retry=lambda: False)
+
+    assert len(model.calls) == 1 and decision.action == SAFE_DEFAULT
+    assert "DEADLINE_EXCEEDED" in decision.problem and decision.retried is None

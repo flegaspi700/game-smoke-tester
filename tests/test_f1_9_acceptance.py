@@ -7,8 +7,6 @@ capture from test_agent.py. Built for F1.9.
 
 import json
 
-import pytest
-
 from game_smoke_tester.agent import Budget, StopSignal, run_agent
 from game_smoke_tester.controller import Action
 from game_smoke_tester.run_log import RunLog
@@ -24,7 +22,6 @@ MENU_PRESS_A = {
 }
 
 
-@pytest.mark.xfail(reason="F1.9 isn't built yet", strict=True)
 def test_a_timed_out_call_is_retried_and_the_step_uses_the_answer(tmp_path):
     """F1.9 Done when"""
     clock = FakeClock()

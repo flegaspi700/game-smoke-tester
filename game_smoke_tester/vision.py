@@ -19,7 +19,7 @@ token usage at the model's price. Design: docs/design/F1.4.md.
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
 hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
 walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
-continuing the saved game for S1.8.2.
+continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1.
 """
 
 import io
@@ -162,6 +162,7 @@ class Decision:
     problem: str | None = None
     note: str | None = None  # something the model wants to remember (S1.4.6)
     target: str | None = None  # the target sent with this step's prompt (S1.7.3)
+    retried: str | None = None  # the timeout that made this step ask again (S1.9.1)
 
 
 ModelCall = Callable[[bytes, str], ModelReply]
@@ -187,29 +188,43 @@ class Decider:
         recent: list[Step],
         hint: str | None = None,
         stuck: list[Action] | None = None,
+        may_retry: Callable[[], bool] | None = None,
     ) -> Decision:
-        """The next action for screenshot. Raises AgentError on the 3rd failed call in a row.
+        """The next action for screenshot. Raises AgentError on the 3rd failed step in a row.
 
         hint is the game's play_hint, sent only with the "play" goal (S1.7.1).
         The kept target is sent and updated only with the "play" goal (S1.7.3).
         stuck, the moves that barely changed the screen, adds the stuck notice
-        with the "play" goal (S1.7.4).
+        with the "play" goal (S1.7.4). A call that times out is made once more,
+        unless may_retry says no more calls may be made (the cost cap, S1.9.1);
+        the Decision's retried then says why.
         """
         if self._call_model is None:
             self._call_model = gemini_caller()
         target = self.target if goal == "play" else None
+        retried: str | None = None
         try:
             prompt = prompt_for(goal, recent, self.notes, hint, target, stuck)
-            reply = self._call_model(jpeg_bytes(screenshot), prompt)
+            image = jpeg_bytes(screenshot)
+            try:
+                reply = self._call_model(image, prompt)
+            except Exception as first:
+                if not is_timeout(first) or (may_retry is not None and not may_retry()):
+                    raise
+                retried = str(first)
+                log.warning("model call timed out (%s): retrying once", first)
+                reply = self._call_model(image, prompt)
         except Exception as error:  # any failure, the SDK's timeout included
             self._failures_in_a_row += 1
             problem = f"model call failed: {error}"
+            if retried:
+                problem = f"model call failed: {retried}; retried once: {error}"
             log.warning(problem)
             if self._failures_in_a_row >= FAILURES_FOR_AGENT_ERROR:
                 raise AgentError(
                     f"{FAILURES_FOR_AGENT_ERROR} model calls failed in a row; last: {error}"
                 ) from error
-            return Decision(SAFE_DEFAULT, "", "other", 0.0, problem, target=target)
+            return Decision(SAFE_DEFAULT, "", "other", 0.0, problem, target=target, retried=retried)
 
         self._failures_in_a_row = 0
         cost = cost_usd(reply)
@@ -218,12 +233,16 @@ class Decider:
         except ValueError as error:
             problem = f"unusable reply: {error}"
             log.warning(problem)
-            return Decision(SAFE_DEFAULT, "", "other", cost, problem, target=target)
+            return Decision(
+                SAFE_DEFAULT, "", "other", cost, problem, target=target, retried=retried
+            )
         if note:
             self.remember(note)
         if goal == "play":
             self.keep_target(*parse_target(reply.text))
-        return Decision(action, reason, screen_type, cost, note=note, target=target)
+        return Decision(
+            action, reason, screen_type, cost, note=note, target=target, retried=retried
+        )
 
     def remember(self, note: str) -> None:
         """Keep note as the newest; a repeat moves to the newest place; at most MAX_NOTES."""
@@ -345,6 +364,13 @@ def cost_usd(reply: ModelReply) -> float:
     return (
         reply.input_tokens * PRICE_PER_M_INPUT_USD + reply.output_tokens * PRICE_PER_M_OUTPUT_USD
     ) / 1_000_000
+
+
+def is_timeout(error: Exception) -> bool:
+    """True if a model call failed by taking too long: the server's 504 DEADLINE_EXCEEDED,
+    Python's TimeoutError, or the SDK's "timed out" (S1.9.1)."""
+    text = str(error)
+    return isinstance(error, TimeoutError) or "DEADLINE_EXCEEDED" in text or "timed out" in text
 
 
 def jpeg_bytes(image: Image.Image) -> bytes:

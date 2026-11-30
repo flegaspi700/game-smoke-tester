@@ -236,3 +236,19 @@ def test_a_step_sent_with_the_stuck_notice_has_stuck_true(tmp_path):
     steps = lines(path)[1:]
     assert steps[0]["stuck"] is True and steps[0]["target"] == "the ledge"
     assert "stuck" not in steps[1] and "target" not in steps[1]
+
+
+def test_a_step_notes_the_timeout_it_retried_only_when_there_was_one(tmp_path):
+    """S1.9.1 AC1 (the run log says a step asked the model again, and why)"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="G", settings={}, versions={})
+        log.step(1.0, "menu", Action(kind="press", button="a"), "x", 0.004, "s1.jpg", None)
+        log.step(
+            2.0, "menu", Action(kind="press", button="a"), "x", 0.004, "s2.jpg", None,
+            retried="504 DEADLINE_EXCEEDED",
+        )  # fmt: skip
+
+    _, plain, retried = lines(path)
+    assert "retried" not in plain
+    assert retried["retried"] == "504 DEADLINE_EXCEEDED"
