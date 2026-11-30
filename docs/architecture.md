@@ -176,7 +176,7 @@ stops. Stopped before the tester closes the game, so that close is never a
 crash.
 Built (F2.3): `game_smoke_tester/picture_watch.py` takes the latest
 captured picture twice a second during play, on its own thread. A picture
-that changes over under 1% of its pixels for 10 s while the agent sends
+that changes over under 0.1% of its pixels for 10 s while the agent sends
 input (not on a menu or loading screen) is a freeze; 98% or more of the
 pixels near-black for 10 s is a black screen. The agent loop shares what
 it's doing through `agent.PlayState`. Each is written once, with its start

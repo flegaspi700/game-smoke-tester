@@ -485,6 +485,32 @@ acceptable (B5, owner 2026-11-25). About $0.20.
 
 ---
 
+## Phase 2 exit run
+
+**What to check:** Phase 2's exit criteria (Phases table in
+`docs/requirements.md`) on a real run: one command runs 3 to 5 installed
+games unattended and produces a report with a results table and a section
+per game; it reaches gameplay in more than half of them; every claim in
+the report matches the video. About $0.80, 25 minutes hands off.
+
+**Steps:**
+1. `games.toml` with the five Phase 2 games and their play hints. Close
+   other windows. Run `uv run --env-file .env python -m game_smoke_tester games.toml`
+   and leave the PC alone until it ends. Note the exit code.
+2. From each game's result line: gameplay reached within 300 s, played
+   about 180 s.
+3. Open `runs/<time>/report.html`: the results table, then each game's
+   section. Watch each video beside its steps and check every claim
+   (verdict, issues, FPS) against it.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-30 | 653c1f3 | Fail | `runs/20261130-130629/`, nobody touched the PC. Exit code 0, 28 min 38 s, 133 model calls, $0.436. All five reached gameplay (South of Midnight 2:05, Silksong 1:11, Hi-Fi RUSH 2:50, Vampire Survivors 2:37, Indiana Jones 2:21) and played about 3 minutes. Verdicts: Pass, Fail, Pass, Pass, Warning (Indiana Jones: 25 FPS average, a frame drop, 131 stutters). Fails "every claim matches the video": Silksong's Fail came from three false freezes, Hornet attacking in place (B13). 14 model calls timed out (504 DEADLINE_EXCEEDED); the agent carried on, but gameplay took longer to reach than in the F1.6 run. In Silksong the model thought Hornet was trapped in the cage and attacked it for about 2 minutes (she was in front of the broken cage); its hint's "attack it with X first" didn't help. |
+
+---
+
 ## NFR3 — The tester's cost to the game's FPS
 
 **What to check:** capture, recording and monitoring lower the game's

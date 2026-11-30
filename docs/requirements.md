@@ -554,7 +554,7 @@ while the agent is playing, so that freezes show up in the report.
 **Status:** Done
 
 **Acceptance criteria:**
-- [x] AC1 [unit] Given frames during play that stay the same (under 1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded.
+- [x] AC1 [unit] Given frames during play that stay the same (under 0.1% of pixels changing) for 10 s while the agent is sending input, when checked, then a "freeze" issue is recorded. (Changed 2026-11-30 from 1%, B13.)
 - [x] AC2 [unit] Given a still picture while the agent isn't sending input or the screen type is menu or loading, when checked, then nothing is recorded.
 
 #### S2.3.2 — Detect a black screen
@@ -729,6 +729,24 @@ the video there, so that I can see what caused a dip.
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
 | B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
 | B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only) | Closed: not a bug (the PC was in use) | Not reproduced with the PC idle (30 of 30 in a loop; a full suite of 390). Diagnostic: the stand-in's `--frame-log`, printed by the three tests when they fail; `tests/test_frame_rate.py`: `test_the_stand_in_logs_the_frames_it_flips_each_second` |
+| B13 | A small character attacking in place in a 2D game is called a freeze | F2.3 (S2.3.1), found 2026-11-30 in the Phase 2 exit run | High (a game that ran fine gets a false Fail verdict, so the report contradicts its video) | Fixed | `tests/test_picture_watch.py`: `test_a_small_character_attacking_in_place_is_not_a_freeze` |
+
+**B13 — A small character attacking in place in a 2D game is called a freeze**
+- **Steps:** the Phase 2 exit run, `runs/20261130-130629/`, Hollow Knight:
+  Silksong. The agent pressed X again and again with Hornet standing in
+  front of the cage (about 77 s to 230 s).
+- **Expected:** no freeze. The game was running: Hornet changed pose
+  (slashing, crouching) and PresentMon recorded about 238 FPS.
+- **Actual:** three "freeze" issues (at 72.6 s for 12.5 s, 95.6 s for
+  21.8 s, 152.1 s for 102.9 s), so a Fail verdict the video contradicts.
+  Hornet is small in a still 2D scene: attacking in place changed only
+  0.1-0.8% of the picture, under S2.3.1's 1%.
+- **Fix:** 2026-11-30: "still" is now under 0.1% of the pixels changing
+  (the owner's choice, option 1; S2.3.1 AC1 changed; decision logged). A
+  picture that has really stopped changes 0%. Replaying the exit run's five
+  videos through the check: at 1%, Silksong's false freezes come back (the
+  first at 72 s for 12.5 s, as in the run); at 0.1%, none in any game. The
+  stand-in's real freeze is still caught (F2.3's acceptance test).
 
 **B12 — PresentMon sometimes catches few or no frames from the stand-in game during a full suite run**
 - **Steps:** run the full suite (`uv run pytest`). Seen twice on

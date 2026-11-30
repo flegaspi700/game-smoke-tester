@@ -64,8 +64,8 @@ def test_a_freeze_still_going_when_the_session_ends_is_recorded_so_far():
     assert checker.finish(18.0) == [(2.0, "freeze", {"duration_s": 16.0})]
 
 
-def test_a_change_under_1_percent_of_the_picture_is_still_a_freeze():
-    """S2.3.1 AC1 (a blinking cursor or a clock doesn't hide a freeze)"""
+def test_a_change_under_0_1_percent_of_the_picture_is_still_a_freeze():
+    """S2.3.1 AC1 (a blinking cursor or a clock doesn't hide a freeze; under 0.1% since B13)"""
     tiny = [picture(100)] * 12 + [_with_spot(picture(100))] * 13 + [picture(100)] * 5
 
     issues = feed(PictureChecker(), moving(2) + tiny + moving(2))
@@ -226,3 +226,24 @@ def test_a_black_screen_before_play_starts_is_not_recorded():
 
     assert feed(checker, black(30), state=PlaySnapshot(False, "loading", None)) == []
     assert checker.finish(15.0) == []
+
+
+# --- B13: a small character changing pose in a still 2D scene is not a freeze ---
+
+
+def small_character(x: int) -> Image.Image:
+    """A still scene with a small character (14 px of 256) at x: Hornet in Silksong."""
+    image = Image.new("RGB", SIZE, (40, 90, 50))
+    ImageDraw.Draw(image).rectangle((x, 100, x + 13, 113), fill=(220, 220, 220))
+    return image
+
+
+def test_a_small_character_attacking_in_place_is_not_a_freeze():
+    """B13 (Silksong's exit run: Hornet slashing in one spot changed 0.1-0.8% of the picture
+    and was called a freeze 3 times)"""
+    checker = PictureChecker()
+    poses = [small_character(100 + (n % 3) * 3) for n in range(40)]  # 0.4-0.6% between poses
+
+    issues = feed(checker, moving(2) + poses + moving(2)) + checker.finish(23.0)
+
+    assert issues == []
