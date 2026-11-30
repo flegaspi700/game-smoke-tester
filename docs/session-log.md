@@ -6,6 +6,33 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-30 — Phase 2 closed: exit run passed, retrospective and report
+
+**Worked on:** B12, B13, B14, play hints, the Phase 2 exit run (three runs), end-of-phase checks, /report
+**Time spent:** 3.75h this afternoon (about 12:00 to 15:45, owner). Phase 2 in total: about 11.2h (2026-11-25 to 30: 0.9 + 1.8 + 2.5 + 2.25 + 3.75); no estimate to compare with.
+**Changed:**
+- B12 (PR #52): the PresentMon tests missed frames only while the owner used the PC heavily; idle, 30 of 30 and a full suite passed. Closed as not a bug; the stand-in's `--frame-log` diagnostic added; `AGENTS.md`: leave the PC alone during the full suite.
+- Play hints (PRs #53, #55): Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones, from the F1.6 run and the owner's notes (Silksong, Vampire Survivors). Silksong's later names the broken cage and attacks once. The owner's `games.toml` has all five.
+- Exit run 1 (`runs/20261130-130629/`, $0.436): Fail, Silksong's false freezes. B13 (PR #54): a freeze is now under 0.1% of the picture changing, not 1% (decision; S2.3.1 AC1 changed). The same PR fixed the example-config test PR #53 had broken.
+- Exit run 2 (`runs/20261130-140319/`, $0.472): Fail, a false freeze on Vampire Survivors' Game Over screen after a timed-out call. B14 (PR #56): a failed model call keeps the last screen type.
+- Exit run 3 (`runs/20261130-145601/`, $0.598): Pass; the owner checked the report against the videos. End-of-phase checks (PR #57): coverage 94%; NFR1-NFR5 met (NFR3: 3.0%, the picture watch included); security reviewed; November $3.99 of $15. Phase 2 Done 2026-11-30.
+- `portfolio.json`: health green, lifecycle active, Phase 2 done, no next milestone yet; risks below.
+
+**Retrospective (owner agreed):**
+- **Went well:** every Phase 2 story built and the phase closed two days early; offline replays caught problems for cents before paid runs; the owner's play notes made the hints better.
+- **Didn't go well:** the exit run took three tries: two false-freeze bugs (B13, B14) showed only on real games; a config-only PR (#53) broke a test because the suite wasn't run; running tests while the PC was busy cost time on B12.
+- **Change for the next phase:** run the full suite for every PR, config changes included; check a new watchdog rule against saved real-game videos before relying on it; leave the PC alone during test runs (already in `AGENTS.md`).
+
+**Risks reported:** video lags under heavy GPU load (B5, medium); the agent doesn't reach objectives (lowered to low: F1.7 and the hints are built and every game played); spend with 3-5 games a run (low); Gemini timeouts slow the agent (new, low). No blockers or call-outs.
+
+**Stopped at:** `main` at 789d831 with Phase 2 done; this entry and `portfolio.json` on `docs/phase-2-report`, uncommitted.
+**Next step:** Plan Phase 3 with `/breakdown` when the owner is ready. Candidates from this phase: a model comparison (replay saved frames through a newer Gemini model), steering in the air for Silksong (combined or short move plans), the open bugs (B4, B5, B9), `imageio-ffmpeg` 0.8.2 in its own PR.
+**Open questions:**
+- Phase 3: whether there is one, its goal and its planned end (`next_milestone`).
+- Still open from before: does South of Midnight need to be the front window? Turn off the NVIDIA overlay before demo recordings?
+
+---
+
 ## 2026-11-30 — S1.7.6, F3.3, F3.4 and F2.3 done: every Phase 2 story built
 
 **Worked on:** S1.7.6 (AC2), F3.3 (S3.3.1), F3.4 (S3.4.1-S3.4.3), F2.3 (S2.3.1, S2.3.2); bugs B7, B8, B10, B11 (fixed), B12 (logged)

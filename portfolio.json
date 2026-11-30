@@ -8,7 +8,7 @@
   "program": "Games",
   "lifecycle": "active",
   "health": "green",
-  "health_reason": "Phase 1 done on time, all non-functional requirements met, $1.25 of $15 spent.",
+  "health_reason": "Phase 2 done on 2026-11-30, two days early: five games tested unattended, all non-functional requirements met, $3.99 of $15 spent this month.",
   "phase": {
     "current": 2,
     "name": "3 to 5 games, demo-ready"
@@ -19,25 +19,27 @@
     "open_bugs": 3,
     "as_of": "2026-11-30"
   },
-  "next_milestone": {
-    "name": "Phase 2 done",
-    "date": "2026-12-02"
-  },
+  "next_milestone": null,
   "risks": [
     {
       "title": "Video lags under heavy GPU load (B5)",
       "severity": "medium",
-      "mitigation": "Lag is flagged in the report; CPU encoding after Phase 1"
+      "mitigation": "Lag is flagged in the report; CPU encoding later"
     },
     {
-      "title": "The agent doesn't reach objectives, which weakens the demo (S1.4.7)",
-      "severity": "medium",
-      "mitigation": "Brainstorm and build in Phase 2"
+      "title": "The agent doesn't reach objectives, which weakens the demo",
+      "severity": "low",
+      "mitigation": "Targets, the stuck rule and per-game play hints built (F1.7); all five games played in the exit run"
     },
     {
       "title": "Spend rises with 3-5 games a run",
       "severity": "low",
-      "mitigation": "Per-run cap, run-wide cap (S1.6.3), $15 a month budget"
+      "mitigation": "Per-run and run-wide caps, $15 a month budget; exit runs cost $0.44-0.60"
+    },
+    {
+      "title": "Gemini timeouts slow the agent (14, 9 and 3 in the exit runs)",
+      "severity": "low",
+      "mitigation": "The agent carries on after a timeout; compare models with saved frames after Phase 2"
     }
   ],
   "blockers": [],
@@ -45,10 +47,10 @@
   "budget": {
     "month": "2026-11",
     "currency": "USD",
-    "spend": 1.25,
+    "spend": 3.99,
     "limit": 15,
-    "hours_phase": 0,
+    "hours_phase": 11.2,
     "hours_phase_estimate": null
   },
-  "updated": "2026-11-25"
+  "updated": "2026-11-30"
 }

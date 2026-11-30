@@ -87,6 +87,14 @@ The rules that always apply, even without opening the standard:
   PC makes PresentMon miss its frames (B12, closed as not a bug). On a
   failure, the stand-in's frame log printed with it says whether the
   stand-in stopped drawing or PresentMon missed its frames.
+- **Run the full suite for every PR,** config and doc-only changes
+  included when a test reads the file (`tests/test_config.py` reads
+  `games.example.toml`): PR #53 broke a test that way (Phase 2
+  retrospective).
+- **Check a new watchdog rule against saved real-game videos** in `runs/`
+  before relying on it: replay them through the check offline. The stand-in
+  game alone missed both false-freeze bugs (B13, B14; Phase 2
+  retrospective).
 - **Tests that cost money** are marked `costs_money` and left out of the
   normal test command. Ask the owner before running them.
 
