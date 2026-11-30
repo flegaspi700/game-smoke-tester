@@ -107,3 +107,72 @@ def test_an_unknown_issue_kind_does_not_change_the_verdict():
 def test_empty_or_unfinished_run_log_is_inconclusive_run_incomplete(lines):
     """S3.2.1 AC5"""
     assert verdict(lines) == Verdict("Inconclusive", "run incomplete")
+
+
+# --- S3.4.1 AC1: a hang the game recovered from is a Warning ---
+
+
+def test_a_recovered_hang_alone_is_a_warning():
+    """S3.4.1 AC1"""
+    lines = [META, issue("hang", duration_s=6.5, recovered=True), result()]
+
+    assert verdict(lines) == Verdict("Warning", "1 hang (recovered)")
+
+
+def test_recovered_hangs_are_counted_with_the_other_warnings():
+    """S3.4.1 AC1 (edge: two recovered hangs and a stutter)"""
+    lines = [
+        META,
+        issue("hang", at_s=10, duration_s=5.5, recovered=True),
+        issue("stutter", at_s=20),
+        issue("hang", at_s=30, duration_s=7, recovered=True),
+        result(),
+    ]
+
+    assert verdict(lines) == Verdict("Warning", "2 hangs (recovered), 1 stutter")
+
+
+def test_a_recovered_hang_in_a_game_not_played_through_is_still_inconclusive():
+    """S3.4.1 AC1 (edge: the outcome still decides an unfinished game)"""
+    lines = [META, issue("hang", duration_s=6, recovered=True), result("stopped: cost cap")]
+
+    assert verdict(lines) == Verdict("Inconclusive", "stopped: cost cap")
+
+
+# --- S3.4.1 AC2 and AC3: a hang not recovered, or with no "recovered" field, is a Fail ---
+
+
+def test_a_hang_not_recovered_is_a_fail():
+    """S3.4.1 AC2"""
+    lines = [META, issue("hang", duration_s=6.5, recovered=False), result("stopped: hang")]
+
+    assert verdict(lines) == Verdict("Fail", "hang at 0:40 for 6.5 s")
+
+
+def test_an_older_hang_with_no_recovered_field_is_a_fail():
+    """S3.4.1 AC3"""
+    lines = [META, issue("hang", duration_s=6.5), result()]
+
+    assert verdict(lines) == Verdict("Fail", "hang at 0:40 for 6.5 s")
+
+
+def test_a_hang_not_recovered_wins_over_a_recovered_one():
+    """S3.4.1 AC2 (edge: one recovered hang, then one that wasn't)"""
+    lines = [
+        META,
+        issue("hang", at_s=10, duration_s=6, recovered=True),
+        issue("hang", at_s=62, duration_s=8, recovered=False),
+        result("stopped: hang"),
+    ]
+
+    assert verdict(lines) == Verdict("Fail", "hang at 1:02 for 8 s")
+
+
+# --- B8: a Pass reason doesn't say "no issues" above a list of tester issues ---
+
+
+def test_a_pass_with_only_tester_issues_listed_says_no_game_issues():
+    """B8"""
+    lines = [META, issue("video_lag", duration_s=4, max_behind_s=6.8), result()]
+
+    assert verdict(lines) == Verdict("Pass", "played the full time with no game issues")

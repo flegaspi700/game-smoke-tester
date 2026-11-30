@@ -10,7 +10,8 @@ which also fixes the run-log formats the watchdogs (F2.1) and frame times
 (F2.2) write.
 
 Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video);
-the results table across games for S3.3.1; the run's spend as the sum of its games for B10.
+the results table across games for S3.3.1; the run's spend as the sum of its games for B10;
+a recovered hang as a Warning for S3.4.1; "no game issues" for B8.
 """
 
 import argparse
@@ -63,7 +64,8 @@ def verdict(lines: list[dict]) -> Verdict:
 
     no result line: Inconclusive "run incomplete"; a crash, hang or freeze
     (or a watchdog stop): Fail; not played through: Inconclusive with the
-    outcome; frame drops, stutters or black screens: Warning; else Pass.
+    outcome; hangs the game recovered from (S3.4.1), frame drops, stutters
+    or black screens: Warning; else Pass.
     """
     results = [line for line in lines if line.get("type") == "result"]
     if not results:
@@ -71,7 +73,7 @@ def verdict(lines: list[dict]) -> Verdict:
     outcome = results[-1].get("outcome", "")
     issues = [line for line in lines if line.get("type") == "issue"]
 
-    failures = [issue for issue in issues if issue.get("kind") in FAIL_KINDS]
+    failures = [i for i in issues if i.get("kind") in FAIL_KINDS and not recovered_hang(i)]
     if failures:
         return Verdict("Fail", describe_issue(failures[0]))
     if outcome in FAIL_OUTCOMES:
@@ -79,11 +81,23 @@ def verdict(lines: list[dict]) -> Verdict:
     if outcome != "played":
         return Verdict("Inconclusive", outcome)
 
+    counts = []
+    recovered = sum(1 for issue in issues if recovered_hang(issue))
+    if recovered:
+        counts.append(f"{count_of(recovered, 'hang')} (recovered)")
     warnings = Counter(issue["kind"] for issue in issues if issue.get("kind") in WARNING_KINDS)
-    if warnings:
-        counts = [count_of(warnings[kind], kind) for kind in WARNING_KINDS if warnings[kind]]
+    counts += [count_of(warnings[kind], kind) for kind in WARNING_KINDS if warnings[kind]]
+    if counts:
         return Verdict("Warning", ", ".join(counts))
+    if issues:  # only the tester's own issues, such as video lag (B8)
+        return Verdict("Pass", "played the full time with no game issues")
     return Verdict("Pass", "played the full time with no issues")
+
+
+def recovered_hang(issue: dict) -> bool:
+    """A hang the game came back from (S3.4.1). An older hang line with no
+    "recovered" field counts as not recovered, so it stays a Fail."""
+    return issue.get("kind") == "hang" and issue.get("detail", {}).get("recovered") is True
 
 
 def describe_issue(issue: dict) -> str:

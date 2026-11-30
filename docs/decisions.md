@@ -6,6 +6,37 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - A recovered hang is a Warning
+
+**Status:** Accepted
+
+**Context:** S3.4.1. F3.2's verdict rules (2026-11-24, report) made every
+hang a Fail. Since F2.1 (2026-11-25, hangs) a game gets 30 s to recover
+from a hang, and the watchdog records whether it did (`"recovered"` in
+the hang's issue line). A short stall the game came back from then failed
+a game that played on fine.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. A recovered hang is a Warning ("1 hang (recovered)"); not recovered, or no `recovered` field (older run logs), stays a Fail | The verdict matches what the owner sees in the video; older reports don't change | A long stall that recovered is only a Warning | Small |
+| B. Keep every hang a Fail | No change | A game that recovered and played fine still fails | $0 |
+
+**Decision:** A, as S3.4.1's criteria say (the owner's, written at the
+Phase 2 breakdown).
+
+**Why:** A stall the game recovers from is worth flagging but isn't a
+failure to run; a hang that ends the game still fails it.
+
+**Trade-offs accepted:** How long the hang lasted shows in the issue list,
+not the verdict.
+
+**Revisit if:** Recovered hangs turn out to hide real problems in demo
+runs.
+
+---
+
 ## 2026-11-30 - The run's duration in the report: end_time in the result line, tester.log for older runs
 
 **Status:** Accepted

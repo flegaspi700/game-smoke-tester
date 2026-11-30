@@ -670,15 +670,16 @@ the FPS chart (or pressing Enter on its table row) jumps the video there.
 **Story:** As the owner, I want a hang the game recovered from to be a
 Warning, not a Fail, so that a short stall doesn't fail a game that then
 played fine.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a run log whose only problem is a hang with `"recovered": true`, when the verdict is worked out, then it's Warning with the reason "1 hang (recovered)".
-- [ ] AC2 [unit] Given a hang with `"recovered": false`, when the verdict is worked out, then it's Fail, as before.
-- [ ] AC3 [unit] Given an older run log whose hang has no `recovered` field, when the verdict is worked out, then it's Fail, as before.
+- [x] AC1 [unit] Given a run log whose only problem is a hang with `"recovered": true`, when the verdict is worked out, then it's Warning with the reason "1 hang (recovered)".
+- [x] AC2 [unit] Given a hang with `"recovered": false`, when the verdict is worked out, then it's Fail, as before.
+- [x] AC3 [unit] Given an older run log whose hang has no `recovered` field, when the verdict is worked out, then it's Fail, as before.
 
 **Notes:** Changes F3.2's verdict rules (decisions 2026-11-24, report;
-2026-11-25, hangs): log a decision when built.
+2026-11-25, hangs): log a decision when built. Logged: 2026-11-30, A
+recovered hang is a Warning.
 
 #### S3.4.2 — Stutter counts in the issue list
 
@@ -722,7 +723,7 @@ the video there, so that I can see what caused a dip.
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open (partly fixed: lag reduced and reported; the rest after Phase 1) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
-| B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Open | Not yet |
+| B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Fixed | `tests/test_report_verdict.py`: `test_a_pass_with_only_tester_issues_listed_says_no_game_issues` |
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
 
@@ -765,7 +766,9 @@ the video there, so that I can see what caused a dip.
   list showing two video-lag entries. The level (Pass) is right: video lag
   is the tester's, not the game's, and kinds the verdict doesn't know
   don't change it (F3.2).
-- **Fix:** not done yet; likely the reason's wording in `report.verdict()`.
+- **Fix:** 2026-11-30 (F3.4's branch): a Pass with issues listed that the
+  verdict doesn't count says "played the full time with no game issues";
+  with no issues at all it still says "no issues".
 
 **B7 — A PresentMon test failed once in a full suite run**
 - **Steps:** run the full suite (`uv run pytest`). Seen once in 4 full
