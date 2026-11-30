@@ -374,6 +374,39 @@ game's section. Uses the F1.6 five-game run, rebuilt ($0, no game needed).
 
 ---
 
+## F3.4 — Report refinements
+
+### F3.4 Done when and S3.4.3 AC3 — the refinements on a real report
+
+**What to check:** F3.4 Done when: on a real multi-game report, a
+recovered hang shows as a Warning, stutters show their counts, and
+clicking a second on the FPS chart (or pressing Enter on its table row)
+jumps the video there. S3.4.3 AC3, with the accessibility checks (NFR5)
+rechecked. Uses the F1.6 five-game run, rebuilt ($0, no game needed).
+No saved run has a recovered hang yet (none of `runs/` has
+`"recovered": true`): that part is covered by S3.4.1's unit tests until a
+real run has one.
+
+**Steps:**
+1. Rebuild its report: `uv run python -m game_smoke_tester.report runs/20261126-102003`.
+2. Open `runs/20261126-102003/report.html` by double-click.
+3. Indiana Jones's issue list: stutters covering several frames read like
+   "stutter at 2:21 (3 frames)"; single-frame ones have no count.
+4. In a game's Frame rate section, click a dip on the chart: the video
+   jumps to that second (give or take a second, and B5's lag).
+5. Open "FPS per second (table)", Tab to a time and press Enter: the video
+   jumps there.
+6. Accessibility (`docs/accessibility.md`): keyboard only, visible focus
+   on the table's buttons, zoom 200%, and Narrator reads each game's own
+   chart description (B11).
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+
+---
+
 ## F2.2 — Frame rate and stutter
 
 **What to check:** F2.2 Done when: for South of Midnight, the report shows

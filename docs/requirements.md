@@ -685,21 +685,21 @@ recovered hang is a Warning.
 
 **Story:** As the owner, I want each listed stutter to say how many frames
 it covers, so that I can tell a single hitch from a rough patch.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a stutter issue with `"count": 3`, when the issue list is built, then it reads "stutter at 2:21 (3 frames)".
-- [ ] AC2 [unit] Given a stutter with a count of 1, or none (an older run log), when the issue list is built, then it reads "stutter at 2:21".
+- [x] AC1 [unit] Given a stutter issue with `"count": 3`, when the issue list is built, then it reads "stutter at 2:21 (3 frames)".
+- [x] AC2 [unit] Given a stutter with a count of 1, or none (an older run log), when the issue list is built, then it reads "stutter at 2:21".
 
 #### S3.4.3 — Jump the video from the FPS chart
 
 **Story:** As the owner, I want to click a moment on the FPS chart and see
 the video there, so that I can see what caused a dip.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
-- [ ] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
+- [x] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
+- [x] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
 - [ ] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
 
 ## Non-functional requirements
@@ -726,6 +726,17 @@ the video there, so that I can see what caused a dip.
 | B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Fixed | `tests/test_report_verdict.py`: `test_a_pass_with_only_tester_issues_listed_says_no_game_issues` |
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
+| B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
+
+**B11 — Every game's FPS chart has the same title and description ids**
+- **Steps:** build a report for a run of two or more games with FPS
+  lines, such as the F1.6 run's.
+- **Expected:** each id in the page is unique, so each chart's
+  `aria-labelledby` names its own title and description.
+- **Actual:** every chart had `id="fps-title"` and `id="fps-desc"`; the
+  second and later charts were labelled by the first one's.
+- **Fix:** 2026-11-30 (F3.4's branch): the ids carry the game's number
+  (`fps-title-2`).
 
 **B10 — The report's summary gives the most expensive game's spend as the run's**
 - **Steps:** open the F1.6 five-game run's report,

@@ -11,7 +11,8 @@ which also fixes the run-log formats the watchdogs (F2.1) and frame times
 
 Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video);
 the results table across games for S3.3.1; the run's spend as the sum of its games for B10;
-a recovered hang as a Warning for S3.4.1; "no game issues" for B8.
+a recovered hang as a Warning for S3.4.1; "no game issues" for B8; stutter counts for S3.4.2;
+jumping the video from the FPS chart and table for S3.4.3; each chart's own ids for B11.
 """
 
 import argparse
@@ -101,11 +102,15 @@ def recovered_hang(issue: dict) -> bool:
 
 
 def describe_issue(issue: dict) -> str:
-    """ "hang at 0:40 for 6.5 s" from an issue line."""
+    """ "hang at 0:40 for 6.5 s", "stutter at 2:21 (3 frames)" from an issue line."""
     text = f"{issue['kind'].replace('_', ' ')} at {clock_time(issue.get('at_s', 0))}"
-    duration = issue.get("detail", {}).get("duration_s")
+    detail = issue.get("detail", {})
+    duration = detail.get("duration_s")
     if duration is not None:
         text += f" for {duration:g} s"
+    frames = detail.get("count", 1)  # a stutter line covers the stutters in one second
+    if issue["kind"] == "stutter" and frames > 1:
+        text += f" ({frames} frames)"
     return text
 
 
@@ -298,7 +303,7 @@ def game_section(number: int, game: GameReport) -> str:
 <h3>Issues</h3>
 {issues_part(game, video_id if has_video else None)}
 <h3>Frame rate</h3>
-{fps_part(game)}
+{fps_part(game, video_id if has_video else None, number)}
 </section>"""
 
 
@@ -401,8 +406,10 @@ def issues_part(game: GameReport, video_id: str | None) -> str:
     return f'<ol class="issues">{"".join(items)}</ol>'
 
 
-def fps_part(game: GameReport) -> str:
-    """FPS summary, chart and data table, or "FPS not recorded" and why."""
+def fps_part(game: GameReport, video_id: str | None, number: int = 1) -> str:
+    """FPS summary, chart and data table, or "FPS not recorded" and why. With a video,
+    each second in the table is a button that jumps the video there, and so is a click
+    on the chart (S3.4.3). number keeps the chart's ids apart from other games' (B11)."""
     result = game.result
     summary = result.get("fps")
     seconds = game.of_type("fps")
@@ -422,10 +429,11 @@ def fps_part(game: GameReport) -> str:
         )
     if seconds:
         rows = "".join(
-            f"<tr><td>{clock_time(line.get('at_s', 0))}</td><td>{line.get('fps', 0):g}</td></tr>"
+            f"<tr><td>{fps_time(line.get('at_s', 0), video_id)}</td>"
+            f"<td>{line.get('fps', 0):g}</td></tr>"
             for line in seconds
         )
-        parts.append(fps_chart(seconds))
+        parts.append(fps_chart(seconds, video_id, number))
         parts.append(
             "<details><summary>FPS per second (table)</summary><table>"
             '<thead><tr><th scope="col">Time</th><th scope="col">FPS</th></tr></thead>'
@@ -434,8 +442,20 @@ def fps_part(game: GameReport) -> str:
     return "\n".join(parts)
 
 
-def fps_chart(seconds: list[dict]) -> str:
-    """An inline SVG line chart of FPS per second, with the FPS floor dashed."""
+def fps_time(at_s: float, video_id: str | None) -> str:
+    """A second in the FPS table: a button that jumps the video there, or just the time."""
+    if not video_id:
+        return clock_time(at_s)
+    return (
+        f'<button type="button" class="seek" data-video="{video_id}" '
+        f'data-seek="{at_s:g}">{clock_time(at_s)}</button>'
+    )
+
+
+def fps_chart(seconds: list[dict], video_id: str | None, number: int) -> str:
+    """An inline SVG line chart of FPS per second, with the FPS floor dashed. With a video,
+    it carries what a click needs to jump the video (the script maps the click's x to a
+    second through the plot's left edge and width)."""
     width, height, pad = 640, 180, 32
     top = max(FPS_FLOOR * 2, max(line.get("fps", 0) for line in seconds))
     last = max(line.get("at_s", 0) for line in seconds) or 1
@@ -452,11 +472,19 @@ def fps_chart(seconds: list[dict]) -> str:
         f"{len(seconds)} seconds measured; lowest {low:g} FPS; the dashed line is "
         f"{FPS_FLOOR} FPS. The table below has every value."
     )
+    jump = ""
+    if video_id:
+        description += " Click the chart, or a time in the table, to jump the video there."
+        jump = (
+            f' data-video="{video_id}" data-last-s="{last:g}" data-plot-left="{pad}"'
+            f' data-plot-width="{width - 2 * pad}"'
+        )
     floor = f"{y(FPS_FLOOR):.1f}"
-    return f"""<svg class="chart" role="img" viewBox="0 0 {width} {height}"
- aria-labelledby="fps-title fps-desc">
-<title id="fps-title">Frames per second over the session</title>
-<desc id="fps-desc">{escape(description)}</desc>
+    title_id, desc_id = f"fps-title-{number}", f"fps-desc-{number}"
+    return f"""<svg class="chart" role="img" viewBox="0 0 {width} {height}"{jump}
+ aria-labelledby="{title_id} {desc_id}">
+<title id="{title_id}">Frames per second over the session</title>
+<desc id="{desc_id}">{escape(description)}</desc>
 <line class="axis" x1="{pad}" y1="{height - pad}" x2="{width - pad}" y2="{height - pad}"/>
 <line class="axis" x1="{pad}" y1="{pad}" x2="{pad}" y2="{height - pad}"/>
 <line class="floor" x1="{pad}" y1="{floor}" x2="{width - pad}" y2="{floor}"/>
@@ -528,6 +556,7 @@ button:hover { border-color: var(--focus); }
 .chart .floor { stroke: var(--fail); stroke-dasharray: 6 4; }
 .chart .fps { fill: none; stroke: var(--focus); stroke-width: 2; }
 .chart text { fill: var(--muted); font-size: 12px; }
+.chart[data-video] { cursor: pointer; }
 .player { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1rem;
   align-items: start; }
 @media (max-width: 50rem) { .player { grid-template-columns: 1fr; } }
@@ -559,6 +588,21 @@ document.addEventListener("click", (event) => {
   const video = document.getElementById(button.dataset.video);
   if (!video) return;
   video.currentTime = parseFloat(button.dataset.seek);
+  video.focus();
+});
+
+// A click on an FPS chart jumps its video to that second (S3.4.3): the click's x, in the
+// chart's own coordinates, across the plot's width is the share of the session.
+document.addEventListener("click", (event) => {
+  const chart = event.target.closest("svg.chart[data-video]");
+  if (!chart) return;
+  const video = document.getElementById(chart.dataset.video);
+  if (!video) return;
+  const point = new DOMPoint(event.clientX, event.clientY)
+    .matrixTransform(chart.getScreenCTM().inverse());
+  const left = parseFloat(chart.dataset.plotLeft);
+  const share = (point.x - left) / parseFloat(chart.dataset.plotWidth);
+  video.currentTime = Math.min(Math.max(share, 0), 1) * parseFloat(chart.dataset.lastS);
   video.focus();
 });
 
