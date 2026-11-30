@@ -10,7 +10,7 @@ watch writes to the run log (run_log.py) when each problem ends, or when
 the watch stops while one is still going. The run command stops it as the
 session ends, before the result line (stop(); __exit__ stops it too).
 
-- **Freeze** (S2.3.1): during play, the picture changes over under 1% of
+- **Freeze** (S2.3.1): during play, the picture changes over under 0.1% of
   its pixels (capture.changed_share) for FREEZE_S or more, while the agent
   sent input since it stopped changing and the screen isn't a menu or a
   loading screen. A Fail kind in the report.
@@ -19,7 +19,7 @@ session ends, before the result line (stop(); __exit__ stops it too).
   also counted as a freeze.
 
 Decision 2026-11-30 (F2.3: a watchdog thread, not the agent's steps).
-Built for S2.3.1 (freezes) and S2.3.2 (black screens).
+Built for S2.3.1 (freezes) and S2.3.2 (black screens); the 0.1% "still" for B13.
 """
 
 import logging
@@ -35,7 +35,10 @@ from game_smoke_tester.run_log import RunLog
 
 SAMPLE_S = 0.5  # how often the picture is checked, as the hang watchdog's ping (F2.1)
 FREEZE_S = 10  # S2.3.1 AC1, and the epic's default for freezes and black screens
-FREEZE_CHANGE_BELOW = 0.01  # under 1% of the pixels changing: S2.3.1 AC1
+# Under 0.1% of the pixels changing: S2.3.1 AC1 (changed for B13). At 1%, Hornet attacking in
+# place in Silksong's still 2D scene (0.1-0.8% a step, measured on the exit run's video) was
+# called a freeze; a picture that has really stopped changes 0%.
+FREEZE_CHANGE_BELOW = 0.001
 NOT_PLAYED_SCREENS = ("menu", "loading")  # S2.3.1 AC2: a still menu or loading screen is fine
 BLACK_S = 10  # S2.3.2 AC1
 BLACK_SHARE = 0.98  # S2.3.2 AC1: 98% or more of the pixels near-black

@@ -6,6 +6,36 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - A freeze is a picture changing under 0.1%, not 1%
+
+**Status:** Accepted
+
+**Context:** B13. In the Phase 2 exit run, Silksong got three false
+freezes and a Fail verdict: Hornet, small in a still 2D scene, attacking
+in place changed 0.1-0.8% of the picture, under S2.3.1's 1%. The game was
+running at about 238 FPS.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| 1. A stricter "still": under 0.1% of the pixels changing | One constant; a picture that has really stopped changes 0%; the stand-in's freeze is still caught | A frozen game with a moving overlay (a spinner) could be missed | $0 |
+| 2. Still picture and the game's frames dropping or stopping (PresentMon) | Fewer false alarms | Misses a game stuck presenting the same frame; more code | Small |
+| 3. Freeze checks off per game (2D games) | Simplest | Hides real freezes in those games | Small |
+
+**Decision:** 1. S2.3.1 AC1 now says under 0.1%.
+
+**Why:** The owner's call, following the recommendation. Replaying the
+exit run's five videos through the check: at 1%, Silksong's false freezes
+come back; at 0.1%, none in any game.
+
+**Trade-offs accepted:** A freeze with something small still moving on
+screen (a loading spinner, falling particles) may not be reported.
+
+**Revisit if:** A real freeze is missed for that reason; then option 2.
+
+---
+
 ## 2026-11-30 - Freezes and black screens: a watchdog thread on the captured picture
 
 **Status:** Accepted

@@ -4,7 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from game_smoke_tester.config import ConfigError, GameConfig, RunConfig, load_config
+from game_smoke_tester.config import (
+    PLAY_HINT_MAX_CHARS,
+    ConfigError,
+    GameConfig,
+    RunConfig,
+    load_config,
+)
 
 APP_GAME = """
 [[games]]
@@ -213,9 +219,10 @@ def test_a_500_character_hint_is_allowed(tmp_path):
     assert run.games[0].play_hint == hint
 
 
-def test_example_config_gives_south_of_midnight_the_owners_hint():
+def test_example_config_gives_every_game_its_hint():
     """S1.7.1 AC1 (the example carries South of Midnight's hint: S1.7.2's, plus the owner's
-    rules from S1.7.5's first run; the other games have none for now)"""
+    rules from S1.7.5's first run; since 2026-11-30 every Phase 2 game has one, Silksong's
+    and Vampire Survivors' with the owner's notes)"""
     run = load_config(Path(__file__).parent.parent / "games.example.toml")
 
     hints = {g.name: g.play_hint for g in run.games}
@@ -225,4 +232,13 @@ def test_example_config_gives_south_of_midnight_the_owners_hint():
         "close: only then does a button prompt (such as Y) appear. Then press that button. "
         "Don't press buttons at a circle until a prompt shows."
     )
-    assert set(hints.values()) == {None}
+    distinctive = {
+        "Hollow Knight: Silksong": "hold A",
+        "Hi-Fi RUSH": "outlined in green",
+        "Vampire Survivors": "gems",
+        "Indiana Jones and the Great Circle": "first-person",
+    }
+    assert set(hints) == set(distinctive)
+    for name, words in distinctive.items():
+        assert words in hints[name], name
+        assert len(hints[name]) <= PLAY_HINT_MAX_CHARS, name
