@@ -50,6 +50,15 @@ class FakeDecider:
         return Decision(Action(kind="wait", duration_s=0.5), "fake: keep going", "gameplay", 0.001)
 
 
+def show_frame_log(path: Path) -> None:
+    """Print the stand-in's --frame-log (second, frames flipped, slowest flip ms). pytest
+    shows it only when the test fails: B12's diagnostic, telling a stand-in that stopped
+    presenting from PresentMon missing frames it did present."""
+    text = path.read_text(encoding="utf-8") if path.exists() else "(no frame log written)\n"
+    print(f"Stand-in frame log ({path.name}): second, frames flipped, slowest flip ms")
+    print(text, end="")
+
+
 def tagged_still_running(tag: str, wait_s: float = 5) -> list[psutil.Process]:
     """This test's stand-in processes still running after wait_s to finish exiting."""
     tagged = [p for p in psutil.process_iter(["cmdline"]) if tag in (p.info["cmdline"] or [])]
