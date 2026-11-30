@@ -6,6 +6,36 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-11-30 — S1.7.6, F3.3, F3.4 and F2.3 done: every Phase 2 story built
+
+**Worked on:** S1.7.6 (AC2), F3.3 (S3.3.1), F3.4 (S3.4.1-S3.4.3), F2.3 (S2.3.1, S2.3.2); bugs B7, B8, B10, B11 (fixed), B12 (logged)
+**Time spent:** 2.25h (estimated: about 09:45 to 12:00)
+**Changed:**
+- S1.7.6 (PR #47, merged): the AC2 replay ($0.046) passed weakly. The guidance does no harm at circles above the counter, but changed little in front of it (step 30 still pushes into the counter). The owner: pass, but it may need rewording if bumping shows up in later runs. Recorded in `docs/manual-tests.md`.
+- F3.3 (PR #48, merged): `report.html` opens on a results table: a row per game, linking to its section, with the reason instead of numbers for a game that was skipped or didn't launch; the run's duration and total cost below. The result line gets `end_time`; older runs use `tester.log`'s times (decision, the owner's choice). B10 fixed: the summary's spend was the largest game's, not the sum ($0.199 instead of $0.784 for the F1.6 run). The owner checked the rebuilt F1.6 report: pass.
+- F3.4 (PR #49, merged):
+  - S3.4.1: a recovered hang is a Warning (decision logged).
+  - S3.4.2: stutter frame counts in the issue list.
+  - S3.4.3: FPS table seconds and chart clicks jump the video.
+  - B8 ("no game issues"), B7 (the tests' `logman` listing retried; output finally kept) and B11 (duplicate chart ids in multi-game reports) fixed.
+  - The owner's browser check, with the accessibility recheck, passed (`docs/manual-tests.md`, `docs/accessibility.md`).
+- F2.3 (PR #50, squash-merged on the owner's say-so): `game_smoke_tester/picture_watch.py`, a thread checking the captured picture twice a second during play.
+  - Freeze: under 1% change for 10 s while the agent sends input, off menus and loading screens. Black screen: 98% near-black for 10 s.
+  - Decision: a watchdog thread, not the agent's steps (screenshots come only every 4-5 s).
+  - The agent shares its state through `agent.PlayState`. The stand-in game has `--animate`, `--freeze-*` and `--black-*`. The acceptance test passes.
+- B12 logged: PresentMon sometimes catches few or no frames from the stand-in during a full suite run (twice today; the tests pass alone).
+- `portfolio.json`: 39 of 39 stories, 4 open bugs (B4, B5, B9, B12).
+
+**Stopped at:** `main` at 3f027b9 with F2.3 merged; every Phase 2 story is Done. The last full suite on F2.3's branch: 386 passed, 3 failed (PresentMon tests, B12; they passed alone). Merged branches not deleted: deleting branches was blocked by the permission check (S1.7.6, S3.3.1, F3.4, F2.3, locally and on GitHub). This entry is on `docs/session-log-2026-11-30`.
+**Next step:** Look into B12 (`/fix-bug B12`): run `uv run pytest tests/test_frame_rate.py tests/test_run.py` a few times and see whether PresentMon misses frames after a test that ended a trace session (B7's `logman` WMI error points that way). Then the Phase 2 exit run: 3 to 5 games, about $0.80 and 25 minutes hands off, with NFR3 rechecked (the picture watch adds a thread).
+**Open questions:**
+- Delete the merged branches (S1.7.6, S3.3.1, F3.4, F2.3), or allow it so the agent can?
+- Hints for Silksong, Hi-Fi RUSH, Vampire Survivors and Indiana Jones; the owner's `games.toml` still has no `play_hint` for South of Midnight.
+- `portfolio.json` risk "The agent doesn't reach objectives": lower, close or keep? Needs `/report`, which should also note Phase 2's stories are all built.
+- Still open from before: does South of Midnight need to be the front window? Turn off the NVIDIA overlay before demo recordings? The monthly budget for `docs/budget.md`.
+
+---
+
 ## 2026-11-26 — F1.6 and F1.7 done; S1.7.6 started
 
 **Worked on:** F1.6 (Done-when run), F1.7 (design, S1.7.1, S1.7.3, S1.7.4, S1.7.5), S1.7.6
