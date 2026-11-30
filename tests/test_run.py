@@ -18,6 +18,7 @@ from tests.run_helpers import (
     FakeDecider,
     game_log,
     run_folders,
+    show_frame_log,
     tagged_still_running,
     write_config,
 )
@@ -231,10 +232,14 @@ def test_run_without_presentmon_carries_on_and_the_report_says_fps_not_recorded(
 # --- S2.2.1 AC1 and S2.2.2 AC1 through the run: fps lines, summary, report ---
 
 
-def test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary(tmp_path, tag, key):
+def test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary(
+    tmp_path, tag, key, request
+):
     """S2.2.1 AC1, S2.2.2 AC1 (the components together: PresentMon, summary, run log, report)"""
     runs = tmp_path / "runs"
-    config = write_config(tmp_path, tag, game_args=("--direct3d",))
+    frame_log = tmp_path / "frames.log"  # B12's diagnostic, shown only if the test fails
+    request.addfinalizer(lambda: show_frame_log(frame_log))
+    config = write_config(tmp_path, tag, game_args=("--direct3d", "--frame-log", str(frame_log)))
 
     code = main([str(config)], make_decider=FakeDecider, runs_dir=runs)
 

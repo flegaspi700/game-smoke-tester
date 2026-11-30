@@ -728,7 +728,7 @@ the video there, so that I can see what caused a dip.
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
 | B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
-| B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only, so far) | Open | Not yet reproduced on demand: `tests/test_frame_rate.py`: `test_ten_seconds_of_the_stand_in_at_60_fps_average_within_5_percent`, `test_stop_is_idempotent_and_leaves_no_presentmon_running`; `tests/test_run.py`: `test_run_on_a_direct3d_game_records_fps_lines_and_the_play_period_summary` |
+| B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only) | Closed: not a bug (the PC was in use) | Not reproduced with the PC idle (30 of 30 in a loop; a full suite of 390). Diagnostic: the stand-in's `--frame-log`, printed by the three tests when they fail; `tests/test_frame_rate.py`: `test_the_stand_in_logs_the_frames_it_flips_each_second` |
 
 **B12 — PresentMon sometimes catches few or no frames from the stand-in game during a full suite run**
 - **Steps:** run the full suite (`uv run pytest`). Seen twice on
@@ -744,8 +744,36 @@ the video there, so that I can see what caused a dip.
   events under load: a trace session left over or still ending from an
   earlier test (see B7), or the machine being busy. Not linked to F3.4 or
   F2.3: two of the tests drive `FrameTimeRecorder` directly.
-- **Fix:** not known yet. Full outputs kept for the session (scratchpad
-  `suite-s342.txt`, `suite-f23.txt`).
+- **Investigated 2026-11-30 (fix/B12 branch):**
+  - PresentMon ran normally in all three failures: its log says "Started
+    recording. Stopped recording." with no error.
+  - In the failed run test, the stand-in's window stayed up and
+    responsive: a fresh screenshot every 0.5 s for 6.5 s, no "window
+    minimised", no hang. But its CSV has 2.6 s of unbroken frames, then
+    none.
+  - An experiment (5 s of PresentMon each way): uncovered 294 frames,
+    covered by another window 295, minimised 0. A window opening behind
+    another isn't the cause, and the screenshots rule out minimised.
+  - Windows' System log in both failing runs shows only the Thunderbolt
+    controller (`nhi`) going in and out of low power (41 and 46 events),
+    which also happens in a passing run (16).
+  - The three tests in a loop with the PC idle: 30 of 30 passed. The
+    full suite with the PC idle (12:37-12:49): 390 passed.
+  - Left open: whether the stand-in stopped presenting (something
+    interrupting its Direct3D device) or Windows' event tracing dropped
+    its present events.
+  - The owner was using the PC heavily during both failing runs (10:52-11:04
+    and 11:39-11:51), and it never failed with the PC idle.
+- **Diagnostic added:** the stand-in's `--frame-log` writes, for each
+  second, the frames it flipped and its slowest flip. The three tests
+  print it when they fail. The next failure shows which: flips going on
+  at 60 a second means PresentMon missed them; flips stopping, or a very
+  slow flip, means the stand-in stopped presenting.
+- **Closed 2026-11-30: not a bug.** The frame-rate tests time a window
+  drawing through the GPU, like a benchmark, and heavy use of the PC
+  disturbs them. `AGENTS.md` now says to leave the PC alone during the
+  full suite. The diagnostic stays: if these tests fail on an idle PC,
+  reopen B12 with the frame log.
 
 **B11 — Every game's FPS chart has the same title and description ids**
 - **Steps:** build a report for a run of two or more games with FPS

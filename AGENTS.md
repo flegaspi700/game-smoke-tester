@@ -82,6 +82,11 @@ The rules that always apply, even without opening the standard:
   `.env.example` lists the variables). Python doesn't read `.env` by
   itself: commands that call the model use `uv run --env-file .env ...`.
   Never print or log the key.
+- **Leave the PC alone during the full suite** (and the frame-rate tests):
+  they time the stand-in game drawing through the GPU, and heavy use of the
+  PC makes PresentMon miss its frames (B12, closed as not a bug). On a
+  failure, the stand-in's frame log printed with it says whether the
+  stand-in stopped drawing or PresentMon missed its frames.
 - **Tests that cost money** are marked `costs_money` and left out of the
   normal test command. Ask the owner before running them.
 

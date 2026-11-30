@@ -5,7 +5,7 @@ a real game, and its options make it misbehave on demand. Later features add
 options (controller input, frame rate, freezing, going black).
 Decision: 2026-11-24, stand-in game. Built for S1.2.2; --flash-after for S3.1.1;
 --direct3d for S2.2.1; --hang-after and --hang-for for S2.1.2; --animate, --freeze-*
-and --black-* for F2.3.
+and --black-* for F2.3; --frame-log for B12.
 
 Options:
     --window-delay S   wait S seconds before opening the window
@@ -27,6 +27,9 @@ Options:
     --freeze-for S     ...for S seconds, then carry on (default: for good)
     --black-after S    draw only black S seconds after the window opens
     --black-for S      ...for S seconds, then carry on (default: for good)
+    --frame-log PATH   write a line per second to PATH: the second since the window
+                       opened, the frames flipped in it, and the slowest flip in ms
+                       (B12: did the game stop presenting, or did PresentMon miss them?)
 """
 
 import argparse
@@ -63,6 +66,7 @@ def main() -> int:
     parser.add_argument("--freeze-for", type=float, default=None)
     parser.add_argument("--black-after", type=float, default=None)
     parser.add_argument("--black-for", type=float, default=None)
+    parser.add_argument("--frame-log", default=None)
     args = parser.parse_args()
 
     if args.via_helper:
@@ -96,7 +100,15 @@ def main() -> int:
     pygame.display.set_caption("Stand-in game")
     clock = pygame.time.Clock()
     opened = time.monotonic()
+    frame_log = FrameLog(args.frame_log, opened) if args.frame_log else None
     hang_done = False
+
+    def flip() -> None:
+        flip_started = time.monotonic()
+        pygame.display.flip()
+        if frame_log:
+            frame_log.flipped(flip_started, time.monotonic() - flip_started)
+
     try:
         while True:
             hang_due = args.hang_after is not None and time.monotonic() - opened >= args.hang_after
@@ -111,18 +123,49 @@ def main() -> int:
             since_open = time.monotonic() - opened
             if during(since_open, args.black_after, args.black_for):
                 screen.fill(BLACK)
-                pygame.display.flip()
+                flip()
             elif not during(since_open, args.freeze_after, args.freeze_for):
                 flashing = args.flash_after is not None and since_open >= args.flash_after
                 screen.fill(RED if flashing else BLUE)
                 if args.animate:
                     x = int(since_open * BAR_SPEED_PX_S) % (WINDOW_SIZE[0] + BAR_WIDTH) - BAR_WIDTH
                     pygame.draw.rect(screen, WHITE, (x, 0, BAR_WIDTH, WINDOW_SIZE[1]))
-                pygame.display.flip()
+                flip()
             # Frozen: nothing is drawn or presented, but window messages are still taken.
             clock.tick(FRAMES_PER_SECOND)
+            if frame_log:
+                frame_log.tick(time.monotonic())
     finally:
+        if frame_log:
+            frame_log.close()
         pygame.quit()
+
+
+class FrameLog:
+    """Counts the frames flipped in each second since the window opened, and the slowest
+    flip, and writes a line per second as soon as it's over (B12's diagnostic)."""
+
+    def __init__(self, path: str, opened: float):
+        self._file = open(path, "w", encoding="utf-8")  # noqa: SIM115
+        self._opened = opened
+        self._second = 0
+        self._flips = 0
+        self._slowest_s = 0.0
+
+    def flipped(self, at: float, took_s: float) -> None:
+        self.tick(at)
+        self._flips += 1
+        self._slowest_s = max(self._slowest_s, took_s)
+
+    def tick(self, now: float) -> None:
+        """Write out every whole second that has ended by now, empty ones included."""
+        while now - self._opened >= self._second + 1:
+            self._file.write(f"{self._second} {self._flips} {self._slowest_s * 1000:.1f}\n")
+            self._file.flush()
+            self._second, self._flips, self._slowest_s = self._second + 1, 0, 0.0
+
+    def close(self) -> None:
+        self._file.close()
 
 
 def during(now_s: float, after_s: float | None, for_s: float | None) -> bool:

@@ -20,6 +20,7 @@ from game_smoke_tester import frame_rate
 from game_smoke_tester.config import GameConfig
 from game_smoke_tester.frame_rate import Frame, FrameTimeRecorder, read_frames, summarise
 from game_smoke_tester.launcher import close, launch
+from tests.run_helpers import show_frame_log
 from tests.tagged import end_tagged
 
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
@@ -27,18 +28,18 @@ STAND_IN_FPS = 60
 
 
 @pytest.fixture
-def direct3d_game():
+def direct3d_game(tmp_path_factory):
     tag = uuid.uuid4().hex
+    frame_log = tmp_path_factory.mktemp("stand-in") / "frames.log"  # B12's diagnostic
+    command = [sys.executable, str(STAND_IN_GAME), "--direct3d", "--frame-log", str(frame_log)]
     config = GameConfig(
-        name="Stand-in game",
-        app_id=None,
-        command=[sys.executable, str(STAND_IN_GAME), "--direct3d", "--tag", tag],
-        process=None,
+        name="Stand-in game", app_id=None, command=[*command, "--tag", tag], process=None
     )
     launched = launch(config, timeout_s=30)
     yield launched
     close(launched, timeout_s=5)
     end_tagged(tag)
+    show_frame_log(frame_log)  # shown only if the test failed
 
 
 # --- S2.2.1 AC1: the stand-in at a known rate, captured for 10 s, averages within 5% ---
@@ -436,3 +437,29 @@ def test_presentmon_ends_when_its_job_closes_as_when_the_tester_dies(direct3d_ga
             capture_output=True,
             timeout=10,
         )
+
+
+# --- B12: the stand-in's frame log, to tell its frames stopping from PresentMon missing them ---
+
+
+def test_the_stand_in_logs_the_frames_it_flips_each_second(tmp_path):
+    """B12 (diagnostic: about 60 flips in each whole second of a Direct3D stand-in)"""
+    tag = uuid.uuid4().hex
+    frame_log = tmp_path / "frames.log"
+    command = [sys.executable, str(STAND_IN_GAME), "--direct3d", "--frame-log", str(frame_log)]
+    config = GameConfig(
+        name="Stand-in game", app_id=None, command=[*command, "--tag", tag], process=None
+    )
+    launched = launch(config, timeout_s=30)
+    try:
+        time.sleep(3.5)
+    finally:
+        close(launched, timeout_s=5)
+        end_tagged(tag)
+
+    lines = [line.split() for line in frame_log.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) >= 3, lines
+    for number, (second, flips, slowest_ms) in enumerate(lines[:3]):
+        assert int(second) == number
+        assert abs(int(flips) - STAND_IN_FPS) <= 6, lines
+        assert float(slowest_ms) >= 0
