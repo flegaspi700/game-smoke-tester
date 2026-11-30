@@ -652,11 +652,11 @@ results table with one row per game, each linking to that game's section.
 
 **Story:** As the owner, I want a table of results across games, so that
 I can compare them at a glance.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a run of several games, when the report is built, then the table has one row per game: name, verdict, time to gameplay, average FPS, 1% low, issue count, cost; plus the run's total cost and duration.
-- [ ] AC2 [integration] Given a game that was skipped or didn't launch, when the report is built, then its row shows the reason and no numbers.
+- [x] AC1 [integration] Given a run of several games, when the report is built, then the table has one row per game: name, verdict, time to gameplay, average FPS, 1% low, issue count, cost; plus the run's total cost and duration.
+- [x] AC2 [integration] Given a game that was skipped or didn't launch, when the report is built, then its row shows the reason and no numbers.
 
 ### F3.4 — Report refinements (Phase 2)
 
@@ -724,6 +724,19 @@ the video there, so that I can see what caused a dip.
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
 | B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Open | Not yet |
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
+| B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
+
+**B10 — The report's summary gives the most expensive game's spend as the run's**
+- **Steps:** open the F1.6 five-game run's report,
+  `runs/20261126-102003/report.html`, as built at the end of that run.
+- **Expected:** "model spend $0.784", what the run spent (`tester.log`:
+  "Model calls: 235, spent $0.784").
+- **Actual:** "model spend $0.199", Vampire Survivors' spend alone.
+  `build_report` took the largest `spent_usd` of the result lines, right
+  while that was the run's running total; since F1.6 each result line has
+  the game's own spend.
+- **Fix:** the sum of the games' spend (S3.3.1's branch, as the results
+  table's total cost is the same number).
 
 **B9 — All four XInput slots fill with synthetic gamepads during long test runs**
 - **Steps:** run `uv run pytest tests/test_multi_game.py` (8 runs of the

@@ -9,7 +9,8 @@ untrusted text. Decisions 2026-11-24 (report); design docs/design/F3.2.md,
 which also fixes the run-log formats the watchdogs (F2.1) and frame times
 (F2.2) write.
 
-Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video).
+Built for S3.2.1 (verdict), S3.2.2 (the page) and S3.2.3 (steps beside the video);
+the results table across games for S3.3.1; the run's spend as the sum of its games for B10.
 """
 
 import argparse
@@ -19,6 +20,7 @@ import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -31,6 +33,19 @@ REPORT_FILE = "report.html"
 RUN_LOG_FILE = "run_log.jsonl"
 GAME_FOLDER = re.compile(r"^\d+-")
 VERDICT_ICONS = {"Pass": "✔", "Warning": "⚠", "Fail": "✖", "Inconclusive": "?"}
+NOT_STARTED = ("skipped", "didn't launch")  # outcomes of a game that never ran (S3.3.1 AC2)
+RESULT_COLUMNS = (
+    "Game",
+    "Verdict",
+    "Time to gameplay",
+    "Average FPS",
+    "1% low",
+    "Issues",
+    "Cost",
+)
+TESTER_LOG_FILE = "tester.log"
+TESTER_LOG_TIME = re.compile(r"^(\d\d):(\d\d):(\d\d) ")  # run.py's datefmt, "%H:%M:%S"
+DAY_S = 24 * 60 * 60
 
 log = logging.getLogger(__name__)
 
@@ -87,8 +102,11 @@ def count_of(count: int, kind: str) -> str:
 
 
 def clock_time(seconds: float) -> str:
-    """ "1:02" from 62.0 seconds."""
+    """ "1:02" from 62.0 seconds; "4:10:00" from an hour or more (a run's duration)."""
     whole = int(seconds)
+    hours, rest = divmod(whole, 3600)
+    if hours:
+        return f"{hours}:{rest // 60:02}:{rest % 60:02}"
     return f"{whole // 60}:{whole % 60:02}"
 
 
@@ -145,7 +163,9 @@ def build_report(run_folder: Path) -> Path:
     run_folder = Path(run_folder)
     games = read_games(run_folder)
     sections = "\n".join(game_section(n, game) for n, game in enumerate(games, start=1))
-    spent = max((game.result.get("spent_usd", 0) for game in games), default=0)
+    # Each result line has that game's own spend (F1.6), so the run's is their sum (B10).
+    spent = sum(game.result.get("spent_usd", 0) for game in games)
+    table = results_table(games, spent, run_duration_s(run_folder, games)) if games else ""
     meta = next((g.of_type("meta")[0] for g in games if g.of_type("meta")), {})
     started = meta.get("start_time", "")[:19].replace("T", " ")
     tester = meta.get("versions", {}).get("tester", "")
@@ -158,6 +178,7 @@ def build_report(run_folder: Path) -> Path:
         title=escape(f"Smoke test report: {run_folder.name}"),
         heading=escape(f"Smoke test report, {started or run_folder.name}"),
         summary=escape(summary),
+        table=table,
         sections=sections or "<p>No games in this run folder.</p>",
         style=STYLE,
         script=SCRIPT,
@@ -166,6 +187,78 @@ def build_report(run_folder: Path) -> Path:
     path.write_text(page, encoding="utf-8")
     log.info("Report: %s", path)
     return path
+
+
+def results_table(games: list[GameReport], spent_usd: float, duration_s: float | None) -> str:
+    """The results across games (S3.3.1): a row per game, each linking to its section,
+    then the run's duration and total cost."""
+    headers = "".join(f'<th scope="col">{escape(name)}</th>' for name in RESULT_COLUMNS)
+    rows = "".join(result_row(number, game) for number, game in enumerate(games, start=1))
+    duration = clock_time(duration_s) if duration_s is not None else "not recorded"
+    return f"""<div class="table-scroll"><table class="results">
+<caption>Results by game</caption>
+<thead><tr>{headers}</tr></thead>
+<tbody>{rows}</tbody>
+<tfoot><tr><th scope="row">Whole run</th><td colspan="5">duration {duration}</td>
+<td>${spent_usd:.3f}</td></tr></tfoot>
+</table></div>"""
+
+
+def result_row(number: int, game: GameReport) -> str:
+    """One game's row; a game that was skipped or didn't launch shows why instead of numbers."""
+    level = game.verdict.level
+    name = f'<th scope="row"><a href="#game-{number}">{escape(game.name)}</a></th>'
+    verdict_cell = (
+        f'<td class="verdict-{level.lower()}"><span aria-hidden="true">{VERDICT_ICONS[level]}'
+        f"</span> {escape(level)}</td>"
+    )
+    result = game.result
+    outcome = result.get("outcome", "")
+    if outcome.startswith(NOT_STARTED):
+        return f'<tr>{name}{verdict_cell}<td colspan="5">{escape(outcome)}</td></tr>'
+    reached = result.get("reached_gameplay_after_s")
+    fps = result.get("fps") or {}
+    cells = [
+        clock_time(reached) if reached is not None else "not reached",
+        f"{fps['average']:g}" if "average" in fps else "not recorded",
+        f"{fps['low_1pct']:g}" if "low_1pct" in fps else "not recorded",
+        str(len(game.of_type("issue"))),
+        f"${result.get('spent_usd', 0):.3f}",
+    ]
+    return f"<tr>{name}{verdict_cell}{''.join(f'<td>{cell}</td>' for cell in cells)}</tr>"
+
+
+def run_duration_s(run_folder: Path, games: list[GameReport]) -> float | None:
+    """How long the run took, in seconds: from the first game's start_time to the last
+    game's end_time; for runs from before end_time (S3.3.1), tester.log's first and
+    last times; None if there's neither."""
+    starts = [
+        datetime.fromisoformat(game.of_type("meta")[0]["start_time"])
+        for game in games
+        if game.of_type("meta") and game.of_type("meta")[0].get("start_time")
+    ]
+    ends = [datetime.fromisoformat(g.result["end_time"]) for g in games if "end_time" in g.result]
+    if starts and ends:
+        return (max(ends) - min(starts)).total_seconds()
+    return tester_log_duration_s(run_folder / TESTER_LOG_FILE)
+
+
+def tester_log_duration_s(path: Path) -> float | None:
+    """Seconds from the first to the last timed line of tester.log ("10:20:03 INFO ..."),
+    or None without one. Its times have no date: a last time before the first is the next
+    day (a run over 24 hours isn't expected)."""
+    if not path.exists():
+        return None
+    seconds = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        found = TESTER_LOG_TIME.match(line)
+        if found:
+            hours, minutes, secs = (int(part) for part in found.groups())
+            seconds.append(hours * 3600 + minutes * 60 + secs)
+    if not seconds:
+        return None
+    elapsed = seconds[-1] - seconds[0]
+    return elapsed + DAY_S if elapsed < 0 else elapsed
 
 
 def game_section(number: int, game: GameReport) -> str:
@@ -435,6 +528,14 @@ button:hover { border-color: var(--focus); }
 .step[aria-current="step"] { background: var(--panel); box-shadow: inset 4px 0 0 var(--focus); }
 table { border-collapse: collapse; margin-top: .5rem; }
 th, td { border: 1px solid var(--line); padding: .15rem .6rem; text-align: right; }
+a { color: var(--focus); }
+.table-scroll { overflow-x: auto; margin: 1rem 0; }
+.results caption { text-align: left; font-weight: 600; padding-bottom: .25rem; }
+.results thead th { background: var(--panel); }
+.results th[scope="row"], .results td[class^="verdict-"], .results td[colspan] {
+  text-align: left; }
+.results td[class^="verdict-"] { font-weight: 600; }
+.results tfoot { font-weight: 600; }
 """
 
 SCRIPT = """
@@ -486,6 +587,7 @@ PAGE = """<!doctype html>
 <main>
 <h1>{heading}</h1>
 <p class="summary">{summary}</p>
+{table}
 {sections}
 </main>
 <script>{script}</script>

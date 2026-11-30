@@ -1,6 +1,7 @@
 """Tests for game_smoke_tester.run_log: JSON lines (S1.4.5; fps S2.2.2; threads S2.1.1)."""
 
 import json
+from datetime import datetime
 
 import pytest
 
@@ -59,7 +60,20 @@ def test_session_is_logged_as_meta_steps_issues_then_result(tmp_path):
         "calls": 1,
         "spent_usd": 0.004,
         "reached_gameplay_after_s": 1.25,
+        "end_time": result["end_time"],  # checked in the S3.3.1 test below
     }
+
+
+def test_result_line_records_when_the_session_ended(tmp_path):
+    """S3.3.1 AC1 (the run's duration needs each game's end time)"""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        write_session(log)
+
+    meta, *_, result = lines(path)
+    end = datetime.fromisoformat(result["end_time"])
+    assert end.tzinfo is not None  # local time with its offset, like start_time
+    assert end >= datetime.fromisoformat(meta["start_time"])
 
 
 def test_lines_before_the_meta_line_are_refused(tmp_path):

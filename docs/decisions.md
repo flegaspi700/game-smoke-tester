@@ -6,6 +6,36 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - The run's duration in the report: end_time in the result line, tester.log for older runs
+
+**Status:** Accepted
+
+**Context:** S3.3.1's results table shows the run's duration. The run
+logs record each game's start (`start_time` in the meta line) but not
+when a game or the run ended, so the report had nothing to work it out
+from.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| A. Stamp `end_time` in each game's result line; duration = first start to last end | Plain data in the run log, dated, with its offset | Leaves out the last game's close (up to 15 s); older runs show "not recorded" | Small |
+| B. The first and last times in the run's `tester.log` | The whole run, closing included; works for older runs | Depends on a text log's line format; its times have no date | Small |
+| C. Both: A, with B as the fallback for runs from before A | Exact for new runs, and older runs (such as the F1.6 five-game run) still get a duration | A little more code | Small |
+
+**Decision:** C.
+
+**Why:** The owner's call. Old runs, including the F1.6 run used for the
+demo, keep a duration when their report is rebuilt.
+
+**Trade-offs accepted:** A new run's duration leaves out the last game's
+close (up to 15 s). The fallback takes a last time before the first as
+the next day, so a run over 24 hours would be wrong (not expected).
+
+**Revisit if:** The run gets a run-level log of its own.
+
+---
+
 ## 2026-11-26 - Walking around obstacles: guidance in the play instructions
 
 **Status:** Accepted
