@@ -19,7 +19,8 @@ token usage at the model's price. Design: docs/design/F1.4.md.
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
 hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
 walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
-continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1.
+continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1; the
+"move" action in the play instructions for S1.10.1 (docs/design/F1.10.md).
 """
 
 import io
@@ -59,7 +60,7 @@ FAILURES_FOR_AGENT_ERROR = 3
 SCREEN_TYPES = {"menu", "loading", "cutscene", "gameplay", "other"}
 GOALS = {"reach gameplay", "play"}
 SAFE_DEFAULT = Action(kind="wait", duration_s=1)
-ACTION_FIELDS = {"kind", "button", "stick", "direction", "duration_s"}
+ACTION_FIELDS = {"kind", "button", "stick", "direction", "duration_s", "button_hold_s"}
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +104,11 @@ Goals:
   If something blocks the straight line to your target (a counter,
   furniture, a wall), don't push into it: walk around it along the open
   floor, on the side with the clearer path, then head for the target again.
+  While playing you may also use move: push a stick and press a button at
+  the same moment, to jump while moving or attack while moving. Fields:
+  kind, stick, direction, duration_s, button, and optionally button_hold_s:
+  how long to hold the button (at most duration_s; a longer hold often
+  means a higher jump). Without button_hold_s the button is tapped.
 """
 
 REPLY_SCHEMA = {
@@ -121,6 +127,7 @@ REPLY_SCHEMA = {
                 "stick": {"type": "string", "enum": sorted(STICKS)},
                 "direction": {"type": "string", "enum": sorted(DIRECTIONS)},
                 "duration_s": {"type": "number"},
+                "button_hold_s": {"type": "number"},
             },
             "required": ["kind"],
         },
@@ -297,9 +304,12 @@ def prompt_for(
 
 
 def describe(action: Action) -> str:
-    """An action in a few words: "press a", "hold x", "left stick right", "wait"."""
+    """An action in a few words: "press a", "left stick right", "left stick right + a", "wait"."""
     if action.kind == "stick":
         return f"{action.stick} stick {action.direction}"
+    if action.kind == "move":
+        held = f" held {action.button_hold_s:g} s" if action.button_hold_s else ""
+        return f"{action.stick} stick {action.direction} + {action.button}{held}"
     if action.kind in ("press", "hold"):
         return f"{action.kind} {action.button}"
     return action.kind

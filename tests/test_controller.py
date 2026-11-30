@@ -238,3 +238,96 @@ def test_wait_presses_nothing_for_its_duration(pad):
     states = [state for _, state in recording.samples]
     assert states and all(state == NEUTRAL for state in states)
     assert recording.samples[-1][0] - recording.samples[0][0] >= 0.25
+
+
+# --- S1.10.1 AC1: a combined action (move) is checked: stick, direction, button, duration ---
+
+MOVE = {"kind": "move", "stick": "left", "direction": "right", "duration_s": 0.8, "button": "a"}
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        Action(**MOVE),
+        Action(**{**MOVE, "button_hold_s": 0.5}),
+        Action(**{**MOVE, "button_hold_s": 0.8}),  # held the whole move
+        Action(**{**MOVE, "stick": "right", "direction": "up_left", "button": "rt"}),
+        Action(**{**MOVE, "duration_s": 10, "button_hold_s": 10}),  # the limits
+    ],
+)
+def test_good_move_passes_the_check(action):
+    """S1.10.1 AC1"""
+    check_action(action)
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason"),
+    [
+        ({**MOVE, "button": None}, "needs button"),
+        ({**MOVE, "stick": None}, "needs stick"),
+        ({**MOVE, "direction": None}, "needs direction"),
+        ({**MOVE, "duration_s": None}, "needs duration_s"),
+        ({**MOVE, "button": "guide"}, "unknown button 'guide'"),
+        ({**MOVE, "direction": "north"}, "unknown direction"),
+        ({**MOVE, "duration_s": 11}, "duration_s"),
+        ({**MOVE, "button_hold_s": 0}, "button_hold_s"),
+        ({**MOVE, "button_hold_s": -0.5}, "button_hold_s"),
+        ({**MOVE, "button_hold_s": 0.9}, "button_hold_s"),  # longer than the move
+        ({**MOVE, "button_hold_s": math.nan}, "button_hold_s"),
+        ({**MOVE, "button_hold_s": True}, "button_hold_s"),
+        (
+            {"kind": "hold", "button": "a", "duration_s": 1, "button_hold_s": 0.5},
+            "doesn't take button_hold_s",
+        ),
+        ({"kind": "press", "button": "a", "button_hold_s": 0.5}, "doesn't take button_hold_s"),
+    ],
+)
+def test_bad_move_is_rejected_with_the_reason(fields, reason):
+    """S1.10.1 AC1 (missing, unknown or out of range; button_hold_s is move's only)"""
+    with pytest.raises(ActionError, match=reason):
+        check_action(Action(**{k: v for k, v in fields.items() if v is not None}))
+
+
+def test_a_move_sets_the_stick_and_the_button_together_then_releases_all():
+    """S1.10.1 AC2 (unit: the order of the pad calls; the real pad is read back below)"""
+    log = []
+    with Controller(make_gamepad=fake_factory(log)) as pad:
+        log.clear()
+        pad.perform(Action(**{**MOVE, "duration_s": 0.2}))
+
+    names = [entry[0] if isinstance(entry, tuple) else entry for entry in log]
+    stick_at, press_at = names.index("left_joystick_float"), names.index("press_button")
+    assert names.index("release_button") > max(stick_at, press_at)
+    assert "reset" in names[names.index("release_button") :]
+
+
+# --- S1.10.1 AC2: on the real pad, a move's stick and button go down together, then all up ---
+
+
+def test_move_is_read_back_with_the_stick_and_the_tapped_button_together(pad):
+    """S1.10.1 AC2 (button tapped at the start of the move)"""
+    action = Action(kind="move", stick="left", direction="right", duration_s=0.5, button="a")
+    recording = perform_recorded(pad, action)
+
+    both = recording.seconds_where(
+        lambda s: points(s, "left", "right") and s.buttons & BUTTON_BITS["a"]
+    )
+    pushed = recording.seconds_where(lambda s: points(s, "left", "right"))
+    assert 0.08 <= both <= 0.35  # the tap, while the stick is pushed
+    assert 0.4 <= pushed <= 0.75
+    assert read_pad(pad.slot) == NEUTRAL
+
+
+def test_move_with_a_held_button_is_read_back_for_the_hold(pad):
+    """S1.10.1 AC2 (button_hold_s: a higher jump, held part of the move)"""
+    action = Action(
+        kind="move", stick="left", direction="left", duration_s=0.6, button="a", button_hold_s=0.4
+    )
+    recording = perform_recorded(pad, action)
+
+    both = recording.seconds_where(
+        lambda s: points(s, "left", "left") and s.buttons & BUTTON_BITS["a"]
+    )
+    assert 0.3 <= both <= 0.6
+    assert recording.seconds_where(lambda s: points(s, "left", "left")) >= 0.5
+    assert read_pad(pad.slot) == NEUTRAL

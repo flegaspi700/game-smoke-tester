@@ -563,19 +563,19 @@ shows.
 **Story:** As the owner, I want the agent to push a stick and press or
 hold a button at the same moment, so that it can jump while moving, as
 platformers need.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a combined action, when it's checked, then a valid stick, direction, button and duration pass, and an optional `button_hold_s` that's above 0 and no longer than the move; anything missing, unknown or out of range is refused with the reason. (Changed 2026-11-30 with the design: `button_hold_s`.)
-- [ ] AC2 [integration] Given the virtual pad, when a combined action runs, then the stick and the button go down together, and both are released at the end.
-- [ ] AC3 [unit] Given the "play" goal, when the prompt is built, then it describes combined actions.
+- [x] AC1 [unit] Given a combined action, when it's checked, then a valid stick, direction, button and duration pass, and an optional `button_hold_s` that's above 0 and no longer than the move; anything missing, unknown or out of range is refused with the reason. (Changed 2026-11-30 with the design: `button_hold_s`.)
+- [x] AC2 [integration] Given the virtual pad, when a combined action runs, then the stick and the button go down together, and both are released at the end.
+- [x] AC3 [unit] Given the "play" goal, when the prompt is built, then it describes combined actions.
 
 #### S1.10.2 — Move plans
 
 **Story:** As the owner, I want one reply to give up to 3 actions done in
 order with no model call between them, so that the agent can get around an
 obstacle or up a ledge in one go, without 4-5 s between moves.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a reply with 1 to 3 actions, when it's parsed, then all are kept in order.

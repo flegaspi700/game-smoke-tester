@@ -669,3 +669,20 @@ def test_no_retry_when_the_cost_cap_is_reached():
 
     assert len(model.calls) == 1 and decision.action == SAFE_DEFAULT
     assert "DEADLINE_EXCEEDED" in decision.problem and decision.retried is None
+
+
+# --- S1.10.1 AC3: the "play" instructions describe the combined action ---
+
+
+def test_play_instructions_describe_the_move_action():
+    """S1.10.1 AC3"""
+    from game_smoke_tester.vision import REPLY_SCHEMA, SYSTEM_INSTRUCTION
+
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "play", [])
+    sent = " ".join((SYSTEM_INSTRUCTION + "\n" + model.calls[0][1]).lower().split())
+
+    assert "move:" in sent and "button_hold_s" in sent
+    assert "jump while moving" in sent
+    action = REPLY_SCHEMA["properties"]["action"]["properties"]
+    assert "move" in action["kind"]["enum"] and "button_hold_s" in action
