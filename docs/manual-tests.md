@@ -289,6 +289,27 @@ judges the play purposeful. About $0.20 and 6 minutes, hands off.
 | 2026-11-26 | 8370bb5 | Fail | `runs/20261126-114657/`, nobody touched the PC. Gameplay after 54 s, 181 s of play, 52 calls, $0.191. First marker reached and used: at 62 s it named the white circle on the kitchen wall as its target and kept it for 77 s, walking up and adjusting with no buttons pressed at the circle (the hint held), until "Y Inspect" showed at 139 s; it pressed Y, inspected, pressed B to leave. Second marker not reached: from 163 s to the end (about 70 s) its target changed about 8 times (sofa, picture frame, "the left", wall frame, counter box, table, counter) with several circles on screen, and the camera swung left and right. No stuck notice (the 3D camera kept the screen changing, a risk the design named). One marker's prompt used, not more than once: owner's verdict Fail. Video lag 3 times, up to 6.8 s (B5). |
 | 2026-11-26 | 85e9b31 | Pass | `runs/20261126-121719/`, nobody touched the PC. After the first run: South of Midnight's hint got the owner's rules (pick the circle seen first, then the nearest, then the leftmost; get really close) and a target is kept until it's reached or abandoned (S1.7.3 AC6). Gameplay after 48 s, 188 s of play, 48 calls, $0.176. Two markers reached and used: the kitchen-wall circle targeted at 59 s, "Y Inspect" at 84 s (25 s, against 77 s in the first run), pressed Y, inspected, B to leave; then the framed picture across the room targeted at 125 s and held for 78 s, around the counter and a chair, with no switching, "Y Inspect" at 203 s, Y, inspected, B, heading for the next room at 227 s. Each time it pressed Y once more while the prompt still showed (harmless). No stuck notices (it wasn't stuck). Owner: pass for now, an improvement. Video lag twice, up to 8.7 s (B5). |
 
+### S1.7.6 AC2 — Walk around obstacles (replay)
+
+**What to check:** whether the "walk around what blocks your way" guidance
+changes what the model does when Hazel faces the kitchen counter, and
+whether it still stays put at circles above the counter. Saved frames are
+sent to the real model with and without the guidance. About $0.05, no game
+needed.
+
+**Steps:**
+1. Run `$env:PYTHONPATH = "."; uv run --env-file .env python spikes/S1.7.6-replay/replay.py`.
+2. Read the replies side by side (printed, and in `runs/s176/replay.md`):
+   with the guidance, does it go around the counter (second run's steps
+   29-31) while staying at circles above the counter (first run's steps 20
+   and 24)?
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-30 | 325239a | Pass (weak) | 12 calls, $0.046. Frames from `runs/20261126-121719/` (steps 27, 29, 30, 31) and `runs/20261126-114657/` (steps 20, 24). No harm: at the circles above the counter (20, 24) both versions stay at the counter, and the open-floor control (27) goes up_left either way. Little gain: in front of the counter (31) both versions already go left around it; with the counter in the way and open floor to the left (30) both still push up into it; the only change is step 29 (up without, up_right with, which is what the run did). The model's reasons name the counter more often with the guidance. Owner: pass, but the guidance is weak and may need rewording (for example, step sideways when the last move barely changed the screen and something is in front) if bumping into obstacles shows up in later runs. One pass per frame; replies vary between calls. |
+
 ---
 
 ## F3.2 — Run report

@@ -462,17 +462,19 @@ stuck rule.
 **Story:** As the owner, I want the agent to go around furniture and walls
 in its way instead of pushing into them, so that it reaches objectives
 sooner.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to walk around something blocking the straight line to its target, on the open side, rather than push into it.
-- [ ] AC2 [manual] Given the saved frames where Hazel faces the kitchen counter (`runs/20261126-121719/` around 138-141 s, `runs/20261126-114657/` around 90-128 s), when each is sent with and without the guidance, then the replies are recorded side by side with their cost, and the owner judges whether it picks a way around. About $0.05.
+- [x] AC1 [unit] Given the "play" goal, when the prompt is built, then it tells the model to walk around something blocking the straight line to its target, on the open side, rather than push into it.
+- [x] AC2 [manual] Given the saved frames where Hazel faces the kitchen counter (`runs/20261126-121719/` around 138-141 s, `runs/20261126-114657/` around 90-128 s), when each is sent with and without the guidance, then the replies are recorded side by side with their cost, and the owner judges whether it picks a way around. About $0.05.
 
 **Notes:** Added 2026-11-26 by the owner after S1.7.5's runs: Hazel kept
 walking into the kitchen counter on the straight line to a circle (about
 6 s and 40 s lost), not stuck by the rule, as the camera kept moving.
 Option A of decisions 2026-11-26 (walking around obstacles). Built before
-F3.3 (owner).
+F3.3 (owner). AC2 passed weakly (2026-11-30, `docs/manual-tests.md`):
+the guidance does no harm but changed little on the replayed frames; it
+may need rewording if bumping into obstacles shows up in later runs.
 
 ### E2 — Watch for problems
 
