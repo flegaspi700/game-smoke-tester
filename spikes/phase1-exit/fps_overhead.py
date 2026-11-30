@@ -1,9 +1,11 @@
-"""NFR3 check (Phase 1 exit): how much do capture, recording and monitoring cost the game's FPS?
+"""NFR3 check (Phase 1 exit; Phase 2 adds the picture watch): what do capture, recording and
+monitoring cost the game's FPS?
 
 Launches the first game in games.toml (no model calls) and alternates
 windows of WINDOW_S seconds on the title screen, PresentMon measuring
 throughout: A (the game alone) and B (with the tester's window capture,
-video recording and watchdog), as A B A B ... A. Each B is compared with
+video recording, watchdog and, since Phase 2, the picture watch), as
+A B A B ... A. Each B is compared with
 the mean of the A windows either side of it, so a scene that drifts slowly
 mostly cancels out; neighbouring A windows that disagree by more than
 DRIFT_LIMIT mark that comparison unreliable. NFR3 asks that B is no more
@@ -24,11 +26,12 @@ import sys
 import time
 from pathlib import Path
 
-from game_smoke_tester.agent import StopSignal
+from game_smoke_tester.agent import PlayState, StopSignal
 from game_smoke_tester.capture import WindowCapture
 from game_smoke_tester.config import load_config
 from game_smoke_tester.frame_rate import FrameTimeRecorder, summarise
 from game_smoke_tester.launcher import close, launch
+from game_smoke_tester.picture_watch import PictureWatch
 from game_smoke_tester.recorder import Recorder
 from game_smoke_tester.run_log import RunLog
 from game_smoke_tester.watchdog import Watchdog
@@ -50,7 +53,8 @@ def average_fps(pid: int, folder: Path, seconds: float) -> float:
 
 
 def with_tester(launched, game_name: str, folder: Path, seconds: float) -> float:
-    """average_fps with the tester's capture, video recording and watchdog running."""
+    """average_fps with the tester's capture, video recording, watchdog and picture watch
+    running (the picture watch checking as during play)."""
     folder.mkdir(parents=True, exist_ok=True)
     with (
         WindowCapture(launched.hwnd) as capture,
@@ -58,7 +62,13 @@ def with_tester(launched, game_name: str, folder: Path, seconds: float) -> float
         RunLog(folder / "run_log.jsonl") as run_log,
     ):
         run_log.meta(game=game_name, settings={}, versions={})
-        with Watchdog(launched, run_log, StopSignal(), recorder.started or time.monotonic()):
+        started = recorder.started or time.monotonic()
+        playing = PlayState()
+        playing.update(playing=True, screen_type="gameplay")
+        with (
+            Watchdog(launched, run_log, StopSignal(), started),
+            PictureWatch(capture, run_log, playing, started),
+        ):
             return average_fps(launched.pid, folder, seconds)
 
 

@@ -57,6 +57,18 @@ cleanup and kill-on-close tests pass (271 passed). Outdated check: all 11
 direct dependencies current; one indirect one behind (`tenacity` 9.1.4,
 9.2.1 out, via `google-genai`), with no known vulnerability: left as is.
 
+Reviewed 2026-11-30 (Phase 2 exit). New in Phase 2: several games per run
+(the run-wide cap, S1.6.3), play hints from `games.toml` sent in the
+prompt (the owner's own text, at most 500 characters, checked when the
+config is read), the results table (escaped like the rest of the report)
+and the picture watch (reads the captured picture only). No new entry
+point from outside the PC, so the threat model stands. `pip-audit` found
+no known vulnerabilities; the key pattern is only in the tests' obvious
+fakes, in the files and the git history; the real key is in no run log,
+`tester.log`, report or tracked file. Full suite: 392 passed. Outdated
+check: one direct dependency behind (`imageio-ffmpeg` 0.8.1, 0.8.2 out),
+with no known vulnerability: left as is, an upgrade gets its own PR.
+
 ## Personal data
 
 Screenshots of the game window are sent to Gemini (Google AI Studio) with
