@@ -404,6 +404,7 @@ real run has one.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-30 | 0c37158 | Pass | `runs/20261126-102003/report.html` rebuilt (F1.6's five games). Owner checked the report following the steps above, including the accessibility recheck: good. Stutters with several frames read like "stutter at 0:48 (3 frames)"; each chart has its own ids (`fps-title-1` to `fps-title-5`). Recovered hang: no saved run has one, so it's covered by S3.4.1's unit tests only. |
 
 ---
 

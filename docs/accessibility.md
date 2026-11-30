@@ -40,3 +40,4 @@ the page background):
 | 2026-11-24 | fed57fd | Keyboard only, visible focus, zoom 200%, Narrator | Pass | Owner, on the real and sample reports: Tab through steps and issues, Enter jumps the video, focus always visible, readable at 200%. |
 | 2026-11-24 | fed57fd | Contrast | Pass | Calculated for both themes (table above); lowest 4.9:1. |
 | 2026-11-25 | ebeb6e4 | Keyboard only, visible focus, zoom 200%, Narrator (Phase 1 recheck) | Pass | Owner, on the Phase 1 exit run's report (`runs/20261125-144708/report.html`): its new video-lag issue entries and 720p video included. |
+| 2026-11-30 | 0c37158 | Keyboard only, visible focus, zoom 200%, Narrator (F3.4 recheck) | Pass | Owner, on the rebuilt F1.6 report (`runs/20261126-102003/report.html`): F3.3's results table and F3.4's jump buttons in the FPS tables and clickable charts; each chart labelled by its own ids (B11). |

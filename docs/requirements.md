@@ -695,12 +695,12 @@ it covers, so that I can tell a single hitch from a rough patch.
 
 **Story:** As the owner, I want to click a moment on the FPS chart and see
 the video there, so that I can see what caused a dip.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [x] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
 - [x] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
-- [ ] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
+- [x] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
 
 ## Non-functional requirements
 
