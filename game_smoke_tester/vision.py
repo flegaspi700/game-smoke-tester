@@ -2,7 +2,8 @@
 
 The agent loop (agent.py) calls Decider.decide() once per step with the
 latest capture (capture.py), the goal and the last few steps. The model is
-Gemini 3.8 Flash through google-genai (decisions 2026-11-24, vision model),
+Gemini 4 Hydrogen through google-genai (decisions 2026-11-30, vision model;
+it was Gemini 3.8 Flash until S1.8.2),
 asked for JSON: a screen type, a reason, one controller Action (F1.3) and,
 when it has one, a short note worth remembering ("Y = inspect"). The Decider
 keeps the last MAX_NOTES distinct notes and sends them with every prompt.
@@ -17,7 +18,8 @@ token usage at the model's price. Design: docs/design/F1.4.md.
 
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
 hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
-walking around obstacles for S1.7.6 (docs/design/F1.7.md).
+walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
+continuing the saved game for S1.8.2.
 """
 
 import io
@@ -39,8 +41,8 @@ from game_smoke_tester.controller import (
     check_action,
 )
 
-MODEL = "gemini-3.8-flash"
-# The January 2027 prices, so the cost cap never underestimates (decisions 2026-11-24).
+MODEL = "gemini-4-hydrogen"  # chosen in S1.8.1 (decisions 2026-11-30, vision model)
+# Gemini 4 Hydrogen's prices (flat, checked 2026-11-30; the same as 3.8 Flash's from 2027).
 PRICE_PER_M_INPUT_USD = 1.50
 PRICE_PER_M_OUTPUT_USD = 7.50  # output includes thinking tokens
 API_KEY_VARIABLE = "GEMINI_API_KEY"
@@ -84,7 +86,8 @@ with each step.
 Goals:
 - "reach gameplay": get from the title screen through the menus into the game
   itself, where you control the character. Accept defaults, skip or continue
-  through intros and dialogue, start a new game.
+  through intros and dialogue. On a title or main menu, pick Continue, Resume
+  or Load (the latest save): start a new game only when there's none of those.
 - "play": play like a player following the game's lead.
   Look first for objective markers, waypoints and button prompts on screen,
   and head for them.

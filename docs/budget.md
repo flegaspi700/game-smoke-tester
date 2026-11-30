@@ -29,7 +29,7 @@ monthly budget.
 
 | Service | What drives the cost | Where to see usage | Limit or alert at the provider |
 |---|---|---|---|
-| Gemini API (Google AI Studio), model `gemini-3.8-flash` | One call per agent step: about $0.12-0.19 per real run of one game (about 50 calls); the per-run cap is $2 | Google AI Studio usage page; each run's `tester.log` last line and run log result line | $15 a month budget set in Google AI Studio (owner, 2026-11-25) |
+| Gemini API (Google AI Studio), model `gemini-4-hydrogen` (was `gemini-3.8-flash` to 2026-11-30) | One call per agent step. With 3.8 Flash: 21-58 calls a game (median 33), $0.0034 a call, about $0.12 a game; Hydrogen (S1.8.2's first run, 2026-11-30): 75 calls a game at a step every 3.5 s, $0.0054 a call, $0.41 a game. The per-run cap is $3 in `games.toml` since 2026-11-30 (the code's default stays $2) | Google AI Studio usage page; each run's `tester.log` last line and run log result line | $15 a month budget set in Google AI Studio (owner, 2026-11-25) |
 
 ## Monthly log
 

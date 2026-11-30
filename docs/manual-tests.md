@@ -270,6 +270,26 @@ long each took, failures and cost; the owner picks one. About $0.20.
 |---|---|---|---|
 | 2026-11-30 | aba3368 + S1.8.1 script | Pass | `runs/s181/compare.md`: 60 calls, $0.212 at 2027 prices, no failures or timeouts. Medians: 3.8 Flash 8.3 s (slowest 27.5 s), 3.5 Flash-Lite 1.1 s, 4 Hydrogen 2.8 s; per game at 33 calls (2027 prices): $0.13, $0.03, $0.19. All three handled menus, the level-up and Game Over screens, the "Y Inspect" prompt and turning from Indiana Jones' wall. Flash-Lite was weakest when stuck (Hi-Fi RUSH's railing twice, Indiana Jones' open passage, Silksong's wall). Hydrogen was consistent on Silksong (away from the cage and dead-end wall) and best at the railing, but chose "New Game" at South of Midnight's menu once. Also tried: `gemini-nano-banana-2.1` (`compare-gemini-nano-banana-2.1.md`), an image model: 20 of 20 refused the LOW thinking level ($0, counted as failures, AC3); probes with other settings returned an image, not text (about $0.05). Owner's choice: `gemini-4-hydrogen` (decision 2026-11-30). One reply per frame; replies vary. |
 
+### S1.8.2 — Use the chosen model (F1.8 Done when)
+
+**What to check:** S1.8.2 AC2 and F1.8's Done when: a real run on
+`gemini-4-hydrogen` reaches gameplay, at the expected cost per call, and
+(after AC3) picks Continue at the main menu. About $0.40, 5 minutes hands
+off.
+
+**Steps:**
+1. A config with South of Midnight only, with its hint. Leave the PC alone.
+2. Run `uv run --env-file .env python -m game_smoke_tester <that config>`.
+3. From the run log: the main-menu steps, gameplay reached, calls, cost
+   per call and per game, failed calls.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-30 | S1.8.2 branch, before AC3 | Fail | `runs/20261130-170020/`: played, gameplay after 94.8 s, 75 calls, $0.408 ($0.0054 a call, a step every 3.5 s), no failed calls, two objective prompts used. But at the main menu it chose **New Game** (dpad down, A, default difficulty), following the instructions' old "start a new game" (3.8 Flash had ignored it), and played the new game's intro and tutorial pop-ups. Led to S1.8.2 AC3 and the $3 cap (owner). |
+| 2026-11-30 | S1.8.2 branch, with AC3 | Pass | `runs/20261130-172127/`: main menu "Continue highlighted, pressing A to select Continue"; gameplay after 41.1 s, played 183 s, 61 calls, $0.327 ($0.0054 a call, a step every 3.7 s), no failed calls; two objectives' prompts used (Y at 68 and 119 s); five flagged video-lag stretches (B5). F1.8 Done when met: comparison recorded, choice logged, a real run on the chosen model. |
+
 ---
 
 ## F1.7 — Reach the game's objectives

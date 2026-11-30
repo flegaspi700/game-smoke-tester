@@ -526,3 +526,67 @@ def test_play_instructions_say_to_walk_around_what_blocks_the_way():
         "don't push into it: walk around it along the open floor, on the side with the "
         "clearer path, then head for the target again."
     ) in text
+
+
+# --- S1.8.2 AC1: the agent calls the chosen model, and costs it at that model's prices ---
+
+
+class FakeGenaiClient:
+    """Stands in for google.genai.Client: records each generate_content call, no network."""
+
+    calls: list[dict] = []
+
+    def __init__(self, **kwargs):
+        self.models = self
+
+    def generate_content(self, model, contents, config):
+        FakeGenaiClient.calls.append({"model": model, "config": config})
+
+        class Usage:
+            prompt_token_count, candidates_token_count, thoughts_token_count = 2000, 60, 40
+
+        class Response:
+            text, usage_metadata = "{}", Usage()
+
+        return Response()
+
+
+def test_the_agent_calls_gemini_4_hydrogen(monkeypatch):
+    """S1.8.2 AC1 (the model chosen in S1.8.1, decisions 2026-11-30)"""
+    from google import genai
+
+    from game_smoke_tester import vision
+
+    monkeypatch.setenv(vision.API_KEY_VARIABLE, "test-key-not-real")
+    monkeypatch.setattr(genai, "Client", FakeGenaiClient)
+    FakeGenaiClient.calls = []
+
+    reply = vision.gemini_caller()(b"jpeg", "prompt")
+
+    assert [call["model"] for call in FakeGenaiClient.calls] == ["gemini-4-hydrogen"]
+    assert (reply.input_tokens, reply.output_tokens) == (2000, 100)  # thinking counts as output
+
+
+def test_cost_is_worked_out_at_gemini_4_hydrogens_prices():
+    """S1.8.2 AC1 ($1.50 a million input tokens, $7.50 a million output tokens, thinking
+    included; the same as 3.8 Flash's 2027 prices, checked 2026-11-30)"""
+    assert cost_usd(ModelReply("", input_tokens=1_000_000, output_tokens=0)) == pytest.approx(1.50)
+    assert cost_usd(ModelReply("", input_tokens=0, output_tokens=1_000_000)) == pytest.approx(7.50)
+    assert cost_usd(ModelReply("", input_tokens=0, output_tokens=0)) == 0
+
+
+# --- S1.8.2 AC3: on a title or main menu, continue the saved game; a new game only without one ---
+
+
+def test_reach_gameplay_says_to_continue_and_start_a_new_game_only_without_a_save():
+    """S1.8.2 AC3 (Hydrogen's first real run followed "start a new game" in South of
+    Midnight, replacing the owner's place in the game)"""
+    from game_smoke_tester.vision import SYSTEM_INSTRUCTION
+
+    model = FakeModel(reply(GOOD))
+    Decider(model).decide(SCREENSHOT, "reach gameplay", [])
+    sent = " ".join((SYSTEM_INSTRUCTION + "\n" + model.calls[0][1]).lower().split())
+
+    assert "continue, resume or load" in sent
+    assert "new game only when there's none" in sent
+    assert "start a new game." not in sent  # the old, unconditional line
