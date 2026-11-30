@@ -370,6 +370,7 @@ game's section. Uses the F1.6 five-game run, rebuilt ($0, no game needed).
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-11-30 | b709523 | Pass | `runs/20261126-102003/report.html` rebuilt: the table opens the report with a row per game (South of Midnight, Silksong, Hi-Fi RUSH, Vampire Survivors, Indiana Jones), duration 22:49 and total $0.784, matching `tester.log` (the old summary said $0.199, B10). Owner: the report worked. |
 
 ---
 
