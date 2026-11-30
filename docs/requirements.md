@@ -670,36 +670,37 @@ the FPS chart (or pressing Enter on its table row) jumps the video there.
 **Story:** As the owner, I want a hang the game recovered from to be a
 Warning, not a Fail, so that a short stall doesn't fail a game that then
 played fine.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a run log whose only problem is a hang with `"recovered": true`, when the verdict is worked out, then it's Warning with the reason "1 hang (recovered)".
-- [ ] AC2 [unit] Given a hang with `"recovered": false`, when the verdict is worked out, then it's Fail, as before.
-- [ ] AC3 [unit] Given an older run log whose hang has no `recovered` field, when the verdict is worked out, then it's Fail, as before.
+- [x] AC1 [unit] Given a run log whose only problem is a hang with `"recovered": true`, when the verdict is worked out, then it's Warning with the reason "1 hang (recovered)".
+- [x] AC2 [unit] Given a hang with `"recovered": false`, when the verdict is worked out, then it's Fail, as before.
+- [x] AC3 [unit] Given an older run log whose hang has no `recovered` field, when the verdict is worked out, then it's Fail, as before.
 
 **Notes:** Changes F3.2's verdict rules (decisions 2026-11-24, report;
-2026-11-25, hangs): log a decision when built.
+2026-11-25, hangs): log a decision when built. Logged: 2026-11-30, A
+recovered hang is a Warning.
 
 #### S3.4.2 — Stutter counts in the issue list
 
 **Story:** As the owner, I want each listed stutter to say how many frames
 it covers, so that I can tell a single hitch from a rough patch.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a stutter issue with `"count": 3`, when the issue list is built, then it reads "stutter at 2:21 (3 frames)".
-- [ ] AC2 [unit] Given a stutter with a count of 1, or none (an older run log), when the issue list is built, then it reads "stutter at 2:21".
+- [x] AC1 [unit] Given a stutter issue with `"count": 3`, when the issue list is built, then it reads "stutter at 2:21 (3 frames)".
+- [x] AC2 [unit] Given a stutter with a count of 1, or none (an older run log), when the issue list is built, then it reads "stutter at 2:21".
 
 #### S3.4.3 — Jump the video from the FPS chart
 
 **Story:** As the owner, I want to click a moment on the FPS chart and see
 the video there, so that I can see what caused a dip.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
-- [ ] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
-- [ ] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
+- [x] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
+- [x] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
+- [x] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
 
 ## Non-functional requirements
 
@@ -721,10 +722,21 @@ the video there, so that I can see what caused a dip.
 | B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Open (partly fixed: lag reduced and reported; the rest after Phase 1) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
-| B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Open | Not yet reproduced: `tests/test_frame_rate.py`: `test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended` |
-| B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Open | Not yet |
+| B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Fixed | `tests/test_frame_rate.py`: `test_trace_sessions_retries_a_failed_logman_listing`, `test_trace_sessions_fails_loudly_when_logman_keeps_failing` |
+| B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Fixed | `tests/test_report_verdict.py`: `test_a_pass_with_only_tester_issues_listed_says_no_game_issues` |
 | B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
+| B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
+
+**B11 — Every game's FPS chart has the same title and description ids**
+- **Steps:** build a report for a run of two or more games with FPS
+  lines, such as the F1.6 run's.
+- **Expected:** each id in the page is unique, so each chart's
+  `aria-labelledby` names its own title and description.
+- **Actual:** every chart had `id="fps-title"` and `id="fps-desc"`; the
+  second and later charts were labelled by the first one's.
+- **Fix:** 2026-11-30 (F3.4's branch): the ids carry the game's number
+  (`fps-title-2`).
 
 **B10 — The report's summary gives the most expensive game's spend as the run's**
 - **Steps:** open the F1.6 five-game run's report,
@@ -765,7 +777,9 @@ the video there, so that I can see what caused a dip.
   list showing two video-lag entries. The level (Pass) is right: video lag
   is the tester's, not the game's, and kinds the verdict doesn't know
   don't change it (F3.2).
-- **Fix:** not done yet; likely the reason's wording in `report.verdict()`.
+- **Fix:** 2026-11-30 (F3.4's branch): a Pass with issues listed that the
+  verdict doesn't count says "played the full time with no game issues";
+  with no issues at all it still says "no issues".
 
 **B7 — A PresentMon test failed once in a full suite run**
 - **Steps:** run the full suite (`uv run pytest`). Seen once in 4 full
@@ -778,8 +792,16 @@ the video there, so that I can see what caused a dip.
   session exists 2 s after starting it; under the full suite's load,
   PresentMon may take longer to start it. Not obviously linked to S1.5.3,
   which doesn't change that path.
-- **Fix:** not known yet. When it fails again, keep the output (for
-  example `uv run pytest > suite.txt`), which shows the failing line.
+- **Seen again** 2026-11-30 in a full suite run on F3.4's branch ("1
+  failed, 355 passed"), output kept. PresentMon was running (88 frames
+  recorded), but the test's own `logman query -ets` failed: its listing
+  ended "Error: The GUID passed was not recognized as valid by a WMI data
+  provider." The test read that failed listing as "no session running".
+  The test passed alone straight after. The same misreading could also
+  let the test's final check ("no session left running") pass falsely.
+- **Fix:** 2026-11-30: the tests' `trace_sessions()` treats a non-zero
+  exit code or an "Error:" in the listing as a failure, tries 3 times 0.5 s
+  apart, and raises if the listing never works.
 
 **B6 — The watchdog calls South of Midnight "not responding" while it runs normally**
 - **Steps:** run the run command on South of Midnight with the tests'

@@ -4,7 +4,8 @@ The S2.2.1 integration tests run the real PresentMon on the stand-in game
 drawn through Direct3D (`--direct3d`; pygame's default drawing isn't seen by
 PresentMon). They need PresentMon on PATH and the owner in Performance Log
 Users; without either, they fail and say which. The CSV-reading tests use
-small hand-written files in PresentMon's format.
+small hand-written files in PresentMon's format. trace_sessions() retries a
+failed logman listing (B7).
 """
 
 import subprocess
@@ -109,9 +110,63 @@ def test_stop_is_idempotent_and_leaves_no_presentmon_running(direct3d_game, tmp_
     assert recorder.exit_code is not None
 
 
-def trace_sessions() -> str:
-    """The running event trace sessions, as logman lists them."""
-    return subprocess.run(["logman", "query", "-ets"], capture_output=True, text=True).stdout
+def trace_sessions(attempts: int = 3, pause_s: float = 0.5) -> str:
+    """The running event trace sessions, as logman lists them.
+
+    logman's listing sometimes fails with a WMI error, seemingly while another
+    trace session is ending (B7, seen in a full suite run); a failed listing
+    names no sessions, so it's tried again, and raises if it never works.
+    """
+    for attempt in range(attempts):
+        listing = subprocess.run(["logman", "query", "-ets"], capture_output=True, text=True)
+        if listing.returncode == 0 and "Error:" not in listing.stdout:
+            return listing.stdout
+        if attempt < attempts - 1:
+            time.sleep(pause_s)
+    raise RuntimeError(f"logman couldn't list the trace sessions: {listing.stdout.strip()}")
+
+
+LOGMAN_FAILED = (
+    "\nData Collector Set                      Type                          Status\n"
+    "-------------------------------------------------------------------------------\n\n"
+    "Error:\nThe GUID passed was not recognized as valid by a WMI data provider.\n"
+)
+LOGMAN_LISTING = (
+    "\nData Collector Set                      Type                          Status\n"
+    "-------------------------------------------------------------------------------\n"
+    "game_smoke_tester                       Trace                         Running\n\n"
+    "The command completed successfully.\n"
+)
+
+
+def fake_logman(monkeypatch, replies: list[tuple[int, str]]) -> list[list[str]]:
+    """Make subprocess.run answer with each (exit code, output) in turn; returns the calls."""
+    calls: list[list[str]] = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        code, out = replies[min(len(calls), len(replies)) - 1]
+        return subprocess.CompletedProcess(args, code, stdout=out, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+def test_trace_sessions_retries_a_failed_logman_listing(monkeypatch):
+    """B7 (logman's listing sometimes fails with a WMI error while a session ends; the
+    test read the failed listing as "no session")"""
+    calls = fake_logman(monkeypatch, [(-2144337918, LOGMAN_FAILED), (0, LOGMAN_LISTING)])
+
+    assert frame_rate.SESSION_NAME in trace_sessions()
+    assert len(calls) == 2
+
+
+def test_trace_sessions_fails_loudly_when_logman_keeps_failing(monkeypatch):
+    """B7 (edge: a listing that never works must not pass for "no session running")"""
+    fake_logman(monkeypatch, [(-2144337918, LOGMAN_FAILED)])
+
+    with pytest.raises(RuntimeError, match="logman"):
+        trace_sessions()
 
 
 def test_presentmon_ignoring_ctrl_break_is_killed_and_its_trace_session_ended(
