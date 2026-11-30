@@ -605,3 +605,15 @@ def test_start_or_back_in_a_plan_is_refused_while_playing(tmp_path, clock, butto
 
     assert all(action.button not in ("start", "back") for action in controller.actions)
     assert HIT in controller.actions
+
+
+def test_the_agent_logs_a_plan_in_its_step_line(tmp_path, clock):
+    """S1.10.3 AC1 (the agent passes the plan to the run log)"""
+    _, lines = run(tmp_path, PlanGame([(JUMP, [HIT, STEER_LEFT])]), clock)
+
+    step = [line for line in lines if line["type"] == "step"][2]  # the first play step
+    assert step["action"]["kind"] == "move"
+    assert step["then"] == [
+        {"kind": "press", "button": "x"},
+        {"kind": "stick", "stick": "left", "direction": "left", "duration_s": 0.5},
+    ]

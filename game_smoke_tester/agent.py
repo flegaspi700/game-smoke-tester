@@ -228,8 +228,11 @@ def run_agent(
             action = SAFE_DEFAULT
         # A move plan's further actions, only while playing, without Start or Back (S1.10.2).
         then = tuple(a for a in decision.then if not is_refused_while_playing(a))
+        dropped = decision.dropped
         if len(then) < len(decision.then):
-            log.warning("refused start or back in the plan while playing (it could pause or quit)")
+            refused = "refused start or back in the plan while playing (it could pause or quit)"
+            log.warning(refused)
+            dropped = f"{dropped}; {refused}" if dropped else refused
         run_log.step(
             elapsed,
             decision.screen_type,
@@ -242,6 +245,8 @@ def run_agent(
             target=decision.target,
             stuck=stuck is not None,
             retried=decision.retried,
+            then=then,
+            dropped=dropped,
         )
         if decision.problem is None:  # a failed or unusable call's "other" is no reading (B14)
             play_state.update(screen_type=decision.screen_type)

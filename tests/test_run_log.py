@@ -252,3 +252,30 @@ def test_a_step_notes_the_timeout_it_retried_only_when_there_was_one(tmp_path):
     _, plain, retried = lines(path)
     assert "retried" not in plain
     assert retried["retried"] == "504 DEADLINE_EXCEEDED"
+
+
+# --- S1.10.3 AC1: a step with a plan logs each of its actions ---
+
+
+def test_a_step_with_a_plan_logs_its_then_actions_and_what_was_dropped(tmp_path):
+    """S1.10.3 AC1 (and "then" and "dropped" only when there are any: AC3)"""
+    jump = Action(
+        kind="move", stick="left", direction="right", duration_s=0.8, button="a", button_hold_s=0.5
+    )
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="G", settings={}, versions={})
+        log.step(1.0, "gameplay", Action(kind="press", button="a"), "x", 0.004, "s1.jpg", None)
+        log.step(
+            2.0, "gameplay", jump, "ledge", 0.004, "s2.jpg", None,
+            then=(Action(kind="press", button="x"),), dropped="then[1]: unknown button 'z'",
+        )  # fmt: skip
+
+    _, plain, planned = lines(path)
+    assert "then" not in plain and "dropped" not in plain
+    assert planned["action"] == {
+        "kind": "move", "stick": "left", "direction": "right",
+        "duration_s": 0.8, "button": "a", "button_hold_s": 0.5,
+    }  # fmt: skip
+    assert planned["then"] == [{"kind": "press", "button": "x"}]
+    assert planned["dropped"] == "then[1]: unknown button 'z'"

@@ -588,18 +588,18 @@ obstacle or up a ledge in one go, without 4-5 s between moves.
 
 **Story:** As the owner, I want the run log and report to show every action
 of a plan, so that the report still says what the agent pressed.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a step with a plan, when it's logged, then each of its actions is in the step line.
-- [ ] AC2 [unit] Given that step, when the report is built, then the steps panel lists the plan's actions in order.
-- [ ] AC3 [unit] Given an older run log with single actions, when the report is built, then it reads as before.
+- [x] AC1 [unit] Given a step with a plan, when it's logged, then each of its actions is in the step line.
+- [x] AC2 [unit] Given that step, when the report is built, then the steps panel lists the plan's actions in order.
+- [x] AC3 [unit] Given an older run log with single actions, when the report is built, then it reads as before.
 
 #### S1.10.4 — Try it on Silksong
 
 **Story:** As the owner, I want to see combined actions and move plans
 work on Silksong, so that I know they help before the exit run.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given saved Silksong frames (the cage, the right-hand wall, a ledge), when they're replayed with the new prompt, then the replies are recorded and the owner judges whether they use combined actions or plans sensibly (about $0.05).
