@@ -143,7 +143,8 @@ frame" with the reason. The picture watchdogs (F2.3) can use these frames.
 
 Built (F1.4): `game_smoke_tester/agent.py` (the loop, `Budget`,
 `StopSignal`) and `vision.py` (the model call). Captures a screenshot,
-sends it with the goal and the last 5 steps to Gemini 3.8 Flash, turns the
+sends it with the goal and the last 5 steps to Gemini 4 Hydrogen (Gemini 3.8
+Flash until S1.8.2), turns the
 JSON reply into an action, a reason and a screen type (anything unusable
 becomes a 1 s wait), and has the controller perform the action. Two
 gameplay readings in a row switch the goal from reaching gameplay to
@@ -268,5 +269,5 @@ feature is done.
 | Watchdogs | Any exit before the session ends is a crash; hangs by our own `WM_NULL` ping (unanswered for 5 s), given 30 s to recover | Exit code 0 as a clean exit; `IsHungAppWindow` (wrong for South of Midnight, B6); stopping at once on a hang | A clean quit is a Fail; a little message traffic to the game's window; a game hung for good runs 35 s more | [2026-11-25 - Hangs by our own ping](decisions.md#2026-11-25---hangs-by-our-own-ping-still-30-s-to-recover), [2026-11-25 - Crashes](decisions.md#2026-11-25---crashes-any-exit-before-the-session-ends) |
 | Frame times | PresentMon console 2.6.0.0 from winget; the owner in Performance Log Users; chart the session, judge the play period | Frame arrivals from the window capture; reading the events in Python; running the tester as admin | An outside program and a group membership on the PC | [2026-11-25 - Frame times](decisions.md#2026-11-25---frame-times-presentmon-console-from-winget-with-performance-log-users), [2026-11-25 - FPS numbers](decisions.md#2026-11-25---fps-numbers-chart-the-session-judge-the-play-period) |
 | Video | H.264 MP4, 30 fps up to 720p (B5; was 1080p), from the window capture, ffmpeg from `imageio-ffmpeg` | ffmpeg's own `ddagrab`; winget-installed ffmpeg | CPU per frame in the tester; NVENC depends on the bundled build | [2026-11-24 - Video](decisions.md#2026-11-24---video-h264-mp4-at-30-fps-up-to-1080p-from-the-window-capture-through-imageio-ffmpeg) |
-| Vision model | Gemini 3.8 Flash through `google-genai` (prepaid) | Claude Haiku / Sonnet 5.5; other Gemini tiers | A Claude-built tool runs on Gemini; prices double in 2027 | [2026-11-24 - Vision model](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai) |
+| Vision model | Gemini 4 Hydrogen through `google-genai` (prepaid); was Gemini 3.8 Flash | Gemini 3.8 Flash, 3.5 Flash-Lite, Nano Banana 2.1 (S1.8.1's comparison); Claude Haiku / Sonnet 5.5 | A Claude-built tool runs on Gemini; faster replies mean more calls a game | [2026-11-30 - Vision model: Gemini 4 Hydrogen](decisions.md#2026-11-30---vision-model-gemini-4-hydrogen) (was [2026-11-24](decisions.md#2026-11-24---vision-model-gemini-38-flash-through-google-genai)) |
 | Stack | Python 3.14 with uv; `windows-capture` for the game window | C# / .NET 9; `mss` or `dxcam` for capture | Windows APIs through packages and `ctypes`; the least-used capture library | [2026-11-24 - Language and stack](decisions.md#2026-11-24---language-and-stack-python-314-with-uv-windows-capture-for-screen-capture) |

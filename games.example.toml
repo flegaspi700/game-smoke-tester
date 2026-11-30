@@ -2,7 +2,7 @@
 # Format and rules: docs/design/F1.2.md. Times are in minutes.
 
 # Most a run may spend on vision model calls, in US dollars (default 2.0).
-cost_cap_usd = 2.0
+cost_cap_usd = 3.0   # raised from 2.0 on 2026-11-30: Gemini 4 Hydrogen costs about $0.41 a game
 
 # One [[games]] table per game, tested in this order.
 # A game needs a name and exactly one of:

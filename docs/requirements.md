@@ -521,13 +521,16 @@ tried, is an image model and can't reply in text.
 
 **Story:** As the owner, I want the agent to use the model chosen in
 S1.8.1, so that runs get its play, speed and price.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given the chosen model, when the agent calls it, then that model's ID is used and the cost is worked out at its prices.
-- [ ] AC2 [manual] Given one real game, when it's run, then it reaches gameplay and the cost per call is as expected.
+- [x] AC1 [unit] Given the chosen model, when the agent calls it, then that model's ID is used and the cost is worked out at its prices.
+- [x] AC2 [manual] Given one real game, when it's run, then it reaches gameplay and the cost per call is as expected.
+- [x] AC3 [unit] Given the "reach gameplay" goal, when the instructions are built, then they tell the model to pick Continue, Resume or Load on a title or main menu, and to start a new game only when there's none of those. (Added 2026-11-30, owner: on Hydrogen's first real run the agent followed the old "start a new game" and started one in South of Midnight.)
 
 **Notes:** Only if the choice isn't `gemini-3.8-flash`; otherwise Dropped.
+The owner also raised the run's cost cap to $3 in the games config
+(2026-11-30): Hydrogen's first run cost $0.41 a game, about $2.05 for five.
 
 ### F1.9 — Fewer lost steps (Phase 3)
 
