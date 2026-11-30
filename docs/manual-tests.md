@@ -290,6 +290,35 @@ off.
 | 2026-11-30 | S1.8.2 branch, before AC3 | Fail | `runs/20261130-170020/`: played, gameplay after 94.8 s, 75 calls, $0.408 ($0.0054 a call, a step every 3.5 s), no failed calls, two objective prompts used. But at the main menu it chose **New Game** (dpad down, A, default difficulty), following the instructions' old "start a new game" (3.8 Flash had ignored it), and played the new game's intro and tutorial pop-ups. Led to S1.8.2 AC3 and the $3 cap (owner). |
 | 2026-11-30 | S1.8.2 branch, with AC3 | Pass | `runs/20261130-172127/`: main menu "Continue highlighted, pressing A to select Continue"; gameplay after 41.1 s, played 183 s, 61 calls, $0.327 ($0.0054 a call, a step every 3.7 s), no failed calls; two objectives' prompts used (Y at 68 and 119 s); five flagged video-lag stretches (B5). F1.8 Done when met: comparison recorded, choice logged, a real run on the chosen model. |
 
+## F1.10 — Combined actions and move plans
+
+### S1.10.4 — Try it on Silksong (F1.10 Done when)
+
+**What to check:** S1.10.4 AC1: saved Silksong frames where Hornet faced
+a ledge or wall she couldn't get past, replayed with the new instructions
+(about $0.06); the owner judges whether combined actions and plans are
+used sensibly. AC2 and F1.10's Done when: in a real Silksong run, the video
+shows Hornet getting onto a ledge or past an obstacle with a combined
+action or a plan (about $0.40, 5 minutes hands off).
+
+**Steps:**
+1. Run `$env:PYTHONPATH = "."; uv run --env-file .env python spikes/S1.10.4-replay/replay.py`
+   and read `runs/s1104/replay.md`.
+2. A config with Silksong only, with its hint. Run
+   `uv run --env-file .env python -m game_smoke_tester <that config>` and
+   leave the PC alone.
+3. In the run log, the steps with a `move` action or a `then`; in the
+   report, watch the video at those times and the step text beside it.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-11-30 | ee085c9 | Fail | Replay 1, 9 frames on `gemini-4-hydrogen`: 8 of 9 replies were a `move` without `button` and `duration_s` (one raw reply: `{"kind": "move", "stick": "left", "direction": "left", "button_hold_s": 0.5}`), so unusable. $0.059 (plus one $0.007 probe). |
+| 2026-11-30 | F1.10 branch | Fail | Replay 2, after the instructions said a move always needs all four fields and showed a whole move: the same, 8 of 9 unusable. $0.061. The reply schema, requiring only `kind`, was what shaped the replies. |
+| 2026-11-30 | F1.10 branch | Pass | Replay 3, with the reply schema giving each kind its own shape, needed fields required (`runs/s1104/replay.md`): 9 of 9 usable; 8 jumped while moving toward the ledge ("left stick left + a held 0.5-0.8 s"), where the runs had jumped in place ("hold a") or pressed; the one at a dead-end wall walked away. No plans used on these frames. $0.078. Owner: go ahead with the real run (AC1). |
+| 2026-11-30 | F1.10 branch | Pass | Real run, `runs/20261130-180552/`: gameplay after 33.9 s, played 181 s, 47 calls, $0.403, no failed calls, no issues, verdict Pass. 11 combined moves and 3 plans (an attack plan; a running jump, backing up then jumping left; "jump straight up, then steer left"). At 50 s a move (left, A held 0.8 s) got Hornet up onto the upper left ledge, into a part of the cave no earlier run reached (screenshots 13-14); at 174 s the jump-then-steer plan landed her on the mossy ledge (step 41: "Hornet is on the mossy ledge"). Several held jumps at the second ledge and the right wall fell short, then it went the other way, as the hint says. Owner: the video shows it (F1.10 Done when). |
+
 ---
 
 ## F1.7 — Reach the game's objectives

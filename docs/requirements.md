@@ -599,11 +599,11 @@ of a plan, so that the report still says what the agent pressed.
 
 **Story:** As the owner, I want to see combined actions and move plans
 work on Silksong, so that I know they help before the exit run.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given saved Silksong frames (the cage, the right-hand wall, a ledge), when they're replayed with the new prompt, then the replies are recorded and the owner judges whether they use combined actions or plans sensibly (about $0.05).
-- [ ] AC2 [manual] F1.10's Done when, on a real run.
+- [x] AC1 [manual] Given saved Silksong frames (the cage, the right-hand wall, a ledge), when they're replayed with the new prompt, then the replies are recorded and the owner judges whether they use combined actions or plans sensibly (about $0.05).
+- [x] AC2 [manual] F1.10's Done when, on a real run.
 
 **Notes:** The owner's Silksong notes (2026-11-30): jump, then press left or
 right; sometimes hold the jump button.

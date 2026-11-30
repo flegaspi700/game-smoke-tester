@@ -38,6 +38,7 @@ from game_smoke_tester.controller import (
     DIRECTIONS,
     KIND_FIELDS,
     MAX_DURATION_S,
+    OPTIONAL_KIND_FIELDS,
     STICKS,
     TAP_S,
     Action,
@@ -68,6 +69,13 @@ SAFE_DEFAULT = Action(kind="wait", duration_s=1)
 ACTION_FIELDS = {"kind", "button", "stick", "direction", "duration_s", "button_hold_s"}
 
 log = logging.getLogger(__name__)
+
+# A whole "move" for the instructions: in the S1.10.4 replay the model left out button and
+# duration_s in 8 of 9 replies when only the field names were listed.
+MOVE_EXAMPLE = json.dumps(
+    {"kind": "move", "stick": "left", "direction": "left", "duration_s": 0.8, "button": "a",
+     "button_hold_s": 0.5}
+)  # fmt: skip
 
 SYSTEM_INSTRUCTION = f"""\
 You are testing a PC game with an Xbox controller. Each turn you see one
@@ -110,10 +118,13 @@ Goals:
   furniture, a wall), don't push into it: walk around it along the open
   floor, on the side with the clearer path, then head for the target again.
   While playing you may also use move: push a stick and press a button at
-  the same moment, to jump while moving or attack while moving. Fields:
-  kind, stick, direction, duration_s, button, and optionally button_hold_s:
-  how long to hold the button (at most duration_s; a longer hold often
-  means a higher jump). Without button_hold_s the button is tapped.
+  the same moment, to jump while moving or attack while moving. A move
+  always needs stick, direction, duration_s and button (the button to
+  press, such as the jump button), and may add button_hold_s: how long to
+  hold that button (at most duration_s; a longer hold often means a higher
+  jump). Without button_hold_s the button is tapped. A whole move, jumping
+  left with a held jump button:
+  {MOVE_EXAMPLE}
   While playing you may also give then: up to 2 more actions, done straight
   after action with no new look at the screen, for things that must happen
   in quick succession (jump, then steer in the air; jump, then attack). A
@@ -121,18 +132,31 @@ Goals:
   walking.
 """
 
-ACTION_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "kind": {"type": "string", "enum": sorted(KIND_FIELDS)},
-        "button": {"type": "string", "enum": sorted(BUTTONS)},
-        "stick": {"type": "string", "enum": sorted(STICKS)},
-        "direction": {"type": "string", "enum": sorted(DIRECTIONS)},
-        "duration_s": {"type": "number"},
-        "button_hold_s": {"type": "number"},
-    },
-    "required": ["kind"],
+FIELD_SCHEMAS = {
+    "button": {"type": "string", "enum": sorted(BUTTONS)},
+    "stick": {"type": "string", "enum": sorted(STICKS)},
+    "direction": {"type": "string", "enum": sorted(DIRECTIONS)},
+    "duration_s": {"type": "number"},
+    "button_hold_s": {"type": "number"},
 }
+
+
+def kind_schema(kind: str) -> dict:
+    """One kind of action as a JSON schema: exactly its fields, the needed ones required."""
+    fields = sorted(KIND_FIELDS[kind] | OPTIONAL_KIND_FIELDS.get(kind, set()))
+    return {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": [kind]},
+            **{field: FIELD_SCHEMAS[field] for field in fields},
+        },
+        "required": ["kind", *sorted(KIND_FIELDS[kind])],
+    }
+
+
+# One shape per kind, so the model can't leave out a field its kind needs: in the S1.10.4
+# replay, with only "kind" required, it sent a move without its button in 8 of 9 replies.
+ACTION_SCHEMA = {"anyOf": [kind_schema(kind) for kind in sorted(KIND_FIELDS)]}
 REPLY_SCHEMA = {
     "type": "object",
     "properties": {

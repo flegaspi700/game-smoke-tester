@@ -684,8 +684,16 @@ def test_play_instructions_describe_the_move_action():
 
     assert "move:" in sent and "button_hold_s" in sent
     assert "jump while moving" in sent
-    action = REPLY_SCHEMA["properties"]["action"]["properties"]
-    assert "move" in action["kind"]["enum"] and "button_hold_s" in action
+    # The S1.10.4 replay: the model left out button and duration_s (8 of 9 frames), so the
+    # instructions say all four are needed and show a whole move to copy.
+    assert "always needs stick, direction, duration_s and button" in sent
+    example = (
+        '{"kind": "move", "stick": "left", "direction": "left", "duration_s": 0.8, '
+        '"button": "a", "button_hold_s": 0.5}'
+    )
+    assert example in SYSTEM_INSTRUCTION
+    kinds = {shape["properties"]["kind"]["enum"][0]: shape for shape in action_shapes(REPLY_SCHEMA)}
+    assert "button_hold_s" in kinds["move"]["properties"]
 
 
 # --- S1.10.2: move plans: the reply's action plus up to 2 "then" actions, while playing ---
@@ -797,3 +805,36 @@ def test_play_instructions_describe_then():
     play_part = text[text.index('- "play"') :]
     assert "then:" in play_part and "up to 2" in play_part
     assert REPLY_SCHEMA["properties"]["then"]["type"] == "array"
+
+
+# --- S1.10.4 (S1.10.1 AC1, S1.10.2 AC1): the reply schema requires each kind's own fields ---
+
+
+def action_shapes(schema: dict) -> list[dict]:
+    """The per-kind shapes an action may take in the reply schema."""
+    return schema["properties"]["action"]["anyOf"]
+
+
+def test_the_reply_schema_requires_each_kinds_fields():
+    """S1.10.1 AC1 in the reply schema (the S1.10.4 replay: told only in words, the model left
+    out a move's button and duration_s in 8 of 9 replies)"""
+    from game_smoke_tester.controller import KIND_FIELDS, OPTIONAL_KIND_FIELDS
+    from game_smoke_tester.vision import REPLY_SCHEMA
+
+    shapes = {
+        shape["properties"]["kind"]["enum"][0]: shape for shape in action_shapes(REPLY_SCHEMA)
+    }
+
+    assert set(shapes) == set(KIND_FIELDS)
+    for kind, shape in shapes.items():
+        assert set(shape["required"]) == {"kind", *KIND_FIELDS[kind]}, kind
+        allowed = {"kind", *KIND_FIELDS[kind], *OPTIONAL_KIND_FIELDS.get(kind, set())}
+        assert set(shape["properties"]) == allowed, kind
+    assert shapes["move"]["required"] == ["kind", "button", "direction", "duration_s", "stick"]
+
+
+def test_then_items_take_the_same_per_kind_shapes():
+    """S1.10.2 AC1 in the reply schema"""
+    from game_smoke_tester.vision import REPLY_SCHEMA
+
+    assert REPLY_SCHEMA["properties"]["then"]["items"] == REPLY_SCHEMA["properties"]["action"]
