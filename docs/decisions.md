@@ -6,6 +6,46 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-11-30 - Vision model: Gemini 4 Hydrogen
+
+**Status:** Accepted
+
+**Context:** S1.8.1. `gemini-3.8-flash` was slow in the Phase 2 exit runs
+(14, 9 and 3 calls timed out at 30 s), and its price doubles on
+2027-01-01. 20 saved frames from those runs (the moments that went wrong
+and some that went right), each with what the agent had at that step,
+were sent to every model the key can use for this
+(`spikes/S1.8.1-model-compare/compare.py`, `runs/s181/`; one reply per
+frame, and replies vary).
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost (2027 prices, per M tokens) |
+|---|---|---|---|
+| `gemini-3.8-flash` (current) | Proven in three exit runs; sensible replies | Median 8.3 s a reply, slowest 27.5 s (near the timeout); flip-flopped left/right on Silksong | $1.50 / $7.50; $0.13 a game at 33 calls |
+| `gemini-4-hydrogen` | Median 2.8 s, slowest 4.5 s; as good or better: consistent on Silksong (away from the cage and the dead-end wall), best at Hi-Fi RUSH's railing | Picked "New Game" instead of Continue at South of Midnight's menu once; more output tokens a call | $1.50 / $7.50; $0.19 a game at 33 calls |
+| `gemini-3.5-flash-lite` | Median 1.1 s; cheapest | Weakest when stuck (Hi-Fi RUSH's railing, Indiana Jones' open passage, Silksong's wall) | $0.30 / $2.50; $0.03 a game |
+| `gemini-nano-banana-2.1` | — | An image model: refuses the LOW thinking level, and otherwise answers with an image, not text | $1.50 / $7.50 text, $30 images |
+| Gemini 4 Argon, Carbon | Newest | $4 / $20 from 2026-12-01, about 2.7 times the cost | — |
+
+**Decision:** `gemini-4-hydrogen`, through the same `google-genai` SDK
+(S1.8.2 switches to it).
+
+**Why:** The owner's call. About 3 times faster than 3.8 Flash with no
+timeouts in the comparison, and as good or better on the moments that
+went wrong, at the same 2027 price.
+
+**Trade-offs accepted:** Faster replies mean more steps in the same play
+time, so more calls a game: about twice as many would make about $0.35-0.40
+a game, near the $2 cap for five games (S1.8.2's real run measures it).
+Its menu slip ("New Game") needs watching: a prompt line or hint if it
+recurs.
+
+**Revisit if:** It picks a harmful menu option in a real run, the cost a
+game passes $0.40, or it times out like 3.8 Flash did.
+
+---
+
 ## 2026-11-30 - A freeze is a picture changing under 0.1%, not 1%
 
 **Status:** Accepted
@@ -698,7 +738,7 @@ failures in the exit code.
 
 ## 2026-11-24 - Vision model: Gemini 3.8 Flash through google-genai
 
-**Status:** Accepted
+**Status:** Superseded by [2026-11-30 - Vision model: Gemini 4 Hydrogen](#2026-11-30---vision-model-gemini-4-hydrogen) (the model; `google-genai` stands)
 
 **Context:** The agent (F1.4) sends a screenshot each step and needs back
 a screen type, a reason and one controller action. The stack decision
