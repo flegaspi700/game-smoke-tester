@@ -529,3 +529,79 @@ def test_a_failed_model_call_keeps_the_last_screen_type_for_the_picture_watch(tm
 
     # What the watch read before each step: still "menu" after the failed and unusable calls.
     assert game.seen[:7] == ["", "gameplay", "gameplay", "menu", "menu", "menu", "gameplay"]
+
+
+# --- S1.10.2 AC1, AC3, AC4: the agent performs a plan, stops it when told, refuses Start/Back ---
+
+
+class PlanGame:
+    """A Decider stand-in: gameplay twice to start playing, then the scripted plans in turn."""
+
+    def __init__(self, plans):
+        self.plans = list(plans)
+        self.calls = 0
+
+    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
+        self.calls += 1
+        if goal != "play":
+            return Decision(Action(kind="wait", duration_s=1), "start", "gameplay", 0.01)
+        action, then = self.plans.pop(0) if len(self.plans) > 1 else self.plans[0]
+        return Decision(action, "plan", "gameplay", 0.01, then=tuple(then))
+
+
+JUMP = Action(kind="move", stick="left", direction="right", duration_s=0.8, button="a")
+HIT = Action(kind="press", button="x")
+STEER_LEFT = Action(kind="stick", stick="left", direction="left", duration_s=0.5)
+
+
+def test_a_plans_actions_are_performed_in_order_after_its_action(tmp_path, clock):
+    """S1.10.2 AC1 (performed in order, no model call between them)"""
+    controller = FakeController(clock)
+    game = PlanGame([(JUMP, [HIT, STEER_LEFT])])
+
+    run(tmp_path, game, clock, controller=controller)
+
+    played = controller.actions[2:]  # after the two steps that start playing
+    assert played[:3] == [JUMP, HIT, STEER_LEFT]
+    # 3 actions per model call, no call between them; only the last plan may be cut short by
+    # the end of play time (AC3).
+    plans = game.calls - 2
+    assert 2 + 3 * (plans - 1) < len(controller.actions) <= 2 + 3 * plans
+
+
+def test_a_stop_during_a_plan_drops_the_rest_of_it(tmp_path, clock):
+    """S1.10.2 AC3 (a crash or hang during the plan)"""
+    stop = StopSignal()
+    controller = FakeController(clock, on_action=lambda n: n == 3 and stop.set("crash"))
+
+    result, _ = run(
+        tmp_path, PlanGame([(JUMP, [HIT, STEER_LEFT])]), clock, controller=controller, stop=stop
+    )
+
+    assert len(controller.actions) == 3 and controller.actions[2] == JUMP  # the rest dropped
+    assert result.outcome == "stopped: crash"
+
+
+def test_the_play_time_ending_during_a_plan_drops_the_rest_of_it(tmp_path, clock):
+    """S1.10.2 AC3 (the play time is checked between the plan's actions too)"""
+    controller = FakeController(clock)
+
+    run(tmp_path, PlanGame([(JUMP, [STEER_LEFT, HIT])]), clock, controller=controller)
+
+    play_started = 1000.0 + STEP_S  # FakeClock starts at 1000; play starts after one action
+    # Each plan takes 3 actions (9 s): without a check between them, play would run up to a
+    # whole plan past its time; with it, at most the one action under way.
+    assert clock.now - play_started <= GAME.play_time_min * 60 + STEP_S
+
+
+@pytest.mark.parametrize("button", ["start", "back"])
+def test_start_or_back_in_a_plan_is_refused_while_playing(tmp_path, clock, button):
+    """S1.10.2 AC4 (as for single actions)"""
+    controller = FakeController(clock)
+    pause = Action(kind="press", button=button)
+    pause_move = Action(kind="move", stick="left", direction="up", duration_s=1, button=button)
+
+    run(tmp_path, PlanGame([(pause_move, [pause, HIT])]), clock, controller=controller)
+
+    assert all(action.button not in ("start", "back") for action in controller.actions)
+    assert HIT in controller.actions

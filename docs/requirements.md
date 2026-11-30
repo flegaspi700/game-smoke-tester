@@ -575,20 +575,20 @@ platformers need.
 **Story:** As the owner, I want one reply to give up to 3 actions done in
 order with no model call between them, so that the agent can get around an
 obstacle or up a ledge in one go, without 4-5 s between moves.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [unit] Given a reply with 1 to 3 actions, when it's parsed, then all are kept in order.
-- [ ] AC2 [unit] Given a reply with more than 3 actions, or an invalid one among them, when it's parsed, then the reply's action must be good (or the whole reply is unusable, as now); among the `then` actions, bad ones are dropped, at most 2 are kept, and the plan lasts at most 10 s; what's dropped is noted. (Changed 2026-11-30 with the design.)
-- [ ] AC3 [unit] Given a stop signal (a crash or hang) during a plan, when the next action is due, then the rest of the plan is dropped.
-- [ ] AC4 [unit] Given Start or Back in a plan while playing, when it's performed, then they're refused, as for single actions.
-- [ ] AC5 [unit] Given the "reach gameplay" goal, when a reply has a `move` or `then`, then the `move` is refused (the safe wait, the problem noted) and `then` is dropped. (Added 2026-11-30 with the design: plans and combined actions only while playing.)
+- [x] AC1 [unit] Given a reply with 1 to 3 actions, when it's parsed, then all are kept in order.
+- [x] AC2 [unit] Given a reply with more than 3 actions, or an invalid one among them, when it's parsed, then the reply's action must be good (or the whole reply is unusable, as now); among the `then` actions, bad ones are dropped, at most 2 are kept, and the plan lasts at most 10 s; what's dropped is noted. (Changed 2026-11-30 with the design.)
+- [x] AC3 [unit] Given a stop signal (a crash or hang) during a plan, when the next action is due, then the rest of the plan is dropped.
+- [x] AC4 [unit] Given Start or Back in a plan while playing, when it's performed, then they're refused, as for single actions.
+- [x] AC5 [unit] Given the "reach gameplay" goal, when a reply has a `move` or `then`, then the `move` is refused (the safe wait, the problem noted) and `then` is dropped. (Added 2026-11-30 with the design: plans and combined actions only while playing.)
 
 #### S1.10.3 — The run log and report show plans
 
 **Story:** As the owner, I want the run log and report to show every action
 of a plan, so that the report still says what the agent pressed.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [unit] Given a step with a plan, when it's logged, then each of its actions is in the step line.

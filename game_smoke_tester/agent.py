@@ -20,7 +20,8 @@ stuck docs/design/F1.7.md.
 Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
 the game's play hint passed to the Decider for S1.7.1; the step's target for
 S1.7.3; the stuck rule for S1.7.4; PlayState for S2.3.1; its screen type kept over a
-failed call for B14; may_retry and a step's retry for S1.9.1.
+failed call for B14; may_retry and a step's retry for S1.9.1; performing a move plan
+for S1.10.2 (docs/design/F1.10.md).
 """
 
 import logging
@@ -225,6 +226,10 @@ def run_agent(
             problem = f"refused {action.button} while playing (it could pause or quit)"
             log.warning(problem)
             action = SAFE_DEFAULT
+        # A move plan's further actions, only while playing, without Start or Back (S1.10.2).
+        then = tuple(a for a in decision.then if not is_refused_while_playing(a))
+        if len(then) < len(decision.then):
+            log.warning("refused start or back in the plan while playing (it could pause or quit)")
         run_log.step(
             elapsed,
             decision.screen_type,
@@ -249,10 +254,15 @@ def run_agent(
                 reached_after = clock() - started
                 goal, play_started = "play", clock()
                 play_state.update(playing=True)
-        recent.append(Step(decision.screen_type, action, decision.reason))
-        if action.kind != "wait":
-            play_state.update(last_input_s=clock() - started)
-        controller.perform(action)
+        recent.append(Step(decision.screen_type, action, decision.reason, then))
+        for index, each in enumerate((action, *then)):
+            playing_s = clock() - play_started if play_started is not None else 0.0
+            if index and (stop.is_set() or playing_s >= game.play_time_min * 60):
+                log.info("plan cut short: %d of its %d actions done", index, 1 + len(then))
+                break  # a crash, hang or the end of play time stops a plan (S1.10.2 AC3)
+            if each.kind != "wait":
+                play_state.update(last_input_s=clock() - started)
+            controller.perform(each)
 
     play_state.update(playing=False)
     ended = clock()
@@ -288,4 +298,5 @@ def still_moves_after(
 
 
 def is_refused_while_playing(action: Action) -> bool:
-    return action.kind in ("press", "hold") and action.button in REFUSED_WHILE_PLAYING
+    """Start or Back, in a press, hold or move: they could pause or quit the game."""
+    return action.kind in ("press", "hold", "move") and action.button in REFUSED_WHILE_PLAYING
