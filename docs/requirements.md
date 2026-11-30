@@ -12,7 +12,8 @@ controller to get from the title screen into gameplay, and plays for a few
 minutes, heading for the game's objectives like a player: an optional
 short hint per game in the config says what its objectives look like and
 how to use them, and the agent notices when it's stuck and tries something
-else. It records video of the whole session and measures frame rate and
+else. A local page lists the games, starts runs and shows the agent's
+steps live. It records video of the whole session and measures frame rate and
 stutter. It also watches for crashes, freezes, black screens and "not
 responding" windows. Each run ends in a report: a results table across
 games, plus per-game video showing what the agent saw and why it pressed
@@ -40,6 +41,8 @@ from a previous employer.
 |---|---|---|---|---|---|
 | 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Done | 2026-11-25 | 2026-11-30 |
+| 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes, and a recording of it is kept on the PC. | Planned | | |
+| 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner adds a game from the installed apps (its online check shown) and removes one; starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. | Planned | | |
 
 **Phase 2 plan (owner, 2026-11-25):** planned end 2026-12-02. Games: South
 of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors, and
@@ -48,6 +51,20 @@ out: online services conflict with the offline-only constraint). Order:
 S1.6.4 (configure the games), S1.7.2 (the offline replay check), F1.6, F1.7
 (design first), S1.7.6 (added 2026-11-26), F3.3 and F3.4 (with B8), then F2.3. B4 and B7 are fixed
 when they recur; B5's CPU encoding is later than Phase 2.
+
+**Phase 3 plan (owner, 2026-11-30):** planned end 2026-12-07. The same five
+games. Order (the model first, as it may change play quality and
+timeouts): F1.8 (choose the model), F1.9 (fewer lost steps), F1.10
+(design first), then B5 and B4 through `/fix-bug`, then F4.1 last, so the
+demo shows the final state.
+
+**Phase 4 plan (owner, 2026-11-30):** planned end about 2026-12-21. The
+panel is for this PC only (`127.0.0.1`): online interviews share the
+screen, and a second monitor isn't always there, so it works on one
+monitor (the game comes to the front while it plays) and better on two
+(the live feed beside the game). F5.1's design covers the server, pages
+and data the other features share. F4.1's demo script is updated for the
+panel.
 
 ## Epics, features and stories
 
@@ -476,6 +493,115 @@ F3.3 (owner). AC2 passed weakly (2026-11-30, `docs/manual-tests.md`):
 the guidance does no harm but changed little on the replayed frames; it
 may need rewording if bumping into obstacles shows up in later runs.
 
+### F1.8 — Choose the vision model (Phase 3)
+
+**Done when:** [manual] the side-by-side comparison is recorded, the
+owner's choice is logged, and a real run uses the chosen model.
+**Design:** not needed
+
+#### S1.8.1 — Compare models on saved frames
+
+**Story:** Technical — compare `gemini-3.8-flash` with cheaper or newer
+models on the moments that went wrong, so the model is chosen on evidence
+before its price doubles on 2027-01-01.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given about 20 frames from the three Phase 2 exit runs (Silksong's cage and walls, Vampire Survivors' crowds, Indiana Jones facing walls, a menu, the Game Over screen) and the models `gemini-3.8-flash`, `gemini-3.5-flash-lite` and any newer one available then, when the replay runs, then a side-by-side table with each reply, its latency and its cost is recorded (about $0.20).
+- [ ] AC2 [manual] Given that table, when the owner compares them, then the choice is logged as a decision, with each model's price from 2027.
+- [ ] AC3 [manual] Given a model that times out or fails on a frame, when it's replayed, then the failure is counted in the table instead of stopping the comparison.
+
+**Notes:** Like S1.7.2's and S1.7.6's replays (`spikes/`). Prices on
+2026-11-30: 3.8 Flash $0.75 / $3.75 per million tokens to 2026-12-31,
+then $1.50 / $7.50; 3.5 Flash-Lite $0.30 / $2.50.
+
+#### S1.8.2 — Use the chosen model
+
+**Story:** As the owner, I want the agent to use the model chosen in
+S1.8.1, so that runs get its play, speed and price.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given the chosen model, when the agent calls it, then that model's ID is used and the cost is worked out at its prices.
+- [ ] AC2 [manual] Given one real game, when it's run, then it reaches gameplay and the cost per call is as expected.
+
+**Notes:** Only if the choice isn't `gemini-3.8-flash`; otherwise Dropped.
+
+### F1.9 — Fewer lost steps (Phase 3)
+
+**Done when:** [integration] with a fake model that times out once and
+then answers, the step uses the answer and the run log notes the retry.
+**Design:** not needed
+
+#### S1.9.1 — Retry a timed-out call once
+
+**Story:** As the owner, I want a timed-out model call tried again once,
+so that a slow reply doesn't cost the agent a step (14, 9 and 3 timeouts
+in the Phase 2 exit runs).
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a call that times out, when the agent decides, then it retries once and the step uses the retry's reply, with both calls' cost counted.
+- [ ] AC2 [unit] Given two timeouts in a row, when the agent decides, then it falls back to a short wait with the problem noted, as now.
+- [ ] AC3 [unit] Given an unusable reply (not a timeout), when the agent decides, then there's no retry.
+- [ ] AC4 [unit] Given the cost cap reached during the step, when a retry would be needed, then there's no retry.
+
+### F1.10 — Combined actions and move plans (Phase 3)
+
+**Done when:** [manual] in a real Silksong run, Hornet gets onto a ledge or
+past an obstacle with a combined action or a move plan, as the video
+shows.
+**Design:** docs/design/F1.10.md (Draft)
+
+#### S1.10.1 — Combined action
+
+**Story:** As the owner, I want the agent to push a stick and press or
+hold a button at the same moment, so that it can jump while moving, as
+platformers need.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a combined action, when it's checked, then a valid stick, direction, button and duration pass, and anything missing or unknown is refused with the reason.
+- [ ] AC2 [integration] Given the virtual pad, when a combined action runs, then the stick and the button go down together, and both are released at the end.
+- [ ] AC3 [unit] Given the "play" goal, when the prompt is built, then it describes combined actions.
+
+#### S1.10.2 — Move plans
+
+**Story:** As the owner, I want one reply to give up to 3 actions done in
+order with no model call between them, so that the agent can get around an
+obstacle or up a ledge in one go, without 4-5 s between moves.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a reply with 1 to 3 actions, when it's parsed, then all are kept in order.
+- [ ] AC2 [unit] Given a reply with more than 3 actions, or an invalid one among them, when it's parsed, then only the valid ones up to the first 3 are kept, with the problem noted.
+- [ ] AC3 [unit] Given a stop signal (a crash or hang) during a plan, when the next action is due, then the rest of the plan is dropped.
+- [ ] AC4 [unit] Given Start or Back in a plan while playing, when it's performed, then they're refused, as for single actions.
+
+#### S1.10.3 — The run log and report show plans
+
+**Story:** As the owner, I want the run log and report to show every action
+of a plan, so that the report still says what the agent pressed.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given a step with a plan, when it's logged, then each of its actions is in the step line.
+- [ ] AC2 [unit] Given that step, when the report is built, then the steps panel lists the plan's actions in order.
+- [ ] AC3 [unit] Given an older run log with single actions, when the report is built, then it reads as before.
+
+#### S1.10.4 — Try it on Silksong
+
+**Story:** As the owner, I want to see combined actions and move plans
+work on Silksong, so that I know they help before the exit run.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given saved Silksong frames (the cage, the right-hand wall, a ledge), when they're replayed with the new prompt, then the replies are recorded and the owner judges whether they use combined actions or plans sensibly (about $0.05).
+- [ ] AC2 [manual] F1.10's Done when, on a real run.
+
+**Notes:** The owner's Silksong notes (2026-11-30): jump, then press left or
+right; sometimes hold the jump button.
+
 ### E2 — Watch for problems
 
 Notice crashes, hangs, freezes, black screens and poor frame rates while a
@@ -702,6 +828,183 @@ the video there, so that I can see what caused a dip.
 - [x] AC1 [unit] Given a report with FPS lines and a video, when it's built, then each second in the FPS table is a button that jumps the video to that second.
 - [x] AC2 [unit] Given a game with FPS lines but no video, when the report is built, then there are no jump buttons.
 - [x] AC3 [manual] Given a real report, when the owner clicks a point on the chart, or presses Enter on a table row, then the video jumps to that second; the accessibility checks (NFR5) are rechecked.
+
+### E4 — Show it in an interview
+
+A demo the owner can present: what the tester does, a run's report, and
+how it decided, in about 5 minutes.
+
+### F4.1 — Demo package (Phase 3)
+
+**Done when:** [manual] the owner follows the README's demo script from a
+saved run in about 5 minutes, and records it.
+**Design:** not needed
+
+#### S4.1.1 — README
+
+**Story:** As the owner, I want a README that explains the tester, so that
+an interviewer (or I, later) can understand it quickly.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given the README, when the owner reads it, then it covers what the tester does and why, what it needs (Windows 11, PC Game Pass, ViGEmBus, PresentMon, a Gemini key), setup, the run command, a tour of the report, and its limits and non-goals.
+- [ ] AC2 [manual] Given that README, when it's checked, then it has no secrets, gamertag or other personal details.
+
+#### S4.1.2 — Demo script and recording
+
+**Story:** As the owner, I want a short demo script and a recording of it,
+so that I can present the tester in an online interview without
+improvising.
+**Status:** Ready
+
+**Acceptance criteria:**
+- [ ] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
+- [ ] AC2 [manual] Given a rehearsed script, when the owner records it (Xbox Game Bar or OBS), then the recording is kept on the PC, out of the repo, and its location is noted in `docs/manual-tests.md`.
+
+**Notes:** Updated for the panel in Phase 4.
+
+### E5 — Control panel
+
+A page on this PC that lists the games, starts runs and shows the agent's
+steps live, for running and demoing the tester without the command line.
+
+### F5.1 — Panel and game list (Phase 4)
+
+**Done when:** [e2e] the panel command starts a page on `127.0.0.1` only,
+listing the games in `games.toml` with each one's last result, and linking
+past reports.
+**Design:** docs/design/F5.1.md (Draft) — also covers the server, pages and
+data F5.2-F5.4 share
+
+#### S5.1.1 — Panel server
+
+**Story:** As the owner, I want `python -m game_smoke_tester.panel` to
+start a page on this PC, so that I can use the tester from a browser.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the panel started, when it listens, then it's on `127.0.0.1` only, never on other network interfaces.
+- [ ] AC2 [integration] Given its port already in use, when the panel starts, then it says so and how to pick another port.
+- [ ] AC3 [integration] Given the page, when it loads, then nothing comes from the internet.
+
+#### S5.1.2 — Games and past runs
+
+**Story:** As the owner, I want the page to list my games and past runs,
+so that I can see where each game stands.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
+- [ ] AC2 [unit] Given no `games.toml`, when the page loads, then it says to copy `games.example.toml`.
+- [ ] AC3 [integration] Given 50 past runs, when the page loads, then they're listed in under 1 s.
+
+### F5.2 — Start a run (Phase 4)
+
+**Done when:** [e2e] with the stand-in game and the fake model, Start runs
+it and the report link appears when it ends.
+**Design:** docs/design/F5.1.md
+
+#### S5.2.1 — Start and stop a run
+
+**Story:** As the owner, I want to start and stop a run from the page,
+normal or a short demo run, so that I can test games, or show a live run in
+an interview in a few minutes.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the game list, when the owner picks games and a normal or demo length (about 1 minute of play), then the cost cap is shown and the run starts once confirmed.
+- [ ] AC2 [integration] Given a run going, when Start is pressed again, then it's refused.
+- [ ] AC3 [e2e] Given a run going, when Stop is pressed, then it ends cleanly: the game closed, the pad unplugged, the report built.
+- [ ] AC4 [unit] Given no API key, when Start is pressed, then it says so before anything starts.
+- [ ] AC5 [unit] Given a game marked online, when it's picked, then the run needs an extra confirmation.
+
+#### S5.2.2 — Bring the game to the front
+
+**Story:** As the owner, I want the game brought to the front when it
+launches, so that it takes the controller's input although I clicked Start
+in the browser.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
+- [ ] AC2 [manual] Given South of Midnight started from the panel, when it reaches its title screen, then it takes the agent's input without a click.
+
+**Notes:** Windows limits which programs can bring a window to the front;
+the design looks into it. Also answers the open question of whether South
+of Midnight needs a click.
+
+### F5.3 — Live feed (Phase 4)
+
+**Done when:** [e2e] during a stand-in run, each step shows on the page
+within 2 s of being logged.
+**Design:** docs/design/F5.1.md
+
+#### S5.3.1 — Steps and issues live
+
+**Story:** As the owner, I want to watch the agent's steps and the issues
+as they happen, so that I can show how it works during a run.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a run going, when a step or issue is logged, then the page shows it: the screenshot, screen type, action, reason and cost of a step, or the issue and its time.
+- [ ] AC2 [integration] Given the page refreshed mid-run, when it reloads, then it catches up with every step so far.
+- [ ] AC3 [integration] Given 500 steps, when they're shown, then the page stays responsive.
+
+#### S5.3.2 — Model calls
+
+**Story:** As the owner, I want to see each model call and its reply, so
+that I can show what the model was asked and what it answered.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a call in progress, when the page shows it, then it says the model is being asked, with a timer, then shows the reply.
+- [ ] AC2 [integration] Given a timeout, retry or unusable reply, when it happens, then the page shows it as such.
+- [ ] AC3 [unit] Given reply text holding markup, when it's shown, then it's escaped, and the API key never appears.
+
+**Notes:** The run log records the model's raw reply for this (a format
+change, in the design).
+
+### F5.4 — Add and remove games (Phase 4)
+
+**Done when:** [manual] the owner adds a game from the installed list and
+removes one, and `games.toml` still loads.
+**Design:** docs/design/F5.1.md
+
+#### S5.4.1 — Pick from installed apps
+
+**Story:** As the owner, I want to pick a game from my installed apps, so
+that I don't type app IDs and exe names.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given the installed Store apps, when the owner adds a game, then they're listed with a search box (Windows doesn't say which apps are games).
+- [ ] AC2 [integration] Given the picked app, when its files can be read, then its exe name is found; when they can't, the owner is asked for it.
+
+#### S5.4.2 — Add and remove games
+
+**Story:** As the owner, I want to add and remove games from the page, so
+that the game list stays current without editing files.
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [unit] Given an added or removed game, when `games.toml` is written, then it loads, and the owner's comments and other games are kept.
+- [ ] AC2 [unit] Given a change, when it's saved, then the old `games.toml` is backed up first.
+- [ ] AC3 [unit] Given a bad entry (no name, a duplicate, a hint over 500 characters), when it's saved, then it's refused with the reason.
+
+#### S5.4.3 — Online check
+
+**Story:** As the owner, I want to be warned when a game I add looks like
+an online game, so that I don't test one by mistake (virtual input can trip
+anti-cheat).
+**Status:** Backlog
+
+**Acceptance criteria:**
+- [ ] AC1 [integration] Given a game being added, when the check runs, then Gemini with Google Search says whether it needs an internet connection or online play, with its sources, and the call's cost is recorded.
+- [ ] AC2 [unit] Given a search that can't tell, when the check goes on, then local signs are tried (such as the game's files naming online services), then the owner is asked.
+- [ ] AC3 [manual] Given a known online game (Towerborne) and a known offline one (South of Midnight), when they're checked, then the answers are right.
+- [ ] AC4 [unit] Given any answer, when the owner overrides it, then the owner's choice is kept, in `games.toml`.
+
+**Notes:** Decision to log: Gemini search grounding and its cost.
 
 ## Non-functional requirements
 
