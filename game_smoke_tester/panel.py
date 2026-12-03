@@ -116,7 +116,10 @@ def create_app(
         state = runs.state()
         if state["folder"] is None:
             return {**state, **panel_data.live_feed(runs_dir / "no run yet", 0)}
-        return {**state, **panel_data.live_feed(runs_dir / state["folder"], max(0, after))}
+        feed = panel_data.live_feed(runs_dir / state["folder"], max(0, after))
+        if state["state"] != "running":
+            feed["calling_for_s"] = None  # a run killed mid-call isn't asking anymore
+        return {**state, **feed}
 
     # Starlette's StaticFiles refuses paths that lead outside runs_dir.
     app.mount("/runs", StaticFiles(directory=runs_dir, check_dir=False), name="runs")

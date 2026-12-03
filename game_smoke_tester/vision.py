@@ -21,7 +21,7 @@ hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
 walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
 continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1; the
 "move" action in the play instructions for S1.10.1, and move plans ("then") for S1.10.2
-(docs/design/F1.10.md).
+(docs/design/F1.10.md); the reply's text on each Decision for S5.3.2.
 """
 
 import io
@@ -58,6 +58,7 @@ RECENT_STEPS = 5
 MAX_THEN = 2  # a plan is at most 3 actions: the reply's action and 2 more (S1.10.2)
 MAX_PLAN_S = MAX_DURATION_S  # a plan's actions together last at most 10 s (S1.10.2)
 MAX_NOTES = 10  # S1.4.6 AC2: the newest are kept
+MAX_REPLY_CHARS = 4000  # the reply kept for the run log and the live feed (S5.3.2)
 NOTE_MAX_CHARS = 200  # guessed: a note is a line, not an essay; keeps the prompt small
 TARGET_MAX_CHARS = 200  # S1.7.3 AC3: a target names one thing on screen
 TARGET_ENDS = {"reached", "abandoned"}  # the target_status values that end a target
@@ -209,6 +210,7 @@ class Decision:
     retried: str | None = None  # the timeout that made this step ask again (S1.9.1)
     then: tuple[Action, ...] = ()  # the plan's actions after action (S1.10.2)
     dropped: str | None = None  # why some of the reply's then actions were dropped (S1.10.2)
+    reply: str | None = None  # the reply's text as received, cut to MAX_REPLY_CHARS (S5.3.2)
 
 
 ModelCall = Callable[[bytes, str], ModelReply]
@@ -274,14 +276,16 @@ class Decider:
 
         self._failures_in_a_row = 0
         cost = cost_usd(reply)
+        text = reply.text[:MAX_REPLY_CHARS]
         try:
             action, reason, screen_type, note = parse_reply(reply.text)
         except ValueError as error:
             problem = f"unusable reply: {error}"
             log.warning(problem)
             return Decision(
-                SAFE_DEFAULT, "", "other", cost, problem, target=target, retried=retried
-            )
+                SAFE_DEFAULT, "", "other", cost, problem,
+                target=target, retried=retried, reply=text,
+            )  # fmt: skip
         if note:
             self.remember(note)
         if goal != "play":
@@ -292,11 +296,11 @@ class Decider:
                 log.warning(problem)
                 return Decision(
                     SAFE_DEFAULT, "", screen_type, cost, problem,
-                    target=target, retried=retried, dropped=dropped,
+                    target=target, retried=retried, dropped=dropped, reply=text,
                 )  # fmt: skip
             return Decision(
                 action, reason, screen_type, cost,
-                note=note, target=target, retried=retried, dropped=dropped,
+                note=note, target=target, retried=retried, dropped=dropped, reply=text,
             )  # fmt: skip
         self.keep_target(*parse_target(reply.text))
         then, dropped = parse_plan(reply.text, action)
@@ -304,7 +308,7 @@ class Decider:
             log.warning("plan: %s", dropped)
         return Decision(
             action, reason, screen_type, cost,
-            note=note, target=target, retried=retried, then=then, dropped=dropped,
+            note=note, target=target, retried=retried, then=then, dropped=dropped, reply=text,
         )  # fmt: skip
 
     def remember(self, note: str) -> None:

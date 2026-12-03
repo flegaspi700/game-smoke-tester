@@ -10,11 +10,20 @@ turns the lines after a given point into entries the page shows as they are: the
 wording (times, actions, issues) is report.py's, worked out here and not in the
 page, so it's tested and the page only sets text.
 
-Built for S5.1.2; the live feed for S5.3.1.
+While a call line has no step line after it, the model is being asked:
+calling_for_s counts from when that line was written (the log file's last
+change), so a refreshed page shows the right time too. The API key is
+replaced in everything the feed gives, as the run log already does, in case
+an older log has it.
+
+Built for S5.1.2; the live feed for S5.3.1; model calls (calling_for_s, the
+reply, the retry label, the key replaced) for S5.3.2.
 """
 
 import json
+import os
 import re
+import time
 from pathlib import Path
 
 from game_smoke_tester.config import ConfigError, load_config
@@ -28,6 +37,8 @@ from game_smoke_tester.report import (
     describe_step_actions,
     read_games,
 )
+from game_smoke_tester.run_log import REDACTED
+from game_smoke_tester.vision import API_KEY_VARIABLE
 
 # The run command's folder names: runs/<YYYYMMDD-HHMMSS>, with -2, -3... for a second
 # run started in the same second (run.make_run_folder). Spike folders don't match.
@@ -150,13 +161,39 @@ def live_feed(run_folder: Path, after: int) -> dict:
         if entry is not None:
             entries.append(entry)
     earlier = max(0, len(entries) - MAX_LIVE_ENTRIES)
-    return {
-        "entries": entries[earlier:],
-        "next": len(lines),
-        "earlier": earlier,
-        "game": names.get(lines[-1][0]) if lines else None,
-        "calling_for_s": None,
-    }
+    return redacted(
+        {
+            "entries": entries[earlier:],
+            "next": len(lines),
+            "earlier": earlier,
+            "game": names.get(lines[-1][0]) if lines else None,
+            "calling_for_s": calling_for_s(lines),
+        }
+    )
+
+
+def calling_for_s(lines: list[tuple[Path, dict]]) -> float | None:
+    """How long the model has been asked, if the last game's newest call line has no step
+    (or result) line after it yet; None otherwise."""
+    if not lines:
+        return None
+    folder = lines[-1][0]
+    for _, line in reversed([pair for pair in lines if pair[0] == folder]):
+        kind = line.get("type")
+        if kind in ("step", "result"):
+            return None
+        if kind == "call":
+            changed = (folder / RUN_LOG_FILE).stat().st_mtime
+            return round(max(0.0, time.time() - changed), 1)
+    return None
+
+
+def redacted(answer: dict) -> dict:
+    """answer with the API key replaced wherever it appears (NFR4, S5.3.2 AC3)."""
+    secret = os.environ.get(API_KEY_VARIABLE)
+    if not secret:
+        return answer
+    return json.loads(json.dumps(answer).replace(secret, REDACTED))
 
 
 def game_folders(run_folder: Path) -> list[Path]:
@@ -227,6 +264,8 @@ def screenshot_link(name: str | None, folder: Path, run_folder: Path) -> str | N
 def step_problems(line: dict) -> list[str]:
     """What went wrong at a step, as the page labels it."""
     problems = []
+    if line.get("retried"):
+        problems.append(f"The model call timed out and was made again: {line['retried']}")
     if line.get("problem"):
         problems.append(line["problem"])
     if line.get("dropped"):

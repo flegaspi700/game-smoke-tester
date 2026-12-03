@@ -5,7 +5,8 @@
      names and reasons come from files. Colours as in report.html (NFR5's contrast).
      Built for S5.1.1 (the page), S5.1.2 (games and past runs) and S5.2.1 (start and
      stop a run: the cost cap is confirmed in a dialog first) and S5.3.1 (the live feed:
-     entries come ready-worded from /api/run/live; at most MAX_ENTRIES are kept). -->
+     entries come ready-worded from /api/run/live; at most MAX_ENTRIES are kept) and
+     S5.3.2 (model calls: "Asking the model" with its time, and each step's reply). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -65,6 +66,10 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .problem { color: var(--warning); margin: .25rem 0 0; }
 .event { font-weight: 600; }
 .issue-entry { color: var(--warning); }
+.reply { margin: .25rem 0 0; }
+.reply pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel);
+  padding: .5rem; border-radius: 4px; font-size: .85rem; max-height: 16rem; overflow: auto; }
+#live-calling { font-weight: 600; }
 @media (max-width: 40rem) { .step-entry { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -107,6 +112,7 @@ pressed what it pressed.</p>
 <section aria-labelledby="live-heading">
 <h2 id="live-heading">Live</h2>
 <p id="live-game" class="muted">No run yet.</p>
+<p id="live-calling" hidden></p>
 <p id="live-earlier" class="muted" hidden></p>
 <ol id="live-entries" aria-label="What the agent did, newest first"></ol>
 </section>
@@ -360,6 +366,16 @@ function stepItem(entry) {
     line.textContent = "⚠ " + problem;
     words.appendChild(line);
   }
+  if (typeof entry.reply === "string") {
+    const reply = document.createElement("details");
+    reply.className = "reply";
+    const summary = document.createElement("summary");
+    summary.textContent = "Model's reply";
+    const text = document.createElement("pre");
+    text.textContent = entry.reply;
+    reply.append(summary, text);
+    words.appendChild(reply);
+  }
   item.append(picture, words);
   return item;
 }
@@ -398,6 +414,9 @@ function showLive(run) {
   game.textContent = run.folder
     ? `${run.state === "running" ? "Playing" : "Last run"}: ${run.game || "starting…"} (${run.folder})`
     : "No run yet.";
+  const calling = document.getElementById("live-calling");
+  calling.hidden = typeof run.calling_for_s !== "number";
+  calling.textContent = `Asking the model… ${Math.floor(run.calling_for_s || 0)} s`;
   const earlier = document.getElementById("live-earlier");
   earlier.hidden = liveEarlier === 0;
   earlier.textContent = `${liveEarlier} earlier entries aren't shown here: the report has them all.`;

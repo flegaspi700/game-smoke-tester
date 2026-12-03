@@ -974,12 +974,12 @@ as they happen, so that I can show how it works during a run.
 
 **Story:** As the owner, I want to see each model call and its reply, so
 that I can show what the model was asked and what it answered.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a call in progress, when the page shows it, then it says the model is being asked, with a timer, then shows the reply.
-- [ ] AC2 [integration] Given a timeout, retry or unusable reply, when it happens, then the page shows it as such.
-- [ ] AC3 [unit] Given reply text holding markup, when it's shown, then it's escaped, and the API key never appears.
+- [x] AC1 [integration] Given a call in progress, when the page shows it, then it says the model is being asked, with a timer, then shows the reply.
+- [x] AC2 [integration] Given a timeout, retry or unusable reply, when it happens, then the page shows it as such.
+- [x] AC3 [unit] Given reply text holding markup, when it's shown, then it's escaped, and the API key never appears.
 
 **Notes:** The run log records the model's raw reply for this (a format
 change, in the design).

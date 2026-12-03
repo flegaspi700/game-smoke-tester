@@ -617,3 +617,24 @@ def test_the_agent_logs_a_plan_in_its_step_line(tmp_path, clock):
         {"kind": "press", "button": "x"},
         {"kind": "stick", "stick": "left", "direction": "left", "duration_s": 0.5},
     ]
+
+
+# --- S5.3.2 AC1: a call line before each model call, and each step's reply ---
+
+
+def test_each_model_call_is_logged_as_it_starts_and_its_reply_with_the_step(tmp_path, clock):
+    """S5.3.2 AC1"""
+    text = json.dumps(
+        {"screen_type": "menu", "reason": "Title", "action": {"kind": "press", "button": "a"}}
+    )
+    decider = Decider(call_model=lambda image, prompt: ModelReply(text, 2000, 100))
+    game = dataclasses.replace(GAME, menu_timeout_min=0.2)  # 12 s of menus: a few steps
+
+    _, lines = run(tmp_path, decider, clock, game=game)
+
+    steps = [n for n, line in enumerate(lines) if line["type"] == "step"]
+    assert len(steps) >= 3
+    for n in steps:
+        assert lines[n - 1] == {"type": "call", "at_s": lines[n]["at_s"]}
+        assert lines[n]["reply"] == text
+    assert sum(line["type"] == "call" for line in lines) == len(steps)

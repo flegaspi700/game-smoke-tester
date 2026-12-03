@@ -249,7 +249,12 @@ screen type, action, reason, cost, screenshot link, problems). Only whole
 lines are read; a half-written last line waits for the next poll. At most
 the latest 200 entries come back, with a count of the earlier ones. The
 page polls once a second, adds the new entries at the top with
-`textContent` only, and keeps at most 200.
+`textContent` only, and keeps at most 200. The agent writes a `call` line
+just before each model call, and the step line keeps the reply as received
+(`reply`, at most 4,000 characters; none after a failed call). While a
+call line has no step after it, the feed's `calling_for_s` counts from the
+log's last change, and the page shows "Asking the model… N s"; each step
+shows its reply under "Model's reply".
 
 ## Interfaces
 

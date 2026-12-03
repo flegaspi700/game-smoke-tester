@@ -201,3 +201,62 @@ def test_a_run_folder_with_no_games_yet_has_an_empty_feed(tmp_path):
         "calling_for_s": None,
     }
 
+
+# --- S5.3.2: model calls ---
+
+
+def test_a_call_in_progress_shows_with_a_timer_then_its_reply(live):
+    """S5.3.2 AC1"""
+    base, run_log = live
+    append(run_log, META, step(4.0, 1, reply="{}"), {"type": "call", "at_s": 8.0})
+    time.sleep(1.2)
+    asking = get_json(base + "/api/run/live?after=0")
+    append(run_log, step(8.0, 2, reply='{"screen_type": "menu"}'))
+    answered = get_json(f"{base}/api/run/live?after={asking['next']}")
+    assert 1.0 <= asking["calling_for_s"] < 5.0
+    assert [e["kind"] for e in asking["entries"]] == ["game", "step"]  # the call isn't an entry
+    assert answered["calling_for_s"] is None
+    assert answered["entries"][0]["reply"] == '{"screen_type": "menu"}'
+
+
+@pytest.mark.parametrize(
+    ("extra", "shown"),
+    [
+        (
+            {"retried": "timed out after 30 s"},
+            "The model call timed out and was made again: timed out after 30 s",
+        ),
+        (
+            {"problem": "model call failed: timed out after 30 s", "reason": ""},
+            "model call failed: timed out after 30 s",
+        ),
+        (
+            {"problem": "unusable reply: not JSON", "reply": "<b>oops</b>", "reason": ""},
+            "unusable reply: not JSON",
+        ),
+    ],
+)
+def test_a_timeout_retry_or_unusable_reply_is_shown_as_such(tmp_path, extra, shown):
+    """S5.3.2 AC2"""
+    run = tmp_path / "20261203-120000"
+    (run / "1-game").mkdir(parents=True)
+    append(run / "1-game" / "run_log.jsonl", META, step(4.0, 1, **extra))
+    entry = panel_data.live_feed(run, after=0)["entries"][1]
+    assert shown in entry["problems"]
+    assert entry["reply"] == extra.get("reply")
+
+
+def test_reply_markup_is_passed_as_text_and_the_api_key_never_appears(tmp_path, monkeypatch):
+    """S5.3.2 AC3: the feed hands the page the reply as plain text (the page sets it with
+    textContent), and a key in an older or damaged log is still replaced."""
+    monkeypatch.setenv("GEMINI_API_KEY", KEY)
+    run = tmp_path / "20261203-120000"
+    (run / "1-game").mkdir(parents=True)
+    markup = f"<img src=x onerror=alert('{KEY}')>"
+    append(run / "1-game" / "run_log.jsonl", META, step(4.0, 1, reply=markup, reason=KEY))
+    feed = panel_data.live_feed(run, after=0)
+    assert KEY not in json.dumps(feed)
+    assert feed["entries"][1]["reply"] == "<img src=x onerror=alert('[redacted]')>"
+    assert feed["entries"][1]["reason"] == "[redacted]"
+    page = (Path(panel_data.__file__).parent / "panel_page" / "index.html").read_text("utf-8")
+    assert ".textContent = entry.reply" in page
