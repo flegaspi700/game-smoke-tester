@@ -58,7 +58,9 @@ timeouts): F1.8 (choose the model), F1.9 (fewer lost steps), F1.10
 (design first), then B5 and B4 through `/fix-bug`, then F4.1 last, so the
 demo shows the final state.
 Changed 2026-12-03 (owner): F4.1 first, from the saved runs, so the
-tester can be shown now; then B5, B4 and the exit run. The demo script
+tester can be shown now; then B5, B4 and the exit run. F4.1 Done the same
+day without the rehearsal and recording (S4.1.2 AC1, AC2); they move to
+Phase 4, so the exit criterion's recording is met there. The demo script
 moves to the exit run's report once it's done.
 
 **Phase 4 plan (owner, 2026-11-30):** planned end about 2026-12-21. The
@@ -853,25 +855,28 @@ saved run in about 5 minutes, and records it.
 
 **Story:** As the owner, I want a README that explains the tester, so that
 an interviewer (or I, later) can understand it quickly.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given the README, when the owner reads it, then it covers what the tester does and why, what it needs (Windows 11, PC Game Pass, ViGEmBus, PresentMon, a Gemini key), setup, the run command, a tour of the report, and its limits and non-goals.
-- [ ] AC2 [manual] Given that README, when it's checked, then it has no secrets, gamertag or other personal details.
-- [ ] AC3 [manual] Given the README, when the owner reads its "What it costs" section, then it explains how a run's cost is worked out (calls per game x tokens per call x price), with measured numbers from real runs (calls and cost per game and per call), the per-run and run-wide caps and why they use the 2027 prices, and how the chosen model changes it (S1.8.1's results). (Added 2026-11-30, owner: interview-ready cost explanation.)
+- [x] AC1 [manual] Given the README, when the owner reads it, then it covers what the tester does and why, what it needs (Windows 11, PC Game Pass, ViGEmBus, PresentMon, a Gemini key), setup, the run command, a tour of the report, and its limits and non-goals.
+- [x] AC2 [manual] Given that README, when it's checked, then it has no secrets, gamertag or other personal details.
+- [x] AC3 [manual] Given the README, when the owner reads its "What it costs" section, then it explains how a run's cost is worked out (calls per game x tokens per call x price), with measured numbers from real runs (calls and cost per game and per call), the per-run and run-wide caps and why they use the 2027 prices, and how the chosen model changes it (S1.8.1's results). (Added 2026-11-30, owner: interview-ready cost explanation.)
 
 #### S4.1.2 — Demo script and recording
 
 **Story:** As the owner, I want a short demo script and a recording of it,
 so that I can present the tester in an online interview without
 improvising.
-**Status:** In progress
+**Status:** Done
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
 - [ ] AC2 [manual] Given a rehearsed script, when the owner records it (Xbox Game Bar or OBS), then the recording is kept on the PC, out of the repo, and its location is noted in `docs/manual-tests.md`.
 
-**Notes:** Updated for the panel in Phase 4.
+**Notes:** Updated for the panel in Phase 4. Set to Done by the owner on
+2026-12-03 with AC1 and AC2 not checked: the script is written, but the
+rehearsal and recording weren't done. They're left unticked, and happen
+with the panel's demo in Phase 4.
 
 ### E5 — Control panel
 
