@@ -617,3 +617,49 @@ them. At the end of each phase.
 | 2026-11-25 | 6b4f62b | Not valid | Alternating 15 s windows from 20 s after launch: two clean pairs at the 240 FPS cap showed no cost (-0.1%), but a capped game hides it; the scene then changed. |
 | 2026-11-25 | 6b4f62b | Pass | Alternating 15 s windows from 150 s, in the GPU-limited scene: A 108.0, 107.8, 107.7, 107.0, 107.5; B 103.4, 103.4, 101.8, 103.3 FPS. Cost per pair 4.2, 4.0, 5.2, 3.7% (A drift at most 0.6%): **mean 4.3%**, within 10%. PresentMon runs in every window, so its own cost isn't included. |
 | 2026-11-30 | 34e3621 | Pass | Phase 2 recheck, the picture watch added to B (`spikes/phase1-exit/fps_overhead.py`, as during play). From 150 s, GPU-limited scene: A 104.2, 103.7, 103.4, 103.3, 103.3; B 101.1, 101.1, 98.8, 100.7 FPS. Cost per pair 2.7, 2.4, 4.4, 2.5% (A drift at most 0.5%): **mean 3.0%**, within 10%. |
+
+---
+
+## F4.1 — Demo package
+
+### S4.1.1 — README
+
+**What to check:** AC1: the README covers what the tester does and why,
+what it needs, setup, the run command, a tour of the report, and its limits
+and non-goals, and an interviewer gets the idea from its top half in about
+2 minutes. AC2: no secrets, gamertag or other personal details. AC3: "What
+it costs" explains calls per game × cost per call, with measured numbers,
+the caps, the price the cap counts at, and the model choice.
+
+**Steps:**
+1. Read `README.md` on GitHub (the diagram only renders there), as an
+   interviewer would: stop after "What you get" and say what the tester
+   does.
+2. Read the rest, and check each item above.
+3. Search it for a key, a gamertag, an email address or a name other than
+   the repo owner's GitHub account.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+
+### S4.1.2 — Demo script and recording (F4.1 Done when)
+
+**What to check:** AC1: following `docs/demo-script.md` on the saved runs
+shows the results table, a game's video beside the agent's steps, a jump
+from an issue, the FPS chart and Indiana Jones' Warning, in about 5
+minutes. AC2: a recording of it is kept on the PC, out of the repo, and
+its location is noted here.
+
+**Steps:**
+1. Do "Before you start" in the script.
+2. Rehearse it with a timer. Note where it runs long or a click lands
+   wrong.
+3. Record it with Xbox Game Bar (Win+Alt+R) or OBS. Keep the file outside
+   the repo, and note where in the result row.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
