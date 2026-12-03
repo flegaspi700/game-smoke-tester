@@ -4,7 +4,8 @@
      /api/runs (panel_data.py) and puts every value in with textContent, never as HTML:
      names and reasons come from files. Colours as in report.html (NFR5's contrast).
      Built for S5.1.1 (the page), S5.1.2 (games and past runs) and S5.2.1 (start and
-     stop a run: the cost cap is confirmed in a dialog first). -->
+     stop a run: the cost cap is confirmed in a dialog first) and S5.3.1 (the live feed:
+     entries come ready-worded from /api/run/live; at most MAX_ENTRIES are kept). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -55,6 +56,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); out
 dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
   max-width: 32rem; padding: 1.25rem 1.5rem; }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
+#live-entries { list-style: none; margin: 0; padding: 0; }
+#live-entries > li { border-bottom: 1px solid var(--line); padding: .75rem 0; }
+.step-entry { display: grid; grid-template-columns: 160px 1fr; gap: .75rem 1rem; }
+.step-entry img { width: 160px; height: auto; border-radius: 4px; background: var(--panel); }
+.step-meta { color: var(--muted); font-size: .9rem; }
+.step-reason { margin: .25rem 0 0; }
+.problem { color: var(--warning); margin: .25rem 0 0; }
+.event { font-weight: 600; }
+.issue-entry { color: var(--warning); }
+@media (max-width: 40rem) { .step-entry { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -93,6 +104,13 @@ pressed what it pressed.</p>
 </dialog>
 </section>
 
+<section aria-labelledby="live-heading">
+<h2 id="live-heading">Live</h2>
+<p id="live-game" class="muted">No run yet.</p>
+<p id="live-earlier" class="muted" hidden></p>
+<ol id="live-entries" aria-label="What the agent did, newest first"></ol>
+</section>
+
 <section aria-labelledby="games-heading">
 <h2 id="games-heading">Games</h2>
 <div id="games-error" class="error" role="alert" hidden></div>
@@ -123,7 +141,11 @@ pressed what it pressed.</p>
 "use strict";
 const ICONS = { Pass: "✔", Warning: "⚠", Fail: "✖", Inconclusive: "?" };
 const POLL_EVERY_MS = 1000;  // the live feed must show a step within 2 s (F5.3)
+const MAX_ENTRIES = 200;  // as panel_data.MAX_LIVE_ENTRIES: the page stays quick at 500 steps
 let costCapUsd = null;
+let liveFolder = null;
+let liveNext = 0;
+let liveEarlier = 0;
 let polling = null;
 let lastState = null;
 
@@ -312,8 +334,84 @@ async function stopRun() {
     body: "{}" });
 }
 
+function stepItem(entry) {
+  const item = document.createElement("li");
+  item.className = "step-entry";
+  const picture = document.createElement("div");
+  if (typeof entry.screenshot === "string" && entry.screenshot.startsWith("/runs/")) {
+    const img = document.createElement("img");
+    img.src = entry.screenshot;
+    img.alt = "Screenshot at " + entry.time;
+    img.loading = "lazy";
+    img.width = 160;
+    picture.appendChild(img);
+  }
+  const words = document.createElement("div");
+  const meta = document.createElement("div");
+  meta.className = "step-meta";
+  meta.textContent = [entry.time, entry.screen, entry.action, entry.cost].join(" · ");
+  const reason = document.createElement("p");
+  reason.className = "step-reason";
+  reason.textContent = entry.reason || "(no reason given)";
+  words.append(meta, reason);
+  for (const problem of entry.problems) {
+    const line = document.createElement("p");
+    line.className = "problem";
+    line.textContent = "⚠ " + problem;
+    words.appendChild(line);
+  }
+  item.append(picture, words);
+  return item;
+}
+
+function entryItem(entry) {
+  if (entry.kind === "step") return stepItem(entry);
+  const item = document.createElement("li");
+  if (entry.kind === "issue") {
+    item.className = "issue-entry";
+    item.textContent = "⚠ Issue: " + entry.text;
+  } else {
+    item.className = entry.kind === "note" ? "muted" : "event";
+    item.textContent = entry.text;
+  }
+  return item;
+}
+
+function showLive(run) {
+  const list = document.getElementById("live-entries");
+  if (run.folder !== liveFolder) {  // a new run, or the first look
+    list.replaceChildren();
+    liveFolder = run.folder;
+    liveNext = 0;
+    liveEarlier = 0;
+  }
+  liveEarlier += run.earlier;
+  for (const entry of run.entries) {
+    list.prepend(entryItem(entry));
+  }
+  while (list.children.length > MAX_ENTRIES) {
+    list.lastElementChild.remove();
+    liveEarlier += 1;
+  }
+  liveNext = run.next;
+  const game = document.getElementById("live-game");
+  game.textContent = run.folder
+    ? `${run.state === "running" ? "Playing" : "Last run"}: ${run.game || "starting…"} (${run.folder})`
+    : "No run yet.";
+  const earlier = document.getElementById("live-earlier");
+  earlier.hidden = liveEarlier === 0;
+  earlier.textContent = `${liveEarlier} earlier entries aren't shown here: the report has them all.`;
+}
+
 async function checkRun() {
-  const run = await (await fetch("/api/run/live")).json();
+  const asked = liveFolder === null ? 0 : liveNext;
+  const run = await (await fetch("/api/run/live?after=" + asked)).json();
+  if (run.folder !== liveFolder && asked !== 0) {
+    // A different run than the one shown: start its feed from the top.
+    liveFolder = null;
+    return checkRun();
+  }
+  showLive(run);
   const running = run.state === "running";
   document.getElementById("start-button").disabled = running;
   document.getElementById("stop-button").disabled = !running;

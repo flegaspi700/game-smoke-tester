@@ -76,10 +76,14 @@ def get(url: str) -> tuple[int, dict, str]:
     """(status, headers, body) of a GET; an HTTP error's status too, never raises for one."""
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8")
+            return (
+                response.status,
+                dict(response.headers),
+                response.read().decode("utf-8", errors="replace"),
+            )
     except urllib.error.HTTPError as error:
         with error:  # an HTTPError holds the response open until closed
-            return error.code, dict(error.headers), error.read().decode("utf-8")
+            return error.code, dict(error.headers), error.read().decode("utf-8", errors="replace")
 
 
 def listening_addresses(pid: int) -> set[str]:
@@ -106,7 +110,7 @@ def post(url: str, body: dict, origin: str | None = "same", host: str | None = N
         request.add_header("Host", host)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status, json.loads(response.read().decode("utf-8"))
+            return response.status, json.loads(response.read().decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as error:
         with error:
             return error.code, json.loads(error.read().decode("utf-8") or "{}")

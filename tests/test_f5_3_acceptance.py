@@ -28,7 +28,6 @@ def tag():
     end_tagged(value)
 
 
-@pytest.mark.xfail(strict=True, reason="F5.3 is being built")
 def test_each_step_shows_on_the_page_within_2_s_of_being_logged(tmp_path, tag, monkeypatch):
     """F5.3 Done when"""
     monkeypatch.setenv("GEMINI_API_KEY", "AIza-test-key-not-real-135")

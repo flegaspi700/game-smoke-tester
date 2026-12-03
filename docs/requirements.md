@@ -963,12 +963,12 @@ within 2 s of being logged.
 
 **Story:** As the owner, I want to watch the agent's steps and the issues
 as they happen, so that I can show how it works during a run.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given a run going, when a step or issue is logged, then the page shows it: the screenshot, screen type, action, reason and cost of a step, or the issue and its time.
-- [ ] AC2 [integration] Given the page refreshed mid-run, when it reloads, then it catches up with every step so far.
-- [ ] AC3 [integration] Given 500 steps, when they're shown, then the page stays responsive.
+- [x] AC1 [integration] Given a run going, when a step or issue is logged, then the page shows it: the screenshot, screen type, action, reason and cost of a step, or the issue and its time.
+- [x] AC2 [integration] Given the page refreshed mid-run, when it reloads, then it catches up with every step so far.
+- [x] AC3 [integration] Given 500 steps, when they're shown, then the page stays responsive.
 
 #### S5.3.2 — Model calls
 

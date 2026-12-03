@@ -150,7 +150,8 @@ def test_start_shows_the_cost_cap_until_confirmed_then_starts(tmp_path):
     assert unconfirmed[0] == 400 and "$3.00" in unconfirmed[1]["error"]
     assert idle["state"] == "idle"
     assert status == 200
-    assert running == {"state": "running", "folder": started["folder"], "report": None}
+    run_fields = {key: running[key] for key in ("state", "folder", "report")}
+    assert run_fields == {"state": "running", "folder": started["folder"], "report": None}
     assert finished["folder"] == started["folder"]
     args = json.loads((runs / started["folder"] / "args.json").read_text(encoding="utf-8"))
     assert args[args.index("--game") + 1] == "Game B"

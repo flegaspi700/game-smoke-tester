@@ -240,8 +240,16 @@ Ctrl+C. The launcher brings the game's window to the front once found
 (`bring_to_front`, S5.2.2); when Windows won't allow it, the run log gets a
 note to click the game. `POST /api/run`, `POST /api/run/stop` and
 `GET /api/run/live`; every
-request's Host, and every `POST`'s Origin, must be the panel's own. F5.3
-adds the live feed.
+request's Host, and every `POST`'s Origin, must be the panel's own.
+
+**Built (F5.3):** the live feed. `GET /api/run/live?after=N` adds the run's
+entries from line N on (`panel_data.live_feed`): the lines of all its game
+run logs, numbered in game order, each worded as the report words it (time,
+screen type, action, reason, cost, screenshot link, problems). Only whole
+lines are read; a half-written last line waits for the next poll. At most
+the latest 200 entries come back, with a count of the earlier ones. The
+page polls once a second, adds the new entries at the top with
+`textContent` only, and keeps at most 200.
 
 ## Interfaces
 
