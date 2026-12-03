@@ -57,6 +57,9 @@ games. Order (the model first, as it may change play quality and
 timeouts): F1.8 (choose the model), F1.9 (fewer lost steps), F1.10
 (design first), then B5 and B4 through `/fix-bug`, then F4.1 last, so the
 demo shows the final state.
+Changed 2026-12-03 (owner): F4.1 first, from the saved runs, so the
+tester can be shown now; then B5, B4 and the exit run. The demo script
+moves to the exit run's report once it's done.
 
 **Phase 4 plan (owner, 2026-11-30):** planned end about 2026-12-21. The
 panel is for this PC only (`127.0.0.1`): online interviews share the
@@ -850,7 +853,7 @@ saved run in about 5 minutes, and records it.
 
 **Story:** As the owner, I want a README that explains the tester, so that
 an interviewer (or I, later) can understand it quickly.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the README, when the owner reads it, then it covers what the tester does and why, what it needs (Windows 11, PC Game Pass, ViGEmBus, PresentMon, a Gemini key), setup, the run command, a tour of the report, and its limits and non-goals.
@@ -862,7 +865,7 @@ an interviewer (or I, later) can understand it quickly.
 **Story:** As the owner, I want a short demo script and a recording of it,
 so that I can present the tester in an online interview without
 improvising.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
