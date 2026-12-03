@@ -6,6 +6,34 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-12-03 — Showable: README, demo script and the control panel (F4.1, F5.1-F5.3)
+
+**Worked on:** F4.1 (S4.1.1, S4.1.2), F5.1 design, the Phase 4 run: F5.1 (S5.1.1, S5.1.2), F5.2 (S5.2.1, S5.2.2), F5.3 (S5.3.1, S5.3.2), then the demo script for the panel
+**Time spent:** 3.0h (from the session's timestamps: about 10:27 to 13:28)
+**Changed:**
+- README (PR #66): rewritten to be understood in a few minutes. It opens with the why (a proof of concept of something like what was built at Xbox), then how it works, what you get, what it costs, the limits, and "How it was built: standards, rules and guardrails". `docs/demo-script.md`: a 5-minute script from the saved runs.
+- F4.1 Done at the owner's say-so (PR #67), without the rehearsal and recording (S4.1.2 AC1, AC2); they move to Phase 4's exit. Phase 4 started while Phase 3 is still open; F5.4 (add and remove games, the online check) moved to the backlog, with S5.2.1 AC5 (owner).
+- F5.1 design approved (PR #68): FastAPI 0.165.0 and uvicorn 0.55.0 (decision logged), polling once a second, the run as its own process.
+- F5.1 (PR #69): `python -m game_smoke_tester.panel` on 127.0.0.1:8765, the game list with each game's last result, and past runs with their reports.
+- F5.2 (PR #70): Start (normal or a 1-minute demo, after confirming the cost cap) and Stop (a stop file; the run ends as on Ctrl+C). The run command gains `--game`, `--play-min`, `--stop-file` and `--runs-dir`. Host and Origin checks on the panel. `launcher.bring_to_front()` puts the game in front (S5.2.2). Owner's manual check: South of Midnight, started from the panel, came to the front and played with no click (`runs/20261203-123956/`, $0.213). That answers the Phase 2 question about needing a click.
+- F5.3 (PR #71): the live feed. `/api/run/live?after=N` gives the run's entries: each step's screenshot, action, reason and cost, plus issues, notes and results. The page shows "Asking the model… N s" during a call and each step's reply as text. The run log gains `call` lines and the step's `reply` (at most 4,000 characters, the key replaced).
+- Demo script for the panel (PR #72): it opens with a live South of Midnight demo run from the panel, with setup for one and two monitors and what to do if it goes wrong. The saved-runs version is kept as the fallback.
+- Spent this session: $0.213, the one South of Midnight demo run (December so far).
+- `portfolio.json`: 54 of 57 stories, 3 open bugs (B4, B5, B9).
+
+**Stopped at:** `main` at 9679f24, everything merged. This entry and `portfolio.json` are on `docs/session-log-2026-12-03`, uncommitted. Last full suite (F5.3, now on main): 520 passed, 1 deselected. Phase 3 and Phase 4 are both Active; every Phase 4 story is Done, but its exit criteria need the owner (below).
+**Next step:**
+1. Rehearse and record the demo from `docs/demo-script.md`: a live South of Midnight demo run from the panel, on one monitor and on two (about $0.21 a run). This is the Phase 4 exit run, covering S4.1.2 AC1 and AC2.
+2. During it, do the browser checks in `docs/manual-tests.md` (F5.1, F5.2 and F5.3) and record the results.
+3. Then close Phase 4 with `/report`.
+4. After that, `/fix-bug B5`, `/fix-bug B4` and the Phase 3 exit run (about $2).
+
+**Open questions:**
+- `portfolio.json` still says phase 3 "Demo-polished" with Phase 3's milestone (2026-12-07), while Phase 4 is under way too. Which should it report? (For `/report`.)
+- Still open from before: is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo recordings?
+
+---
+
 ## 2026-11-30 — Phases 3 and 4 planned; F1.8, F1.9 and F1.10 done (Gemini 4 Hydrogen, retries, jumping onto ledges)
 
 **Worked on:** /breakdown (Phases 3 and 4), S1.8.1, S1.8.2, F1.9 (S1.9.1), F1.10 design and S1.10.1-S1.10.4
