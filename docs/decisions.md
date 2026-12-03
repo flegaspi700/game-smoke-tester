@@ -6,6 +6,45 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-12-03 - Control panel: FastAPI and uvicorn, polling, a separate run process
+
+**Status:** Accepted
+
+**Context:** Phase 4, F5.1-F5.3: a page on `127.0.0.1` to list games and
+runs, start and stop a run, and watch its steps within 2 s. One user on
+this PC. Design: `docs/design/F5.1.md`.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Server: Python's `http.server` (simplest) | No new dependency | Hand-written routing, JSON and static files | $0 |
+| Server: FastAPI 0.165 with uvicorn 0.55 | Clear routes and JSON, static files built in; well known | Two new dependencies, pulling in Starlette, Pydantic and a few more | $0 |
+| Server: Flask | Small and well known; synchronous like the tester | One new dependency; its own dev server | $0 |
+| Live feed: the page polls once a second (simplest) | A refresh catches up by itself (S5.3.1 AC2); nothing to keep open | Up to 1 s late, within the 2 s needed | $0 |
+| Live feed: server-sent events | Each line at once | A connection to keep and reconnect; more to test | $0 |
+| Run: a separate process running the run command (simplest) | The same code path as the command line, all its cleanup kept; a failed run can't take the panel down | Steps are read back from the run log; stopping needs a signal (a stop file) | $0 |
+| Run: a thread in the panel | Direct access to the steps | A bad run can take the panel down; the cleanup paths change | $0 |
+
+**Decision:** FastAPI and uvicorn (plain `uvicorn`, not `uvicorn[standard]`),
+bound to `127.0.0.1`. The page polls once a second. Each run is a separate
+process of the run command, stopped through a stop file.
+
+**Why:** The owner's call. FastAPI over the built-in server for clearer
+routes and a well-known stack to show. Polling and a separate process
+because they're the simplest that meet the criteria.
+
+**Trade-offs accepted:** New dependencies. FastAPI 0.165.1 came out today,
+so pin 0.165.0 (2026-11-18), with uvicorn 0.55.0 (2026-11-28). All of them
+ship Windows wheels for Python 3.14, so nothing is built and no installer
+runs (PyPI, checked 2026-12-03). Tests use a real uvicorn and `urllib`,
+not `TestClient`, which would add `httpx`.
+
+**Revisit if:** polling misses the 2 s target, or the panel needs to push
+to more than one page at a time.
+
+---
+
 ## 2026-11-30 - Combined actions and move plans: a "move" kind and "then"
 
 **Status:** Accepted
