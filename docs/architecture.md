@@ -221,6 +221,19 @@ section (verdict, time to gameplay, FPS, 1% low, issue count, cost; the
 reason instead of numbers for a game that was skipped or didn't launch),
 and the run's duration and total cost.
 
+### Control panel (F5.1)
+
+Built (F5.1, `docs/design/F5.1.md`): `game_smoke_tester/panel.py` and
+`panel_data.py`. `python -m game_smoke_tester.panel` serves one page
+(`panel_page/index.html`) from FastAPI under uvicorn, bound to `127.0.0.1`
+only (port 8765 unless `--port`). The page reads `/api/games` (each game in
+`games.toml` with its newest finished result) and `/api/runs` (the run
+folders, newest first, each with its report link). `/runs/...` serves the
+run folders, so reports open with their videos. `panel_data.py` reads the
+config and the run folders, with no web code. Verdicts come from
+`report.read_games()`, so the panel and the report agree. F5.2 adds
+starting and stopping runs, F5.3 the live feed.
+
 ## Interfaces
 
 Exact shapes are set in each feature's design and copied here once the

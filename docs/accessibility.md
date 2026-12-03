@@ -1,6 +1,7 @@
 # Accessibility
 
-The project's one user interface is the run report, `report.html` (F3.2).
+The project's user interfaces are the run report, `report.html` (F3.2), and
+the control panel's page (F5.1, `game_smoke_tester/panel_page/index.html`).
 Target: **WCAG 2.2 level AA** (NFR5), using the standard's "Apps and
 websites" checklist (`accessibility.md`). The games under test are other
 people's, so the "Games" checklist doesn't apply.
@@ -32,6 +33,25 @@ the page background):
 | Fail | 5.4 | 5.6 |
 | Inconclusive | 6.1 | 6.5 |
 | Focus outline | 5.2 | 6.1 |
+
+## Checklist for the control panel
+
+The panel uses the report's colours (contrast above), plus a link colour:
+5.2:1 light (#0969da), 6.1:1 dark (#4493f8). Recalculated 2026-12-03:
+lowest 4.9:1 (Warning, light).
+
+| Item | How the panel meets it | Checked by |
+|---|---|---|
+| Keyboard | Only links so far (F5.1); no custom key handling | Owner, by hand (keyboard only) |
+| Visible focus | `:focus-visible` draws a 3 px outline in the focus colour | Owner, by hand |
+| Contrast | As the report's, plus the link colour above | Calculated |
+| Not colour alone | Verdicts are a word plus an icon, as in the report | Design |
+| Text alternatives | No images yet (F5.3's live screenshots will need alt text) | Design |
+| Labels | No form inputs yet (F5.2's Start form will) | Not applicable yet |
+| Zoom | Tables scroll sideways inside their own box at 200% | Owner, by hand (200%) |
+| Motion | Nothing moves or flashes | Design |
+| Target size | Links in table cells, 16 px text with 8 px padding | Owner, by hand |
+| Structure | One `<h1>`, an `<h2>` per section; tables with captions and `scope` on header cells; a config problem is a `role="alert"` box | Design |
 
 ## Test passes
 

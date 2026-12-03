@@ -5,8 +5,6 @@ Starts `python -m game_smoke_tester.panel` as a process, with a temporary
 games.toml and runs folder, and reads it with urllib. Built for F5.1.
 """
 
-import pytest
-
 from tests.panel_helpers import (
     get,
     get_json,
@@ -17,7 +15,6 @@ from tests.panel_helpers import (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="F5.1 is being built")
 def test_the_panel_lists_each_games_last_result_and_links_past_reports(tmp_path):
     """F5.1 Done when"""
     config = write_games(tmp_path, ["Game A", "Game B"])

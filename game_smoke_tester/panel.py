@@ -22,6 +22,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from game_smoke_tester import panel_data
+
 HOST = "127.0.0.1"  # this PC only (S5.1.1 AC1): never 0.0.0.0
 DEFAULT_PORT = 8765  # unused by anything else here; --port changes it
 DEFAULT_CONFIG = Path("games.toml")
@@ -54,6 +56,14 @@ def create_app(config_path: Path, runs_dir: Path = RUNS_DIR) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def page() -> str:
         return PAGE_FILE.read_text(encoding="utf-8")
+
+    @app.get("/api/games")
+    def games() -> dict:
+        return panel_data.games_answer(config_path, runs_dir)
+
+    @app.get("/api/runs")
+    def runs() -> dict:
+        return {"runs": panel_data.list_runs(runs_dir)}
 
     # Starlette's StaticFiles refuses paths that lead outside runs_dir.
     app.mount("/runs", StaticFiles(directory=runs_dir, check_dir=False), name="runs")

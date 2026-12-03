@@ -911,12 +911,12 @@ start a page on this PC, so that I can use the tester from a browser.
 
 **Story:** As the owner, I want the page to list my games and past runs,
 so that I can see where each game stands.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
-- [ ] AC2 [unit] Given no `games.toml`, when the page loads, then it says to copy `games.example.toml`.
-- [ ] AC3 [integration] Given 50 past runs, when the page loads, then they're listed in under 1 s.
+- [x] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
+- [x] AC2 [unit] Given no `games.toml`, when the page loads, then it says to copy `games.example.toml`.
+- [x] AC3 [integration] Given 50 past runs, when the page loads, then they're listed in under 1 s.
 
 ### F5.2 — Start a run (Phase 4)
 

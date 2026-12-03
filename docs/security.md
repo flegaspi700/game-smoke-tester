@@ -69,6 +69,28 @@ fakes, in the files and the git history; the real key is in no run log,
 check: one direct dependency behind (`imageio-ffmpeg` 0.8.1, 0.8.2 out),
 with no known vulnerability: left as is, an upgrade gets its own PR.
 
+Updated 2026-12-03 (Phase 4, F5.1): the control panel adds a way in, a
+local web server (`python -m game_smoke_tester.panel`, FastAPI and
+uvicorn, decision 2026-12-03). New row and mitigations:
+
+| Asset (worth protecting) | Entry point (how it could be reached) | What could go wrong | Likelihood | Impact |
+|---|---|---|---|---|
+| The owner's money, PC and run files | The panel's server on `127.0.0.1:8765`: other PCs on the network, other web pages open in the owner's browser, file paths in requests | Another machine or a web page reads run files or (from F5.2) starts a paid run; a request reads files outside `runs/` | Low | Med |
+
+- Bound to `127.0.0.1` only, on a socket the panel binds itself (S5.1.1
+  AC1, tested on the listening socket).
+- The page and the reports load nothing from the internet: a
+  Content-Security-Policy of `default-src 'self'` (S5.1.1 AC3). FastAPI's
+  `/docs` pages, which load scripts from a CDN, are off.
+- Files are served from `runs/` only, through Starlette's `StaticFiles`,
+  which refuses paths that lead out of it (tested with `..` and its
+  encoded forms).
+- Names and reasons from files go into the page with `textContent`, never
+  as HTML, and links go only to the panel's own `/runs/` addresses.
+- F5.1 has no route that changes anything. F5.2's Start and Stop routes get
+  the Host and Origin checks in `docs/design/F5.1.md`, so a web page can't
+  start a run.
+
 ## Personal data
 
 Screenshots of the game window are sent to Gemini (Google AI Studio) with
