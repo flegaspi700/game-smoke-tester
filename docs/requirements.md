@@ -42,7 +42,7 @@ from a previous employer.
 | 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Done | 2026-11-25 | 2026-11-30 |
 | 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes, and a recording of it is kept on the PC. | Active | 2026-11-30 | |
-| 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner adds a game from the installed apps (its online check shown) and removes one; starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. | Planned | | |
+| 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. The demo script is rehearsed with the panel and recorded (S4.1.2 AC1, AC2). | Active | 2026-12-03 | |
 
 **Phase 2 plan (owner, 2026-11-25):** planned end 2026-12-02. Games: South
 of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors, and
@@ -70,6 +70,11 @@ monitor (the game comes to the front while it plays) and better on two
 (the live feed beside the game). F5.1's design covers the server, pages
 and data the other features share. F4.1's demo script is updated for the
 panel.
+
+**Phase 4 change (owner, 2026-12-03):** started while Phase 3 is still
+open (B5, B4 and its exit run remain). F5.4 (add and remove games, with the
+online check) moves out of Phase 4 to the backlog, and with it S5.2.1 AC5,
+which needs that check. Games are still added by editing `games.toml`.
 
 ## Epics, features and stories
 
@@ -888,14 +893,14 @@ steps live, for running and demoing the tester without the command line.
 **Done when:** [e2e] the panel command starts a page on `127.0.0.1` only,
 listing the games in `games.toml` with each one's last result, and linking
 past reports.
-**Design:** docs/design/F5.1.md (Draft) — also covers the server, pages and
-data F5.2-F5.4 share
+**Design:** docs/design/F5.1.md (Approved 2026-12-03) — also covers the
+server, pages and data F5.2 and F5.3 share
 
 #### S5.1.1 — Panel server
 
 **Story:** As the owner, I want `python -m game_smoke_tester.panel` to
 start a page on this PC, so that I can use the tester from a browser.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the panel started, when it listens, then it's on `127.0.0.1` only, never on other network interfaces.
@@ -906,7 +911,7 @@ start a page on this PC, so that I can use the tester from a browser.
 
 **Story:** As the owner, I want the page to list my games and past runs,
 so that I can see where each game stands.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
@@ -917,28 +922,28 @@ so that I can see where each game stands.
 
 **Done when:** [e2e] with the stand-in game and the fake model, Start runs
 it and the report link appears when it ends.
-**Design:** docs/design/F5.1.md
+**Design:** docs/design/F5.1.md (Approved 2026-12-03)
 
 #### S5.2.1 — Start and stop a run
 
 **Story:** As the owner, I want to start and stop a run from the page,
 normal or a short demo run, so that I can test games, or show a live run in
 an interview in a few minutes.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given the game list, when the owner picks games and a normal or demo length (about 1 minute of play), then the cost cap is shown and the run starts once confirmed.
 - [ ] AC2 [integration] Given a run going, when Start is pressed again, then it's refused.
 - [ ] AC3 [e2e] Given a run going, when Stop is pressed, then it ends cleanly: the game closed, the pad unplugged, the report built.
 - [ ] AC4 [unit] Given no API key, when Start is pressed, then it says so before anything starts.
-- [ ] AC5 [unit] Given a game marked online, when it's picked, then the run needs an extra confirmation.
+- [ ] ~~AC5 [unit] Given a game marked online, when it's picked, then the run needs an extra confirmation.~~ Moved out 2026-12-03 (owner) with F5.4, whose online check it needs.
 
 #### S5.2.2 — Bring the game to the front
 
 **Story:** As the owner, I want the game brought to the front when it
 launches, so that it takes the controller's input although I clicked Start
 in the browser.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
@@ -952,13 +957,13 @@ of Midnight needs a click.
 
 **Done when:** [e2e] during a stand-in run, each step shows on the page
 within 2 s of being logged.
-**Design:** docs/design/F5.1.md
+**Design:** docs/design/F5.1.md (Approved 2026-12-03)
 
 #### S5.3.1 — Steps and issues live
 
 **Story:** As the owner, I want to watch the agent's steps and the issues
 as they happen, so that I can show how it works during a run.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a run going, when a step or issue is logged, then the page shows it: the screenshot, screen type, action, reason and cost of a step, or the issue and its time.
@@ -969,7 +974,7 @@ as they happen, so that I can show how it works during a run.
 
 **Story:** As the owner, I want to see each model call and its reply, so
 that I can show what the model was asked and what it answered.
-**Status:** Backlog
+**Status:** Ready
 
 **Acceptance criteria:**
 - [ ] AC1 [integration] Given a call in progress, when the page shows it, then it says the model is being asked, with a timer, then shows the reply.
@@ -979,11 +984,11 @@ that I can show what the model was asked and what it answered.
 **Notes:** The run log records the model's raw reply for this (a format
 change, in the design).
 
-### F5.4 — Add and remove games (Phase 4)
+### F5.4 — Add and remove games (backlog: out of Phase 4, 2026-12-03)
 
 **Done when:** [manual] the owner adds a game from the installed list and
 removes one, and `games.toml` still loads.
-**Design:** docs/design/F5.1.md
+**Design:** needed, not written: F5.1's design leaves F5.4 out
 
 #### S5.4.1 — Pick from installed apps
 
