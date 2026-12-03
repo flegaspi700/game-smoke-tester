@@ -643,6 +643,7 @@ the caps, the price the cap counts at, and the model choice.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-03 | 0da63ec | Pass | The owner read the draft and asked for two changes, both made before the merge: a "Why" section at the top (no mention of interviews; a proof of concept along the lines of a tool built at Xbox) and "How it was built" covering the standard, the agent's rules and the tool's guardrails. Owner: good with it (AC1, AC3). AC2: no key, email or gamertag in the README or the demo script; the only personal detail is the GitHub account in the standard's link, and the Xbox line, the owner's choice. |
 
 ### S4.1.2 — Demo script and recording (F4.1 Done when)
 
@@ -663,3 +664,4 @@ its location is noted here.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-03 | 0da63ec | Not run | The script is written (`docs/demo-script.md`). Not rehearsed or recorded: the owner set F4.1 to Done without them; they happen with the panel's demo in Phase 4. |
