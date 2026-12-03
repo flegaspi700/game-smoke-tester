@@ -929,13 +929,13 @@ it and the report link appears when it ends.
 **Story:** As the owner, I want to start and stop a run from the page,
 normal or a short demo run, so that I can test games, or show a live run in
 an interview in a few minutes.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the game list, when the owner picks games and a normal or demo length (about 1 minute of play), then the cost cap is shown and the run starts once confirmed.
-- [ ] AC2 [integration] Given a run going, when Start is pressed again, then it's refused.
-- [ ] AC3 [e2e] Given a run going, when Stop is pressed, then it ends cleanly: the game closed, the pad unplugged, the report built.
-- [ ] AC4 [unit] Given no API key, when Start is pressed, then it says so before anything starts.
+- [x] AC1 [integration] Given the game list, when the owner picks games and a normal or demo length (about 1 minute of play), then the cost cap is shown and the run starts once confirmed.
+- [x] AC2 [integration] Given a run going, when Start is pressed again, then it's refused.
+- [x] AC3 [e2e] Given a run going, when Stop is pressed, then it ends cleanly: the game closed, the pad unplugged, the report built.
+- [x] AC4 [unit] Given no API key, when Start is pressed, then it says so before anything starts.
 - [ ] ~~AC5 [unit] Given a game marked online, when it's picked, then the run needs an extra confirmation.~~ Moved out 2026-12-03 (owner) with F5.4, whose online check it needs.
 
 #### S5.2.2 — Bring the game to the front
@@ -943,11 +943,11 @@ an interview in a few minutes.
 **Story:** As the owner, I want the game brought to the front when it
 launches, so that it takes the controller's input although I clicked Start
 in the browser.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
-- [ ] AC2 [manual] Given South of Midnight started from the panel, when it reaches its title screen, then it takes the agent's input without a click.
+- [x] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
+- [x] AC2 [manual] Given South of Midnight started from the panel, when it reaches its title screen, then it takes the agent's input without a click.
 
 **Notes:** Windows limits which programs can bring a window to the front;
 the design looks into it. Also answers the open question of whether South

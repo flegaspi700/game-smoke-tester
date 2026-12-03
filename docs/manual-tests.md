@@ -691,3 +691,56 @@ page), and meets the panel's accessibility checklist
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+
+## F5.2 — Start a run
+
+### Start and Stop from the page
+
+**What to check:** the Run section works in a browser, by mouse and by
+keyboard: the dialog shows the games, the length and the cost cap before
+anything starts; Stop ends the run; the report link appears when it ends.
+The automated tests drive the routes, not the drawn page.
+
+**Steps:**
+1. Start the panel and open http://127.0.0.1:8765.
+2. Press Start… with no game ticked: it says to pick one, and nothing
+   starts.
+3. Tick one game, pick Demo, press Start…: the dialog names the game, "a
+   demo run" and the cap from `games.toml`. Cancel: nothing starts.
+4. Start it: "Running (folder)…" shows, Start is greyed out and Stop
+   works. The game plays.
+5. Press Stop: "Stopping…", then "Finished (folder)." with an Open report
+   link, and the game closes. The lists below refresh.
+6. With the keyboard only: Tab to the boxes, Space ticks them, the arrow
+   keys pick the length, Enter on Start… opens the dialog, Tab moves
+   between its buttons, Esc closes it.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+
+### S5.2.2 AC2 — South of Midnight from the panel
+
+**What to check:** started from the panel, with the browser in front,
+South of Midnight comes to the front by itself and takes the agent's input
+from its title screen, with no click. This also answers the open question
+from the Phase 2 exit run, whether it needs a click. Costs about $0.10 (a
+demo run of one game).
+
+**Steps:**
+1. Start the panel and open http://127.0.0.1:8765, with the browser
+   maximised in front of everything.
+2. Tick South of Midnight, pick Demo, Start…, then Start run. Don't touch
+   the mouse or keyboard after that.
+3. Check that the game's window comes to the front when it opens.
+4. Check that the agent gets past the title screen and menus with no
+   click. The run log has no "isn't in front" note
+   (`runs/<folder>/1-south-of-midnight/run_log.jsonl`).
+5. When it ends: "Finished" and the report link on the page.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+| 2026-12-03 | 4fac18f | Pass | `runs/20261203-123956/`, a demo run started from the panel with the browser in front. Owner: the game came to the front by itself. Run log: no "isn't in front" note. The agent went through the menus with no click: B at 0:08 ("B to skip" on the splash), past the content warning, A on Continue at 0:27, gameplay at 0:46, then 63 s of play (the demo's 1 minute). 27 calls, $0.213 (the estimate was $0.10: a demo still spends about 45 s in menus). South of Midnight ignored the close request and was ended after 15 s, as before. This answers the Phase 2 question: started this way, it needs no click. |

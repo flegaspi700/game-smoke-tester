@@ -94,6 +94,36 @@ def listening_addresses(pid: int) -> set[str]:
     return addresses
 
 
+def post(url: str, body: dict, origin: str | None = "same", host: str | None = None):
+    """(status, answer) of a JSON POST. origin "same" sends the panel's own address, as
+    the page does; None sends no Origin; host overrides the Host header."""
+    base = url.split("/api/", 1)[0]
+    request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST")
+    request.add_header("Content-Type", "application/json")
+    if origin is not None:
+        request.add_header("Origin", base if origin == "same" else origin)
+    if host is not None:
+        request.add_header("Host", host)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        with error:
+            return error.code, json.loads(error.read().decode("utf-8") or "{}")
+
+
+def wait_for_state(base: str, state: str, timeout_s: float) -> dict:
+    """Poll /api/run/live until its state is state; returns that answer."""
+    deadline = time.monotonic() + timeout_s
+    answer: dict = {}
+    while time.monotonic() < deadline:
+        answer = get_json(base + "/api/run/live")
+        if answer["state"] == state:
+            return answer
+        time.sleep(0.5)
+    raise AssertionError(f"not {state} within {timeout_s} s: {answer}")
+
+
 def get_json(url: str) -> dict:
     status, _, body = get(url)
     assert status == 200, f"{url}: {status} {body}"
@@ -101,13 +131,27 @@ def get_json(url: str) -> dict:
 
 
 @contextmanager
-def running_panel(config: Path, runs_dir: Path, extra_args: tuple[str, ...] = ()):
-    """The panel command started as a process; yields (base_url, process). Stopped after."""
+def running_panel(
+    config: Path,
+    runs_dir: Path,
+    extra_args: tuple[str, ...] = (),
+    run_module: str | None = None,
+    env: dict | None = None,
+):
+    """The panel command started as a process; yields (base_url, process). Stopped after.
+
+    With run_module, the panel starts runs with `python -m <run_module>`
+    (tests/fake_panel.py): tests.fake_run or tests.record_run.
+    """
     port = free_port()
+    command = [sys.executable, "-m", "game_smoke_tester.panel"]
+    if run_module:
+        command = [sys.executable, "-m", "tests.fake_panel", run_module]
     process = subprocess.Popen(
-        [sys.executable, "-m", "game_smoke_tester.panel", "--port", str(port),
-         "--config", str(config), "--runs-dir", str(runs_dir), *extra_args],
+        [*command, "--port", str(port), "--config", str(config), "--runs-dir", str(runs_dir),
+         *extra_args],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+        env=env,
     )  # fmt: skip
     base = f"http://127.0.0.1:{port}"
     try:

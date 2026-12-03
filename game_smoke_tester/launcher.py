@@ -20,8 +20,14 @@ LaunchedGame.job until close(). If the tester is killed outright, Windows
 closes the handle and so ends the game (S1.5.3; decisions 2026-11-25,
 closing the game when the tester is killed).
 
+Once found, the game's window is brought to the front (bring_to_front), so it takes
+the controller's input even when the run was started from the panel in a browser.
+Windows only lets a program take the foreground in some cases; LaunchedGame.in_front
+says whether it worked.
+
 Windows calls go through ctypes (user32, kernel32), processes through psutil.
-Built for S1.2.2 and S1.2.3; the kill-on-close job for S1.5.3; leftovers() for S1.6.2.
+Built for S1.2.2 and S1.2.3; the kill-on-close job for S1.5.3; leftovers() for S1.6.2;
+bring_to_front() for S5.2.2.
 """
 
 import ctypes
@@ -63,6 +69,13 @@ user32.IsIconic.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.IsWindow.argtypes = [wintypes.HWND]
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.BringWindowToTop.argtypes = [wintypes.HWND]
+user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+SW_RESTORE, SW_SHOW = 9, 5
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
@@ -195,6 +208,7 @@ class LaunchedGame:
     hwnd: int
     started_at: float  # time.time() just before launch
     job: Job | None = None  # kept open for the session: the game ends if the tester dies
+    in_front: bool = True  # whether its window ended up in front once found (S5.2.2)
 
 
 @dataclass(frozen=True)
@@ -264,7 +278,43 @@ def launch(game: GameConfig, timeout_s: float = 120) -> LaunchedGame:
             f" At the timeout: {state}"
         )
     pid, hwnd = found
-    return LaunchedGame(name=game.name, pid=pid, hwnd=hwnd, started_at=started_at, job=job)
+    in_front = bring_to_front(hwnd)
+    return LaunchedGame(
+        name=game.name, pid=pid, hwnd=hwnd, started_at=started_at, job=job, in_front=in_front
+    )
+
+
+def bring_to_front(hwnd: int) -> bool:
+    """Put the window in front, so it gets the keyboard and the controller's input;
+    returns whether it really is in front afterwards.
+
+    Windows lets a program take the foreground only in some cases (it must
+    have had the last input, roughly), and the owner's last click was in the
+    browser. The usual way around it: attach this thread to the foreground
+    window's input thread, so Windows treats the request as coming from it,
+    then restore, raise and focus the window. A gone window (0) is never in
+    front.
+    """
+    if not hwnd or not user32.IsWindow(hwnd):
+        return False
+    foreground = user32.GetForegroundWindow()
+    if foreground == hwnd:
+        return True
+    this_thread = kernel32.GetCurrentThreadId()
+    their_thread = user32.GetWindowThreadProcessId(foreground, None) if foreground else 0
+    attached = bool(
+        their_thread
+        and their_thread != this_thread
+        and user32.AttachThreadInput(this_thread, their_thread, True)
+    )
+    try:
+        user32.ShowWindow(hwnd, SW_RESTORE if user32.IsIconic(hwnd) else SW_SHOW)
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(this_thread, their_thread, False)
+    return user32.GetForegroundWindow() == hwnd
 
 
 def start(game: GameConfig) -> Job:

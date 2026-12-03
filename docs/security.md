@@ -90,6 +90,13 @@ uvicorn, decision 2026-12-03). New row and mitigations:
 - F5.1 has no route that changes anything. F5.2's Start and Stop routes get
   the Host and Origin checks in `docs/design/F5.1.md`, so a web page can't
   start a run.
+- Built (S5.2.1): every request's Host must be the panel's own address
+  (`127.0.0.1:<port>` or `localhost:<port>`), so DNS rebinding gets a 403.
+  A `POST` with an Origin must come from the panel's page, so another web
+  site, or a sandboxed page (`null`), gets a 403 and nothing starts
+  (tested). Start also needs the cost cap confirmed and the API key set,
+  and only one run goes at a time. The key itself never reaches the panel's
+  answers: it only checks the key is set, and the run process reads it.
 
 ## Personal data
 
