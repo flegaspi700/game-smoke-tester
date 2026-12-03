@@ -943,10 +943,10 @@ an interview in a few minutes.
 **Story:** As the owner, I want the game brought to the front when it
 launches, so that it takes the controller's input although I clicked Start
 in the browser.
-**Status:** Ready
+**Status:** In progress
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
+- [x] AC1 [integration] Given another window in front, when the stand-in game is launched, then it ends up in front.
 - [ ] AC2 [manual] Given South of Midnight started from the panel, when it reaches its title screen, then it takes the agent's input without a click.
 
 **Notes:** Windows limits which programs can bring a window to the front;

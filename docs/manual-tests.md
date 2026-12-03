@@ -719,3 +719,27 @@ The automated tests drive the routes, not the drawn page.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+
+### S5.2.2 AC2 — South of Midnight from the panel
+
+**What to check:** started from the panel, with the browser in front,
+South of Midnight comes to the front by itself and takes the agent's input
+from its title screen, with no click. This also answers the open question
+from the Phase 2 exit run, whether it needs a click. Costs about $0.10 (a
+demo run of one game).
+
+**Steps:**
+1. Start the panel and open http://127.0.0.1:8765, with the browser
+   maximised in front of everything.
+2. Tick South of Midnight, pick Demo, Start…, then Start run. Don't touch
+   the mouse or keyboard after that.
+3. Check that the game's window comes to the front when it opens.
+4. Check that the agent gets past the title screen and menus with no
+   click. The run log has no "isn't in front" note
+   (`runs/<folder>/1-south-of-midnight/run_log.jsonl`).
+5. When it ends: "Finished" and the report link on the page.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

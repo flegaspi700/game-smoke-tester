@@ -19,7 +19,8 @@ the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5;
 the freeze and black-screen watch (PictureWatch) for S2.3.1 and S2.3.2;
-the control panel's options (--game, --play-min, --stop-file, --runs-dir) for S5.2.1.
+the control panel's options (--game, --play-min, --stop-file, --runs-dir) for S5.2.1;
+a note when the game couldn't be brought to the front for S5.2.2.
 """
 
 import _thread
@@ -59,6 +60,9 @@ EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
 VIDEO_FILE = "video.mp4"
 SKIPPED_CAP = "skipped: cost cap"
+NOT_IN_FRONT = (
+    "The game isn't in front: click its window, or the controller's input may go elsewhere"
+)
 STOP_CHECK_EVERY_S = 0.5  # the panel's Stop takes effect within this (guessed: feels instant)
 
 log = logging.getLogger("game_smoke_tester")
@@ -270,6 +274,9 @@ def run_game(
                 outcome=outcome, calls=budget.game_calls, spent_usd=budget.game_spent_usd
             )
             return outcome, None
+        if not launched.in_front:  # the panel's Start was the last click (S5.2.2)
+            log.warning("%s isn't in front: click its window", game.name)
+            run_log.note(NOT_IN_FRONT)
         video: dict = {}
         frame_times: FrameTimeRecorder | None = None
         try:
