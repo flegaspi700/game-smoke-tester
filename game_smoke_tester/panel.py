@@ -8,7 +8,13 @@ the run folders themselves are served under /runs, so the reports open with thei
 videos and screenshots. Design: docs/design/F5.1.md; decision 2026-12-03 (FastAPI and
 uvicorn, polling, a separate run process).
 
-Built for S5.1.1 (the server) and S5.1.2 (games and past runs).
+Starting, following and stopping a run is panel_run.py's job. Every request must be
+addressed to the panel itself (its Host), and a POST from a page must come from the
+panel's own page (its Origin): another web site open in the browser can't start a
+paid run, or read the runs by DNS rebinding.
+
+Built for S5.1.1 (the server), S5.1.2 (games and past runs) and S5.2.1 (start and stop
+a run).
 """
 
 import argparse
@@ -19,16 +25,18 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from game_smoke_tester import panel_data
+from game_smoke_tester.panel_run import RunManager, RunRefused
 
 HOST = "127.0.0.1"  # this PC only (S5.1.1 AC1): never 0.0.0.0
 DEFAULT_PORT = 8765  # unused by anything else here; --port changes it
 DEFAULT_CONFIG = Path("games.toml")
 RUNS_DIR = Path("runs")  # the same folder the run command writes to (run.RUNS_DIR)
 PAGE_FILE = Path(__file__).parent / "panel_page" / "index.html"
+RUN_COMMAND = [sys.executable, "-m", "game_smoke_tester"]  # the run command (run.py)
 
 # The browser may load only from the panel itself (S5.1.1 AC3). Inline script and
 # style are allowed because the page and the reports keep theirs inline.
@@ -41,13 +49,29 @@ CONTENT_SECURITY_POLICY = (
 log = logging.getLogger("game_smoke_tester.panel")
 
 
-def create_app(config_path: Path, runs_dir: Path = RUNS_DIR) -> FastAPI:
-    """The panel's app: the page, the JSON routes and the run folders' files."""
+def create_app(
+    config_path: Path,
+    runs_dir: Path = RUNS_DIR,
+    run_command: list[str] | None = None,
+    port: int = DEFAULT_PORT,
+) -> FastAPI:
+    """The panel's app: the page, the JSON routes and the run folders' files.
+
+    run_command starts a run (tests pass a fake-model one); port is the panel's
+    own, for checking that requests are addressed to it.
+    """
+    runs = RunManager(config_path, runs_dir, run_command or RUN_COMMAND)
+    own_hosts = {f"{HOST}:{port}", f"localhost:{port}"}
+    own_origins = {f"http://{host}" for host in own_hosts}
     # No /docs or /redoc: FastAPI's API pages load their scripts from the internet.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
-    async def security_headers(request: Request, call_next):
+    async def guard_and_secure(request: Request, call_next):
+        refused = foreign_request(request, own_hosts, own_origins)
+        if refused:
+            log.warning("Refused %s %s: %s", request.method, request.url.path, refused)
+            return JSONResponse({"error": refused}, status_code=403)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -62,12 +86,50 @@ def create_app(config_path: Path, runs_dir: Path = RUNS_DIR) -> FastAPI:
         return panel_data.games_answer(config_path, runs_dir)
 
     @app.get("/api/runs")
-    def runs() -> dict:
+    def past_runs() -> dict:
         return {"runs": panel_data.list_runs(runs_dir)}
+
+    @app.post("/api/run")
+    async def start_run(request: Request):
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Send the games to run as JSON"}, status_code=400)
+        try:
+            return runs.start(
+                body.get("games"),
+                demo=body.get("demo") is True,
+                confirmed=body.get("confirmed") is True,
+            )
+        except RunRefused as refused:
+            return JSONResponse({"error": str(refused)}, status_code=refused.status)
+
+    @app.post("/api/run/stop")
+    def stop_run() -> dict:
+        return {"stopping": runs.stop()}
+
+    @app.get("/api/run/live")
+    def run_state() -> dict:
+        return runs.state()
 
     # Starlette's StaticFiles refuses paths that lead outside runs_dir.
     app.mount("/runs", StaticFiles(directory=runs_dir, check_dir=False), name="runs")
     return app
+
+
+def foreign_request(request: Request, own_hosts: set[str], own_origins: set[str]) -> str | None:
+    """Why a request isn't the panel's own, or None if it is: its Host must be the
+    panel's address (DNS rebinding sends another name), and a POST's Origin, when the
+    browser sends one, the panel's own page (another web site sends its own, a
+    sandboxed page "null")."""
+    if request.headers.get("host") not in own_hosts:
+        return "addressed to another host"
+    origin = request.headers.get("origin")
+    if request.method == "POST" and origin is not None and origin not in own_origins:
+        return f"sent from another page ({origin})"
+    return None
 
 
 def bind(port: int) -> socket.socket | None:
@@ -86,8 +148,11 @@ def bind(port: int) -> socket.socket | None:
     return sock
 
 
-def main(argv: list[str]) -> int:
-    """Start the panel and serve until Ctrl+C; returns the exit code (1: couldn't start)."""
+def main(argv: list[str], run_command: list[str] | None = None) -> int:
+    """Start the panel and serve until Ctrl+C; returns the exit code (1: couldn't start).
+
+    run_command is for the tests (tests/fake_panel.py): a fake-model run command.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m game_smoke_tester.panel",
         description="A page on this PC to see the games and past runs.",
@@ -107,7 +172,7 @@ def main(argv: list[str]) -> int:
             args.port + 1,
         )
         return 1
-    app = create_app(args.config, args.runs_dir)
+    app = create_app(args.config, args.runs_dir, run_command, args.port)
     log.info("Panel: http://%s:%d (open it in your browser; Ctrl+C stops it)", HOST, args.port)
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     server.run(sockets=[sock])

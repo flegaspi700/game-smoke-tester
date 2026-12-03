@@ -691,3 +691,31 @@ page), and meets the panel's accessibility checklist
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+
+## F5.2 — Start a run
+
+### Start and Stop from the page
+
+**What to check:** the Run section works in a browser, by mouse and by
+keyboard: the dialog shows the games, the length and the cost cap before
+anything starts; Stop ends the run; the report link appears when it ends.
+The automated tests drive the routes, not the drawn page.
+
+**Steps:**
+1. Start the panel and open http://127.0.0.1:8765.
+2. Press Start… with no game ticked: it says to pick one, and nothing
+   starts.
+3. Tick one game, pick Demo, press Start…: the dialog names the game, "a
+   demo run" and the cap from `games.toml`. Cancel: nothing starts.
+4. Start it: "Running (folder)…" shows, Start is greyed out and Stop
+   works. The game plays.
+5. Press Stop: "Stopping…", then "Finished (folder)." with an Open report
+   link, and the game closes. The lists below refresh.
+6. With the keyboard only: Tab to the boxes, Space ticks them, the arrow
+   keys pick the length, Enter on Start… opens the dialog, Tab moves
+   between its buttons, Esc closes it.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

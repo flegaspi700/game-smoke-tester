@@ -9,20 +9,27 @@ result line, with that game's own model calls and spend; a game's crash or
 failed launch is its result, and the run moves on.
 Exit codes: 0 the run finished, 1 it couldn't start or a game hit a tester
 error, 130 Ctrl+C (which ends the run: no more games start).
+The control panel (panel_run.py) starts this same command with options to run
+only some games (--game), play a set time (--play-min, its demo run) and stop
+when a file appears (--stop-file), which ends the run exactly as Ctrl+C does.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
 Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3;
 the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5;
-the freeze and black-screen watch (PictureWatch) for S2.3.1 and S2.3.2.
+the freeze and black-screen watch (PictureWatch) for S2.3.1 and S2.3.2;
+the control panel's options (--game, --play-min, --stop-file, --runs-dir) for S5.2.1.
 """
 
+import _thread
 import argparse
+import dataclasses
 import logging
 import os
 import platform
 import re
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -52,6 +59,7 @@ EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
 VIDEO_FILE = "video.mp4"
 SKIPPED_CAP = "skipped: cost cap"
+STOP_CHECK_EVERY_S = 0.5  # the panel's Stop takes effect within this (guessed: feels instant)
 
 log = logging.getLogger("game_smoke_tester")
 
@@ -80,12 +88,26 @@ def main(
         description="Smoke-test the PC Game Pass games listed in a config.",
     )
     parser.add_argument("config", type=Path, help="the games config, e.g. games.toml")
+    parser.add_argument(
+        "--game", action="append", default=[], metavar="NAME",
+        help="run only this game (repeat for more); default: every game",
+    )  # fmt: skip
+    parser.add_argument(
+        "--play-min", type=positive_minutes, metavar="N",
+        help="play each game N minutes, whatever the config says",
+    )  # fmt: skip
+    parser.add_argument(
+        "--stop-file", type=Path, metavar="PATH",
+        help="stop the run, as Ctrl+C does, when this file appears (the panel's Stop)",
+    )  # fmt: skip
+    parser.add_argument("--runs-dir", type=Path, help="where run folders go; default runs")
     args = parser.parse_args(argv)
+    runs_dir = args.runs_dir or runs_dir
 
     console = attach_handler(logging.StreamHandler(), logging.INFO, "%(asctime)s %(message)s")
     try:
         try:
-            config = load_config(args.config)
+            config = select_games(load_config(args.config), args.game, args.play_min)
         except ConfigError as error:
             log.error("Bad config: %s", error)
             return EXIT_FAILED
@@ -105,12 +127,73 @@ def main(
             "%(asctime)s %(levelname)s %(name)s: %(message)s",
         )
         try:
-            return run(config, run_folder, make_decider)
+            with StopFileWatch(args.stop_file):
+                return run(config, run_folder, make_decider)
         finally:
             write_report(run_folder)
             detach_handler(file_log)
     finally:
         detach_handler(console)
+
+
+def positive_minutes(text: str) -> float:
+    """--play-min's value: a number of minutes above 0."""
+    minutes = float(text)
+    if not minutes > 0:
+        raise argparse.ArgumentTypeError(f"must be above 0, not {text}")
+    return minutes
+
+
+def select_games(config: RunConfig, names: list[str], play_min: float | None) -> RunConfig:
+    """The config with only the named games (all if none), in the config's order, each
+    playing play_min minutes if given. A name not in the config is a ConfigError."""
+    games = config.games
+    if names:
+        known = [game.name for game in games]
+        for name in names:
+            if name not in known:
+                raise ConfigError(
+                    f"no game named '{name}' in the config (it has: {', '.join(known)})"
+                )
+        games = [game for game in games if game.name in names]
+    if play_min is not None:
+        games = [dataclasses.replace(game, play_time_min=play_min) for game in games]
+    return dataclasses.replace(config, games=games)
+
+
+class StopFileWatch:
+    """While the with block runs, checks for the stop file every STOP_CHECK_EVERY_S, and
+    when it appears raises KeyboardInterrupt in the main thread: the run then ends
+    exactly as on Ctrl+C (S1.5.2): the game closed, the pad unplugged, the result
+    written, no more games started. Does nothing when path is None."""
+
+    def __init__(self, path: Path | None):
+        self.path = path
+        self._done = threading.Event()
+        self._lock = threading.Lock()  # no interrupt once the with block is ending
+        self._thread: threading.Thread | None = None
+
+    def __enter__(self) -> StopFileWatch:
+        if self.path is not None:
+            self._thread = threading.Thread(target=self._watch, name="stop-file", daemon=True)
+            self._thread.start()
+        return self
+
+    def _watch(self) -> None:
+        while not self._done.wait(STOP_CHECK_EVERY_S):
+            if self.path.exists():
+                with self._lock:
+                    if not self._done.is_set():
+                        self._done.set()
+                        log.warning("Stop asked for (%s): stopping as on Ctrl+C", self.path)
+                        _thread.interrupt_main()
+                return
+
+    def __exit__(self, *exc) -> None:
+        with self._lock:
+            self._done.set()
+        if self._thread is not None:
+            self._thread.join()
 
 
 def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]) -> int:

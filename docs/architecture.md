@@ -231,8 +231,14 @@ only (port 8765 unless `--port`). The page reads `/api/games` (each game in
 folders, newest first, each with its report link). `/runs/...` serves the
 run folders, so reports open with their videos. `panel_data.py` reads the
 config and the run folders, with no web code. Verdicts come from
-`report.read_games()`, so the panel and the report agree. F5.2 adds
-starting and stopping runs, F5.3 the live feed.
+`report.read_games()`, so the panel and the report agree.
+Built (F5.2): `panel_run.py` starts the run command as its own process for
+the games picked on the page (`--game`, `--play-min 1` for a demo run,
+`--stop-file`, `--runs-dir`), keeps what it knows in `runs/.panel-run.json`,
+and stops a run by creating its stop file. The run command then ends as on
+Ctrl+C. `POST /api/run`, `POST /api/run/stop` and `GET /api/run/live`; every
+request's Host, and every `POST`'s Origin, must be the panel's own. F5.3
+adds the live feed.
 
 ## Interfaces
 

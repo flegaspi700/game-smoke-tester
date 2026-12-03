@@ -25,7 +25,6 @@ def tag():
     end_tagged(value)
 
 
-@pytest.mark.xfail(strict=True, reason="F5.2 is being built")
 def test_start_runs_the_game_and_the_report_link_appears_when_it_ends(tmp_path, tag, monkeypatch):
     """F5.2 Done when"""
     monkeypatch.setenv("GEMINI_API_KEY", KEY)

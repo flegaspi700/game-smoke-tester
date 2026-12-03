@@ -3,7 +3,8 @@
      inline; nothing loads from the internet (S5.1.1 AC3). It reads /api/games and
      /api/runs (panel_data.py) and puts every value in with textContent, never as HTML:
      names and reasons come from files. Colours as in report.html (NFR5's contrast).
-     Built for S5.1.1 (the page) and S5.1.2 (games and past runs). -->
+     Built for S5.1.1 (the page), S5.1.2 (games and past runs) and S5.2.1 (start and
+     stop a run: the cost cap is confirmed in a dialog first). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -38,6 +39,22 @@ a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .error { border: 2px solid var(--fail); border-radius: 6px; padding: .75rem 1rem; }
 .games-in-run { margin: 0; padding: 0; list-style: none; }
 .table-scroll { overflow-x: auto; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem; padding: .5rem 1rem 1rem; }
+legend { font-weight: 600; padding: 0 .25rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.choices label { display: inline-flex; gap: .4rem; align-items: center; min-height: 24px; }
+input[type=checkbox], input[type=radio] { width: 1.1rem; height: 1.1rem; }
+button { font: inherit; padding: .45rem 1rem; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer; min-height: 2.25rem; }
+button.primary { background: var(--link); border-color: var(--link); color: #ffffff; }
+@media (prefers-color-scheme: dark) { button.primary { color: #0d1117; } }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+#run-status { margin: 1rem 0 0; min-height: 1.5rem; }
+dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+  max-width: 32rem; padding: 1.25rem 1.5rem; }
+dialog::backdrop { background: rgb(0 0 0 / 50%); }
 </style>
 </head>
 <body>
@@ -45,6 +62,36 @@ a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 <h1>Game Smoke Tester</h1>
 <p class="intro">Your games and past runs. Open a report to see the video and why the agent
 pressed what it pressed.</p>
+
+<section aria-labelledby="run-heading">
+<h2 id="run-heading">Run</h2>
+<form id="run-form">
+<fieldset>
+<legend>Games to test</legend>
+<div class="choices" id="game-choices"><span class="muted">Loading…</span></div>
+</fieldset>
+<fieldset>
+<legend>Length</legend>
+<div class="choices">
+<label><input type="radio" name="length" value="normal" checked> Normal (each game's play time)</label>
+<label><input type="radio" name="length" value="demo"> Demo (1 minute of play a game)</label>
+</div>
+</fieldset>
+<div class="actions">
+<button type="submit" class="primary" id="start-button">Start…</button>
+<button type="button" id="stop-button" disabled>Stop</button>
+</div>
+</form>
+<p id="run-status" role="status" aria-live="polite"></p>
+<dialog id="confirm-dialog" aria-labelledby="confirm-heading">
+<h3 id="confirm-heading">Start this run?</h3>
+<p id="confirm-text"></p>
+<div class="actions">
+<button type="button" class="primary" id="confirm-start">Start run</button>
+<button type="button" id="confirm-cancel">Cancel</button>
+</div>
+</dialog>
+</section>
 
 <section aria-labelledby="games-heading">
 <h2 id="games-heading">Games</h2>
@@ -75,6 +122,10 @@ pressed what it pressed.</p>
 <script>
 "use strict";
 const ICONS = { Pass: "✔", Warning: "⚠", Fail: "✖", Inconclusive: "?" };
+const POLL_EVERY_MS = 1000;  // the live feed must show a step within 2 s (F5.3)
+let costCapUsd = null;
+let polling = null;
+let lastState = null;
 
 function cell(row, text, className) {
   const td = document.createElement("td");
@@ -111,9 +162,29 @@ function emptyRow(body, columns, text) {
   td.colSpan = columns;
 }
 
+function showChoices(games) {
+  const box = document.getElementById("game-choices");
+  box.replaceChildren();
+  if (!games.length) {
+    box.append("No games to pick: see the Games list below.");
+    return;
+  }
+  for (const game of games) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = "game";
+    input.value = game.name;
+    label.append(input, game.name);
+    box.appendChild(label);
+  }
+}
+
 async function loadGames() {
   const body = document.getElementById("games-body");
   const answer = await (await fetch("/api/games")).json();
+  costCapUsd = answer.cost_cap_usd ?? null;
+  showChoices(answer.games);
   body.replaceChildren();
   if (answer.error) {
     const box = document.getElementById("games-error");
@@ -176,8 +247,106 @@ function showFailure(bodyId, columns) {
   emptyRow(body, columns, "Couldn't load this: is the panel still running?");
 }
 
+function pickedGames() {
+  return [...document.querySelectorAll("input[name=game]:checked")].map((box) => box.value);
+}
+
+function isDemo() {
+  return document.querySelector("input[name=length]:checked").value === "demo";
+}
+
+function say(text, link) {
+  const status = document.getElementById("run-status");
+  status.replaceChildren(text);
+  if (link) {
+    status.append(" ");
+    reportLinkInto(status, link);
+  }
+}
+
+function reportLinkInto(parent, href) {
+  if (typeof href !== "string" || !href.startsWith("/runs/")) return;
+  const a = document.createElement("a");
+  a.href = href;
+  a.textContent = "Open report";
+  parent.appendChild(a);
+}
+
+function askToStart(event) {
+  event.preventDefault();
+  const games = pickedGames();
+  if (!games.length) {
+    say("Pick at least one game to test.");
+    return;
+  }
+  const cap = costCapUsd === null ? "its cost cap" : "$" + Number(costCapUsd).toFixed(2);
+  const length = isDemo() ? "a demo run (1 minute of play a game)" : "a normal run";
+  document.getElementById("confirm-text").textContent =
+    `${games.join(", ")}: ${length}. It may spend up to ${cap} on model calls. ` +
+    "Leave the PC alone while it plays: the controller input goes to the game in front.";
+  document.getElementById("confirm-dialog").showModal();
+}
+
+async function startRun() {
+  document.getElementById("confirm-dialog").close();
+  say("Starting…");
+  document.getElementById("start-button").disabled = true;
+  const response = await fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ games: pickedGames(), demo: isDemo(), confirmed: true }),
+  });
+  const answer = await response.json();
+  if (!response.ok) {
+    say("Couldn't start: " + answer.error);
+    document.getElementById("start-button").disabled = false;
+    return;
+  }
+  followRun();
+}
+
+async function stopRun() {
+  document.getElementById("stop-button").disabled = true;
+  say("Stopping: the game is being closed…");
+  await fetch("/api/run/stop", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: "{}" });
+}
+
+async function checkRun() {
+  const run = await (await fetch("/api/run/live")).json();
+  const running = run.state === "running";
+  document.getElementById("start-button").disabled = running;
+  document.getElementById("stop-button").disabled = !running;
+  if (running) {
+    if (lastState !== "running") say(`Running (${run.folder})…`);
+  } else if (run.state === "finished" && lastState === "running") {
+    say(`Finished (${run.folder}).`, run.report);
+    loadGames().catch(() => showFailure("games-body", 5));
+    loadRuns().catch(() => showFailure("runs-body", 4));
+  }
+  lastState = run.state;
+  if (!running && polling) {
+    clearInterval(polling);
+    polling = null;
+  }
+}
+
+function followRun() {
+  lastState = null;
+  checkRun();
+  if (!polling) polling = setInterval(() => checkRun().catch(() => {}), POLL_EVERY_MS);
+}
+
+document.getElementById("run-form").addEventListener("submit", askToStart);
+document.getElementById("confirm-start").addEventListener("click", () =>
+  startRun().catch(() => say("Couldn't reach the panel: is it still running?")));
+document.getElementById("confirm-cancel").addEventListener("click", () =>
+  document.getElementById("confirm-dialog").close());
+document.getElementById("stop-button").addEventListener("click", () => stopRun().catch(() => {}));
+
 loadGames().catch(() => showFailure("games-body", 5));
 loadRuns().catch(() => showFailure("runs-body", 4));
+followRun();  // a run started earlier (or from before a restart) shows as going
 </script>
 </body>
 </html>
