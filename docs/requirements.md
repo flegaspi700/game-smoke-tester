@@ -900,23 +900,23 @@ server, pages and data F5.2 and F5.3 share
 
 **Story:** As the owner, I want `python -m game_smoke_tester.panel` to
 start a page on this PC, so that I can use the tester from a browser.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given the panel started, when it listens, then it's on `127.0.0.1` only, never on other network interfaces.
-- [ ] AC2 [integration] Given its port already in use, when the panel starts, then it says so and how to pick another port.
-- [ ] AC3 [integration] Given the page, when it loads, then nothing comes from the internet.
+- [x] AC1 [integration] Given the panel started, when it listens, then it's on `127.0.0.1` only, never on other network interfaces.
+- [x] AC2 [integration] Given its port already in use, when the panel starts, then it says so and how to pick another port.
+- [x] AC3 [integration] Given the page, when it loads, then nothing comes from the internet.
 
 #### S5.1.2 — Games and past runs
 
 **Story:** As the owner, I want the page to list my games and past runs,
 so that I can see where each game stands.
-**Status:** Ready
+**Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
-- [ ] AC2 [unit] Given no `games.toml`, when the page loads, then it says to copy `games.example.toml`.
-- [ ] AC3 [integration] Given 50 past runs, when the page loads, then they're listed in under 1 s.
+- [x] AC1 [integration] Given `games.toml` and run folders in `runs/`, when the page loads, then each game shows its last verdict, date and cost, and each past run links its report.
+- [x] AC2 [unit] Given no `games.toml`, when the page loads, then it says to copy `games.example.toml`.
+- [x] AC3 [integration] Given 50 past runs, when the page loads, then they're listed in under 1 s.
 
 ### F5.2 — Start a run (Phase 4)
 

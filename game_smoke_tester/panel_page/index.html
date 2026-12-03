@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- The control panel's page (panel.py serves it at /). Plain HTML, CSS and JS, all
+     inline; nothing loads from the internet (S5.1.1 AC3). It reads /api/games and
+     /api/runs (panel_data.py) and puts every value in with textContent, never as HTML:
+     names and reasons come from files. Colours as in report.html (NFR5's contrast).
+     Built for S5.1.1 (the page) and S5.1.2 (games and past runs). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Smoke Tester</title>
+<style>
+:root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #59636e;
+  --panel: #f6f8fa; --line: #d1d9e0; --focus: #0969da; --link: #0969da; --pass: #1a7f37;
+  --warning: #9a6700; --fail: #cf222e; --inconclusive: #59636e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --panel: #151b23; --line: #3d444d;
+    --focus: #4493f8; --link: #4493f8; --pass: #3fb950; --warning: #d29922; --fail: #f85149;
+    --inconclusive: #9198a1; }
+}
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+.intro { margin: 0 0 1.5rem; color: var(--muted); }
+h2 { margin: 2rem 0 .5rem; font-size: 1.25rem; }
+table { border-collapse: collapse; width: 100%; }
+caption { text-align: left; color: var(--muted); padding-bottom: .5rem; }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line);
+  vertical-align: top; }
+thead th { background: var(--panel); }
+a { color: var(--link); }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.verdict-pass { color: var(--pass); } .verdict-warning { color: var(--warning); }
+.verdict-fail { color: var(--fail); } .verdict-inconclusive { color: var(--inconclusive); }
+.verdict { font-weight: 600; }
+.muted { color: var(--muted); }
+.error { border: 2px solid var(--fail); border-radius: 6px; padding: .75rem 1rem; }
+.games-in-run { margin: 0; padding: 0; list-style: none; }
+.table-scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Game Smoke Tester</h1>
+<p class="intro">Your games and past runs. Open a report to see the video and why the agent
+pressed what it pressed.</p>
+
+<section aria-labelledby="games-heading">
+<h2 id="games-heading">Games</h2>
+<div id="games-error" class="error" role="alert" hidden></div>
+<div class="table-scroll">
+<table id="games-table">
+<caption>Each game in games.toml, with its last result</caption>
+<thead><tr><th scope="col">Game</th><th scope="col">Last verdict</th><th scope="col">Date</th>
+<th scope="col">Cost</th><th scope="col">Report</th></tr></thead>
+<tbody id="games-body"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="runs-heading">
+<h2 id="runs-heading">Past runs</h2>
+<div class="table-scroll">
+<table id="runs-table">
+<caption>Newest first</caption>
+<thead><tr><th scope="col">Started</th><th scope="col">Games</th><th scope="col">Cost</th>
+<th scope="col">Report</th></tr></thead>
+<tbody id="runs-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+</table>
+</div>
+</section>
+</main>
+
+<script>
+"use strict";
+const ICONS = { Pass: "✔", Warning: "⚠", Fail: "✖", Inconclusive: "?" };
+
+function cell(row, text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  row.appendChild(td);
+  return td;
+}
+
+function verdictText(level) {
+  return (ICONS[level] || "") + " " + level;
+}
+
+function reportLink(td, href, label) {
+  // Only the panel's own /runs/ addresses become links.
+  if (typeof href !== "string" || !href.startsWith("/runs/")) {
+    td.textContent = "not built";
+    td.className = "muted";
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = href;
+  a.textContent = label;
+  td.appendChild(a);
+}
+
+function money(usd) {
+  return "$" + Number(usd).toFixed(3);
+}
+
+function emptyRow(body, columns, text) {
+  const row = body.insertRow();
+  const td = cell(row, text, "muted");
+  td.colSpan = columns;
+}
+
+async function loadGames() {
+  const body = document.getElementById("games-body");
+  const answer = await (await fetch("/api/games")).json();
+  body.replaceChildren();
+  if (answer.error) {
+    const box = document.getElementById("games-error");
+    box.textContent = answer.error;
+    box.hidden = false;
+  }
+  if (!answer.games.length) {
+    emptyRow(body, 5, "No games to show.");
+    return;
+  }
+  for (const game of answer.games) {
+    const row = body.insertRow();
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = game.name;
+    row.appendChild(th);
+    if (!game.last) {
+      cell(row, "Not run yet", "muted").colSpan = 4;
+      continue;
+    }
+    const verdict = cell(row, verdictText(game.last.verdict),
+      "verdict verdict-" + game.last.verdict.toLowerCase());
+    verdict.title = game.last.reason;
+    cell(row, game.last.date);
+    cell(row, money(game.last.cost_usd));
+    reportLink(cell(row, ""), game.last.report, "Open report");
+  }
+}
+
+async function loadRuns() {
+  const body = document.getElementById("runs-body");
+  const answer = await (await fetch("/api/runs")).json();
+  body.replaceChildren();
+  if (!answer.runs.length) {
+    emptyRow(body, 4, "No runs yet.");
+    return;
+  }
+  for (const run of answer.runs) {
+    const row = body.insertRow();
+    cell(row, run.started);
+    const list = document.createElement("ul");
+    list.className = "games-in-run";
+    for (const game of run.games) {
+      const item = document.createElement("li");
+      const verdict = document.createElement("span");
+      verdict.className = "verdict verdict-" + game.verdict.toLowerCase();
+      verdict.textContent = verdictText(game.verdict);
+      item.append(game.name + ": ", verdict);
+      list.appendChild(item);
+    }
+    cell(row, "").appendChild(list);
+    cell(row, money(run.cost_usd));
+    reportLink(cell(row, ""), run.report, "Open report");
+  }
+}
+
+function showFailure(bodyId, columns) {
+  const body = document.getElementById(bodyId);
+  body.replaceChildren();
+  emptyRow(body, columns, "Couldn't load this: is the panel still running?");
+}
+
+loadGames().catch(() => showFailure("games-body", 5));
+loadRuns().catch(() => showFailure("runs-body", 4));
+</script>
+</body>
+</html>

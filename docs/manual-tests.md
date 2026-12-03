@@ -665,3 +665,29 @@ its location is noted here.
 | Date | Commit | Result | Notes |
 |---|---|---|---|
 | 2026-12-03 | 0da63ec | Not run | The script is written (`docs/demo-script.md`). Not rehearsed or recorded: the owner set F4.1 to Done without them; they happen with the panel's demo in Phase 4. |
+
+---
+
+## F5.1 — Panel and game list
+
+### The page in a browser
+
+**What to check:** the panel's page shows the games and past runs as the
+routes give them (the automated tests read the routes, not the drawn
+page), and meets the panel's accessibility checklist
+(`docs/accessibility.md`): keyboard only, visible focus, zoom 200%.
+
+**Steps:**
+1. Run `uv run --env-file .env python -m game_smoke_tester.panel` and open
+   http://127.0.0.1:8765.
+2. Check each game's last verdict, date and cost against the newest run in
+   `runs/` that has it, and that "Open report" opens that game's section.
+3. Check the past runs, newest first, and that each report opens with its
+   video playing.
+4. With the keyboard only: Tab through every link, with the focus always
+   visible. Zoom to 200%: nothing is cut off.
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

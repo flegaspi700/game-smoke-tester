@@ -5,10 +5,12 @@ description = "AI agent that smoke-tests PC Game Pass games: launch, play briefl
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi==0.165.0",
     "google-genai>=3.6.1",
     "imageio-ffmpeg>=0.8.1",
     "pillow>=13.0.0",
     "psutil>=7.2.2",
+    "uvicorn==0.55.0",
     "vgamepad==0.2.0",
     "windows-capture>=2.0.1",
 ]

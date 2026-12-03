@@ -147,6 +147,15 @@ Each run gets a folder in `runs/`, with a video and log for each game and
 `report.html`. Ctrl+C stops it cleanly. `games.example.toml` explains how
 to add a game.
 
+**Or use the control panel,** a page on this PC listing your games and past
+runs:
+
+```powershell
+uv run --env-file .env python -m game_smoke_tester.panel
+```
+
+Then open http://127.0.0.1:8765. Ctrl+C stops it.
+
 ## How it was built: standards, rules and guardrails
 
 Built solo with Claude Code writing the code. Much of the work went
