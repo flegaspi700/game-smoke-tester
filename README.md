@@ -213,7 +213,8 @@ at the end of each phase:
 - [`docs/decisions.md`](docs/decisions.md): design decisions and why
 - [`docs/architecture.md`](docs/architecture.md): the components and how
   they fit together
-- [`docs/demo-script.md`](docs/demo-script.md): the 5-minute demo
+- [`docs/demo-script.md`](docs/demo-script.md): the 5-minute demo, live
+  from the control panel or from saved runs
 - [`docs/session-log.md`](docs/session-log.md): notes from each working
   session
 - [`portfolio.json`](portfolio.json): current status, for the portfolio
