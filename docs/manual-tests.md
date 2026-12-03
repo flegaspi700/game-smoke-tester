@@ -743,3 +743,4 @@ demo run of one game).
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-03 | 4fac18f | Pass | `runs/20261203-123956/`, a demo run started from the panel with the browser in front. Owner: the game came to the front by itself. Run log: no "isn't in front" note. The agent went through the menus with no click: B at 0:08 ("B to skip" on the splash), past the content warning, A on Continue at 0:27, gameplay at 0:46, then 63 s of play (the demo's 1 minute). 27 calls, $0.213 (the estimate was $0.10: a demo still spends about 45 s in menus). South of Midnight ignored the close request and was ended after 15 s, as before. This answers the Phase 2 question: started this way, it needs no click. |
