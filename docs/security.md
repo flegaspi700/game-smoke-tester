@@ -97,6 +97,11 @@ uvicorn, decision 2026-12-03). New row and mitigations:
   (tested). Start also needs the cost cap confirmed and the API key set,
   and only one run goes at a time. The key itself never reaches the panel's
   answers: it only checks the key is set, and the run process reads it.
+- Built (S5.3.2): the run log keeps each step's model reply (at most 4,000
+  characters), with the key replaced as in every line. The live feed
+  replaces it again in everything it gives, in case an older log has it,
+  and the page puts run log text in with `textContent` only, so markup in
+  a reply shows as text (tested).
 
 ## Personal data
 

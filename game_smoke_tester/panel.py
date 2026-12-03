@@ -13,8 +13,8 @@ addressed to the panel itself (its Host), and a POST from a page must come from 
 panel's own page (its Origin): another web site open in the browser can't start a
 paid run, or read the runs by DNS rebinding.
 
-Built for S5.1.1 (the server), S5.1.2 (games and past runs) and S5.2.1 (start and stop
-a run).
+Built for S5.1.1 (the server), S5.1.2 (games and past runs), S5.2.1 (start and stop
+a run) and S5.3.1 (the live feed).
 """
 
 import argparse
@@ -111,8 +111,15 @@ def create_app(
         return {"stopping": runs.stop()}
 
     @app.get("/api/run/live")
-    def run_state() -> dict:
-        return runs.state()
+    def run_state(after: int = 0) -> dict:
+        """The run's state and, while it has a folder, its live feed from line after on."""
+        state = runs.state()
+        if state["folder"] is None:
+            return {**state, **panel_data.live_feed(runs_dir / "no run yet", 0)}
+        feed = panel_data.live_feed(runs_dir / state["folder"], max(0, after))
+        if state["state"] != "running":
+            feed["calling_for_s"] = None  # a run killed mid-call isn't asking anymore
+        return {**state, **feed}
 
     # Starlette's StaticFiles refuses paths that lead outside runs_dir.
     app.mount("/runs", StaticFiles(directory=runs_dir, check_dir=False), name="runs")

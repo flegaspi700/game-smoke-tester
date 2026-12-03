@@ -12,7 +12,8 @@ own thread, so writing a line is locked. Design: docs/design/F1.4.md.
 Built for S1.4.5 (was S3.1.2); fps lines for S2.2.2; the write lock for S2.1.1;
 a step's note for S1.4.6; note lines for S1.6.2; a step's target for S1.7.3; "stuck" for S1.7.4;
 the result line's end_time for S3.3.1; a step's "retried" for S1.9.1; a step's "then" and
-"dropped" for S1.10.3.
+"dropped" for S1.10.3; call lines and a step's "reply" for S5.3.2 (the live feed).
+Readers skip line types they don't know, so older and newer logs both read.
 """
 
 import json
@@ -74,6 +75,7 @@ class RunLog:
         retried: str | None = None,
         then: tuple[Action, ...] = (),
         dropped: str | None = None,
+        reply: str | None = None,
     ) -> None:
         """One agent step. at_s is seconds since the game's session started.
 
@@ -82,7 +84,8 @@ class RunLog:
         true only when its prompt had the stuck notice (S1.7.4); retried, the
         timeout that made the step ask the model again, only when there was one
         (S1.9.1); then, a move plan's further actions, and dropped, what was
-        left out of the plan, only when there are any (S1.10.3).
+        left out of the plan, only when there are any (S1.10.3); reply, the
+        model's reply as received, only when there was one (S5.3.2).
         """
         fields = {k: v for k, v in vars(action).items() if v is not None}
         extra = {"note": note} if note is not None else {}
@@ -96,6 +99,8 @@ class RunLog:
             extra["then"] = [{k: v for k, v in vars(a).items() if v is not None} for a in then]
         if dropped is not None:
             extra["dropped"] = dropped
+        if reply is not None:
+            extra["reply"] = reply
         self._write(
             {
                 "type": "step",
@@ -109,6 +114,11 @@ class RunLog:
                 **extra,
             }
         )
+
+    def call(self, at_s: float) -> None:
+        """A model call is starting for the step at at_s; its step line follows when it ends.
+        The live feed shows "asking the model" in between (S5.3.2)."""
+        self._write({"type": "call", "at_s": at_s})
 
     def issue(self, at_s: float, kind: str, detail: dict) -> None:
         """A problem found in the game (crash, hang, frame drop...)."""

@@ -744,3 +744,27 @@ demo run of one game).
 | Date | Commit | Result | Notes |
 |---|---|---|---|
 | 2026-12-03 | 4fac18f | Pass | `runs/20261203-123956/`, a demo run started from the panel with the browser in front. Owner: the game came to the front by itself. Run log: no "isn't in front" note. The agent went through the menus with no click: B at 0:08 ("B to skip" on the splash), past the content warning, A on Continue at 0:27, gameplay at 0:46, then 63 s of play (the demo's 1 minute). 27 calls, $0.213 (the estimate was $0.10: a demo still spends about 45 s in menus). South of Midnight ignored the close request and was ended after 15 s, as before. This answers the Phase 2 question: started this way, it needs no click. |
+
+## F5.3 — Live feed
+
+### The live feed in a browser
+
+**What to check:** the Live section in a browser during a run: the
+automated tests read `/api/run/live`, not the drawn page.
+
+**Steps:**
+1. Start the panel, open http://127.0.0.1:8765 and start a demo run of the
+   stand-in game or a real one.
+2. Steps appear at the top within a second or two, each with its
+   screenshot, time, screen type, action, cost and reason. Issues and notes
+   show in their own lines.
+3. While the model is being asked, "Asking the model… N s" counts up, then
+   the step appears with its reply under "Model's reply".
+4. Refresh the page mid-run: the feed catches up with the steps so far.
+5. Zoom to 200%: the steps stack, nothing is cut off. With a screen
+   reader, each screenshot reads as "Screenshot at <time>".
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|

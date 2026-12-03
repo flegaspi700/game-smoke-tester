@@ -838,3 +838,36 @@ def test_then_items_take_the_same_per_kind_shapes():
     from game_smoke_tester.vision import REPLY_SCHEMA
 
     assert REPLY_SCHEMA["properties"]["then"]["items"] == REPLY_SCHEMA["properties"]["action"]
+
+
+# --- S5.3.2: the model's reply, as received, for the live feed ---
+
+
+def test_the_decision_keeps_the_reply_text_as_received():
+    """S5.3.2 AC1: the page shows the reply."""
+    text = json.dumps(GOOD)
+    decision = Decider(call_model=FakeModel(reply(text))).decide(SCREENSHOT, "play", [])
+    assert decision.reply == text
+
+
+def test_an_unusable_reply_is_kept_so_the_page_shows_what_came_back():
+    """S5.3.2 AC2: an unusable reply is shown as such, with what the model said."""
+    decision = Decider(call_model=FakeModel(reply("<b>not json</b>"))).decide(
+        SCREENSHOT, "play", []
+    )
+    assert decision.problem.startswith("unusable reply")
+    assert decision.reply == "<b>not json</b>"
+
+
+def test_a_failed_call_has_no_reply():
+    """S5.3.2 AC2: a timeout gives no reply to show."""
+    error = TimeoutError("30 s")
+    decision = Decider(call_model=FakeModel(error, error)).decide(SCREENSHOT, "play", [])
+    assert decision.reply is None
+
+
+def test_a_very_long_reply_is_cut_to_4000_characters():
+    """S5.3.2 (worst case): a runaway reply doesn't bloat every step line."""
+    text = json.dumps({**GOOD, "reason": "r" * 9000})
+    decision = Decider(call_model=FakeModel(reply(text))).decide(SCREENSHOT, "play", [])
+    assert decision.reply == text[:4000]

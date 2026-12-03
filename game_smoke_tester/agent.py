@@ -207,6 +207,7 @@ def run_agent(
         frame.save(run_log.path.parent / screenshot_file, quality=SCREENSHOT_QUALITY)
         still_moves = still_moves_after(still_moves, previous_frame, previous_move, frame)
         stuck = still_moves[-STUCK_STEPS:] if len(still_moves) >= STUCK_STEPS else None
+        run_log.call(elapsed)  # the live feed shows the call until its step line (S5.3.2)
         try:
             decision = decider.decide(
                 frame,
@@ -247,6 +248,7 @@ def run_agent(
             retried=decision.retried,
             then=then,
             dropped=dropped,
+            reply=decision.reply,
         )
         if decision.problem is None:  # a failed or unusable call's "other" is no reading (B14)
             play_state.update(screen_type=decision.screen_type)

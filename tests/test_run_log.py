@@ -279,3 +279,57 @@ def test_a_step_with_a_plan_logs_its_then_actions_and_what_was_dropped(tmp_path)
     }  # fmt: skip
     assert planned["then"] == [{"kind": "press", "button": "x"}]
     assert planned["dropped"] == "then[1]: unknown button 'z'"
+
+
+# --- S5.3.2: the call line and the step's reply ---
+
+
+def test_a_call_line_says_when_a_model_call_started(tmp_path):
+    """S5.3.2 AC1: the page shows "asking the model" from this line until the step's."""
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+        log.call(at_s=64.2)
+    assert lines(path)[1] == {"type": "call", "at_s": 64.2}
+
+
+def test_a_steps_reply_is_written_only_when_there_is_one(tmp_path):
+    """S5.3.2 AC1: the reply as received; none after a failed call."""
+    path = tmp_path / "run_log.jsonl"
+    step = {
+        "at_s": 1.0,
+        "screen_type": "menu",
+        "action": Action(kind="press", button="a"),
+        "reason": "Title screen",
+        "cost_usd": 0.004,
+        "screenshot_file": "step_0001.jpg",
+        "problem": None,
+    }
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+        log.step(**step, reply='{"screen_type": "menu"}')
+        log.step(**step)
+    with_reply, without = lines(path)[1:]
+    assert with_reply["reply"] == '{"screen_type": "menu"}'
+    assert "reply" not in without
+
+
+def test_the_api_key_in_a_reply_is_redacted(tmp_path, monkeypatch):
+    """S5.3.2 AC3: the API key never appears, whatever the model sends back."""
+    monkeypatch.setenv("GEMINI_API_KEY", KEY)
+    path = tmp_path / "run_log.jsonl"
+    with RunLog(path) as log:
+        log.meta(game="Stand-in game", settings={}, versions={})
+        log.step(
+            at_s=1.0,
+            screen_type="menu",
+            action=Action(kind="press", button="a"),
+            reason="Title screen",
+            cost_usd=0.004,
+            screenshot_file="step_0001.jpg",
+            problem=None,
+            reply=f"<script>alert('{KEY}')</script>",
+        )
+    text = path.read_text(encoding="utf-8")
+    assert KEY not in text
+    assert lines(path)[1]["reply"] == "<script>alert('[redacted]')</script>"
