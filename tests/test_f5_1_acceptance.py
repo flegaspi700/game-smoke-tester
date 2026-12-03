@@ -5,10 +5,16 @@ Starts `python -m game_smoke_tester.panel` as a process, with a temporary
 games.toml and runs folder, and reads it with urllib. Built for F5.1.
 """
 
-import psutil
 import pytest
 
-from tests.panel_helpers import get, get_json, running_panel, write_games, write_run
+from tests.panel_helpers import (
+    get,
+    get_json,
+    listening_addresses,
+    running_panel,
+    write_games,
+    write_run,
+)
 
 
 @pytest.mark.xfail(strict=True, reason="F5.1 is being built")
@@ -26,11 +32,7 @@ def test_the_panel_lists_each_games_last_result_and_links_past_reports(tmp_path)
         games = get_json(base + "/api/games")["games"]
         past = get_json(base + "/api/runs")["runs"]
         report_status, _, report = get(base + past[0]["report"])
-        listening = [
-            c.laddr.ip
-            for c in psutil.Process(process.pid).net_connections(kind="inet")
-            if c.status == psutil.CONN_LISTEN
-        ]
+        listening = listening_addresses(process.pid)
 
     assert status == 200 and "Games" in page
     assert [game["name"] for game in games] == ["Game A", "Game B"]
@@ -40,4 +42,4 @@ def test_the_panel_lists_each_games_last_result_and_links_past_reports(tmp_path)
     assert games[1]["last"] is None
     assert [run["folder"] for run in past] == ["20261201-100000", "20261130-145601"]
     assert report_status == 200 and "Report 20261201-100000" in report
-    assert listening and set(listening) == {"127.0.0.1"}
+    assert listening == {"127.0.0.1"}

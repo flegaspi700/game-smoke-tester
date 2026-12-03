@@ -15,6 +15,8 @@ import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 
+import psutil
+
 READY_TIMEOUT_S = 15  # uvicorn starts in about 1 s here; generous for a busy PC
 
 
@@ -76,7 +78,20 @@ def get(url: str) -> tuple[int, dict, str]:
         with urllib.request.urlopen(url, timeout=5) as response:
             return response.status, dict(response.headers), response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        return error.code, dict(error.headers), error.read().decode("utf-8")
+        with error:  # an HTTPError holds the response open until closed
+            return error.code, dict(error.headers), error.read().decode("utf-8")
+
+
+def listening_addresses(pid: int) -> set[str]:
+    """The IP addresses the process and its children listen on. A venv's python.exe on
+    Windows is a launcher that runs the real interpreter as its child."""
+    parent = psutil.Process(pid)
+    addresses = set()
+    for process in [parent, *parent.children(recursive=True)]:
+        for connection in process.net_connections(kind="inet"):
+            if connection.status == psutil.CONN_LISTEN:
+                addresses.add(connection.laddr.ip)
+    return addresses
 
 
 def get_json(url: str) -> dict:
@@ -99,10 +114,23 @@ def running_panel(config: Path, runs_dir: Path, extra_args: tuple[str, ...] = ()
         wait_until_ready(base, process)
         yield base, process
     finally:
-        process.terminate()
-        process.wait(timeout=10)
-        if process.stdout:
-            process.stdout.close()
+        stop_tree(process)
+
+
+def stop_tree(process: subprocess.Popen) -> None:
+    """Stop the process and its children: stopping a venv's python.exe launcher alone
+    leaves the real interpreter, and the panel with it, running."""
+    try:
+        children = psutil.Process(process.pid).children(recursive=True)
+    except psutil.NoSuchProcess:
+        children = []
+    for child in children:
+        child.kill()
+    process.kill()
+    process.wait(timeout=10)
+    psutil.wait_procs(children, timeout=10)
+    if process.stdout:
+        process.stdout.close()
 
 
 def wait_until_ready(base: str, process: subprocess.Popen) -> None:
