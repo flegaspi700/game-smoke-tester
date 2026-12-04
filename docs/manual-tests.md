@@ -589,6 +589,54 @@ the report matches the video. About $0.80, 25 minutes hands off.
 
 ---
 
+## Phase 4 exit run
+
+**What to check:** Phase 4's exit criteria (Phases table in
+`docs/requirements.md`): from the panel, on one monitor and on two, a demo
+run of one game comes to the front and plays without a click; each step
+shows live (screenshot, action, reason, the model call and its reply); the
+report opens when it ends; the demo script is rehearsed with the panel.
+On the way it does the browser checks for F5.1, F5.2 and F5.3 and the
+rehearsal for S4.1.2 AC1, so record a result in each of those sections
+too. The recording (S4.1.2 AC2) isn't part of this run: see S4.1.2's
+step 3. Three demo runs of South of Midnight, about $0.50 in all.
+
+**Steps:**
+1. Start the panel: `uv run --env-file .env python -m game_smoke_tester.panel`,
+   then open http://127.0.0.1:8765. Close everything else and mute
+   notifications.
+2. **No run, free.** Do F5.1's steps 2-4 (the game list, past runs,
+   keyboard and zoom), then F5.2's steps 2, 3 and 6 (Start… with no game,
+   the dialog and Cancel, the keyboard; Esc closes the dialog, don't start
+   a run).
+3. **Run 1, Stop and the live feed (about $0.10).** Clicking is allowed:
+   this run is stopped anyway. Tick South of Midnight, pick Demo and start
+   it. Do F5.2's step 4, then F5.3's steps 2-5 (switch to the browser to
+   watch the feed, refresh it mid-run, zoom to 200%), then F5.2's step 5
+   (Stop).
+4. **Run 2, the rehearsal on one monitor (about $0.21).** Do "Before you
+   start" in `docs/demo-script.md` with the browser maximised. Start a
+   timer, press Start run and follow the script out loud. Don't touch the
+   mouse or keyboard until the game closes. Check: the game came to the
+   front with no click (the run log has no "isn't in front" note), it
+   reached gameplay and closed itself, "Finished" and Open report showed,
+   the report's video plays and a click on a step jumps it there, and the
+   whole script took about 5 minutes. Note where it ran long or a click
+   landed wrong.
+5. **Run 3, the rehearsal on two monitors (about $0.21).** The game opens
+   on the main display; put the panel on the other one. Repeat step 4, and
+   check that the live feed keeps up beside the game and that the mouse
+   wheel scrolls the panel without taking the game's focus.
+6. Optional: with Narrator (Win+Ctrl+Enter), a step's screenshot reads as
+   "Screenshot at <time>" (F5.3's step 5).
+
+**Results:**
+
+| Date | Commit | Result | Notes |
+|---|---|---|---|
+
+---
+
 ## NFR3 — The tester's cost to the game's FPS
 
 **What to check:** capture, recording and monitoring lower the game's
