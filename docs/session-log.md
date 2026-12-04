@@ -6,6 +6,26 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-12-04 — Phase 4 exit run written down
+
+**Worked on:** Phase 4's exit run (planning only; no stories)
+**Time spent:** 0.4h (from the session's timestamps: about 16:25 to 16:50 UTC)
+**Changed:**
+- PR #73 merged: the 2026-12-03 session log and `portfolio.json`.
+- `docs/manual-tests.md` (PR #74, merged): a "Phase 4 exit run" section, one pass over Phase 4's exit criteria from the panel in the cheapest order: the free page checks (F5.1, F5.2), a demo run stopped by hand for Stop and the live feed (F5.3), then the demo script rehearsed on one monitor and on two. It points to the F5.x and S4.1.2 steps rather than copying them. About $0.50. The owner doesn't want to record the demo, so the recording (S4.1.2 AC2) stays with S4.1.2 and isn't part of this run.
+- No money spent. `portfolio.json`: counts unchanged (54 of 57 stories, 3 open bugs), `as_of` today.
+
+**Stopped at:** `main` at e5aea84, everything merged. This entry is on `docs/session-log-2026-12-04`, uncommitted. No code changed; the last full suite is still 520 passed, 1 deselected (F5.3). Branches `docs/session-log-2026-12-03` and `docs/phase-4-exit-run` are merged (rebase) but not deleted.
+**Next step:**
+1. The owner runs "Phase 4 exit run" in `docs/manual-tests.md` (about $0.50) and reports what they saw; record the results there and in the F5.1, F5.2, F5.3 and S4.1.2 sections, and tick S4.1.2 AC1 if it passes. Then `/report` to close Phase 4.
+2. Meanwhile, without the owner's testing: `/fix-bug B5` (video lag; give 2-3 options for the rest of the fix, CPU encoding then per-frame timestamps), then `/fix-bug B4`, then the Phase 3 exit run (about $2).
+
+**Open questions:**
+- The recording: the owner doesn't need one. Drop it from S4.1.2 AC2 and the Phase 3 and Phase 4 exit criteria (logged as the owner's change), or keep it for later?
+- Still open: should `portfolio.json` report Phase 3 (milestone 2026-12-07) or Phase 4? Is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo runs?
+
+---
+
 ## 2026-12-03 — Showable: README, demo script and the control panel (F4.1, F5.1-F5.3)
 
 **Worked on:** F4.1 (S4.1.1, S4.1.2), F5.1 design, the Phase 4 run: F5.1 (S5.1.1, S5.1.2), F5.2 (S5.2.1, S5.2.2), F5.3 (S5.3.1, S5.3.2), then the demo script for the panel
