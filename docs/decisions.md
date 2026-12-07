@@ -6,6 +6,46 @@ accepted entry: add a new one and mark the old one `Superseded by`.
 
 ---
 
+## 2026-12-07 - B5 won't fix: keep NVENC, keep reporting the lag
+
+**Status:** Accepted
+
+**Context:** B5: the video falls behind while a game holds the GPU at
+97-100%, because ffmpeg's NVENC route waits for the busy GPU. The lighter
+encoding of 2026-11-25 (720p, preset p1) reduced it, and each stretch more
+than 1 s behind is a `video_lag` issue in the run log and the report. Since
+then it has shown up on South of Midnight only: 2 of its last 4 real runs
+(`runs/20261130-145601/`, up to 6.7 s behind for 19.7 s;
+`runs/20261203-123956/`, up to 5.7 s behind for 26.1 s), and in none of the
+other four games' runs.
+
+**Options considered:**
+
+| Option | Pros | Cons | Cost |
+|---|---|---|---|
+| Won't fix: keep NVENC and the lag record (simplest) | Nothing to build; the report already says where the video runs late | The video can still run several seconds late on a GPU-bound game | $0 |
+| CPU encoding (libx264, fastest preset, 720p) | About a one-line change; off the busy GPU | Takes CPU from the game: one real run and the NFR3 check to verify | About $0.20 |
+| Per-frame timestamps (PyAV) | Can never drift: choppier under load, but in step | A new dependency, a design, about a day's work | $0 |
+
+**Decision:** Won't fix. B5 is closed as partly fixed: NVENC at 720p stays,
+and lag stretches stay recorded and listed in the report.
+
+**Why:** The owner's call, as B5's next step in Phase 3's plan: the lag is
+limited to one game and already flagged where it happens, so it isn't worth
+an encoder change now.
+
+**Trade-offs accepted:** On South of Midnight (and any game that keeps the
+GPU fully busy) the report's step highlighting and click-to-jump can land
+several seconds late, and the end of the session can be missing from the
+video, inside the stretches the report flags.
+
+**Revisit if:** lag stretches show up in most runs or in other games, or
+matter for a demo: CPU encoding first (one real run and the NFR3 check),
+then per-frame timestamps. This supersedes the "Revisit if" of 2026-11-25
+(lighter video encoding) as B5's resolution.
+
+---
+
 ## 2026-12-03 - Control panel: FastAPI and uvicorn, polling, a separate run process
 
 **Status:** Accepted
