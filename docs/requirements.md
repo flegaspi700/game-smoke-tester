@@ -879,7 +879,7 @@ improvising.
 **Status:** Done
 
 **Acceptance criteria:**
-- [ ] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
+- [x] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
 - [ ] ~~AC2 [manual] Given a rehearsed script, when the owner records it (Xbox Game Bar or OBS), then the recording is kept on the PC, out of the repo, and its location is noted in `docs/manual-tests.md`.~~ Dropped 2026-12-07 (owner): no recording needed.
 
 **Notes:** Updated for the panel in Phase 4. Set to Done by the owner on

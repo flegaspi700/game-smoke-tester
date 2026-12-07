@@ -634,6 +634,7 @@ demo runs of South of Midnight, about $0.50 in all.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-07 | 98340d8 | Pass | Three South of Midnight demo runs from the panel, $0.245 in all. Run 1 (`runs/20261207-092430/`, $0.007): stopped by hand, see F5.2 and F5.3. Run 2, one monitor (`runs/20261207-092847/`, $0.104): came to the front with no click (no "isn't in front" note), gameplay at 1:53, then ended as agent error after 47 s of play: 3 model calls failed in a row with 503 UNAVAILABLE ("high demand" at Gemini; 14 of 26 calls failed). Run 3, two monitors (`runs/20261207-093418/`, $0.134): came to the front with no click, gameplay at 1:05, played 60 s, closed itself; 9 of 26 calls failed with 503. Both rehearsals: the feed kept up, "Finished" and Open report showed, the report's video played and step clicks jumped it, the script took about 5 minutes (owner). The 503s led to a new story (stop the run on the 4th 503, naming the model). Narrator (step 6) not done. |
 
 ---
 
@@ -710,6 +711,7 @@ minutes. (AC2, the recording, was dropped 2026-12-07 by the owner.)
 | Date | Commit | Result | Notes |
 |---|---|---|---|
 | 2026-12-03 | 0da63ec | Not run | The script is written (`docs/demo-script.md`). Not rehearsed or recorded: the owner set F4.1 to Done without them; they happen with the panel's demo in Phase 4. |
+| 2026-12-07 | 98340d8 | Pass (AC1) | Rehearsed with the panel in the Phase 4 exit run, on one monitor (run 2) and on two (run 3): about 5 minutes (owner). The live part was hit by Gemini 503s (see the exit run), the saved-runs part went as written. AC2 dropped 2026-12-07. |
 
 ---
 
@@ -727,8 +729,8 @@ page), and meets the panel's accessibility checklist
    http://127.0.0.1:8765.
 2. Check each game's last verdict, date and cost against the newest run in
    `runs/` that has it, and that "Open report" opens that game's section.
-3. Check the past runs, newest first, and that each report opens with its
-   video playing.
+3. Check the past runs, newest first, and that each report opens and its
+   video plays when you press Play (it doesn't start by itself).
 4. With the keyboard only: Tab through every link, with the focus always
    visible. Zoom to 200%: nothing is cut off.
 
@@ -736,6 +738,7 @@ page), and meets the panel's accessibility checklist
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-07 | 98340d8 | Pass | Done in the Phase 4 exit run. Owner: games, last results and past runs as expected; the reports open and their video plays when Play is pressed (it doesn't start by itself, by design: `controls preload="metadata"`; step 3 reworded). Keyboard and zoom fine. |
 
 ## F5.2 — Start a run
 
@@ -764,6 +767,7 @@ The automated tests drive the routes, not the drawn page.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-07 | 98340d8 | Pass | Done in the Phase 4 exit run. Owner: Start… with no game, the dialog and Cancel, the keyboard and Esc as expected. Run 1 (`runs/20261207-092430/`): Stop gave "Stopping…", then "Finished" with Open report, and the game closed (run log: stopped by user). |
 
 ### S5.2.2 AC2 — South of Midnight from the panel
 
@@ -813,3 +817,4 @@ automated tests read `/api/run/live`, not the drawn page.
 
 | Date | Commit | Result | Notes |
 |---|---|---|---|
+| 2026-12-07 | 98340d8 | Pass | Done in the Phase 4 exit run (runs 1-3). Owner: steps showed live with screenshot, action, reason and cost; "Asking the model…" counted up then the reply showed; refresh caught up; 200% zoom fine. The failed calls of runs 2 and 3 showed as problems. Screen reader not checked. |
