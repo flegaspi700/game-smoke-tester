@@ -13,6 +13,7 @@ standard's `sessions.md`.
 **Changed:**
 - `portfolio.json`: health green ("all four phases done; can be shown live from the panel"), lifecycle active, phase 4 "Control panel" (all four done), progress 55 of 58 stories and 1 open bug, no next milestone, budget December $0.46 of $15 and 7.5h for Phases 3 and 4 (no estimate), `updated` today. Risks: B5's video lag dropped (won't fix); Gemini timeouts replaced by "Gemini overloaded (503s) during a live demo" (medium); objectives and spend stay low. No blockers or call-outs. Program "Games" unchanged.
 - `docs/budget.md`: November's final figure (about $5.60) and December so far ($0.46).
+- After the report, PR #85: `docs/demo-script.md` gets the retrospective's first change, a one-call Gemini check in "Before you start" (a short reply: go; 400: bad key; 503 or no answer: use the saved runs), and what to do when a run stops on the 4th 503 mid-demo. Tested with a fake key only.
 
 **Phases 3 and 4 in numbers:** 16 stories since the Phase 2 report (F1.8, F1.9, F1.10, F4.1, F5.1-F5.3), 7.5h over four sessions (2.7 + 3.0 + 0.4 + 1.4), the two phases side by side and with no time estimates. Phase 3 ended on its planned date (2026-12-07) with its exit run waived; Phase 4 two weeks before its planned end (about 2026-12-21). About $2.07 of model spend (November's $1.61 after the Phase 2 report, December's $0.46).
 
@@ -21,8 +22,8 @@ standard's `sessions.md`.
 - **Didn't go well:** Phase 3's exit run was never done (waived); Gemini's 503s hit the live demo runs; B4 and B5 were closed rather than fixed.
 - **Change for the next phase:** before a live demo, check Gemini is answering, or plan to use the saved runs; give each phase a time estimate, so hours can be compared at the end.
 
-**Stopped at:** `main` at 51d2eb7; this entry, `portfolio.json` and `docs/budget.md` on `docs/report-2026-12-07`, uncommitted.
-**Next step:** decide what follows Phase 4: present the demo as it is, the backlog (F5.4, B9), or a Phase 5 with `/breakdown` (with a time estimate). Before a live demo, see the retrospective's first change.
+**Stopped at:** `main` at df65599, everything merged (PRs #84, #85); only `main` is left, local and remote.
+**Next step:** decide what follows Phase 4: present the demo as it is, the backlog (F5.4, B9), or a Phase 5 with `/breakdown` (with a time estimate). Before a live demo, run the Gemini check in `docs/demo-script.md`.
 **Open questions:**
 - Still open from before: is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo runs?
 
