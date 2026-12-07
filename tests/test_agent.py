@@ -73,7 +73,16 @@ class FakeGame:
         self.hints: list[str | None] = []
         self.stucks: list[list[Action] | None] = []
 
-    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
+    def decide(
+        self,
+        screenshot,
+        goal,
+        recent,
+        hint=None,
+        stuck=None,
+        may_retry=None,
+        count_unavailable=None,
+    ) -> Decision:
         self.goals.append(goal)
         self.hints.append(hint)
         self.stucks.append(stuck)
@@ -275,6 +284,42 @@ def test_spending_under_the_cap_is_not_exhausted():
     budget.spend(1.99)
 
     assert not budget.exhausted
+
+
+# --- S1.9.2 AC1, AC3: the run's Budget counts 503s; the 4th makes the model unavailable ---
+
+
+def test_the_budget_counts_503s_and_the_4th_makes_the_model_unavailable():
+    """S1.9.2 AC1 (the count is the run's: Budget lives for the whole run)"""
+    budget = Budget(cap_usd=2.0)
+
+    totals = [budget.count_unavailable() for _ in range(3)]
+
+    assert totals == [1, 2, 3] and not budget.model_unavailable
+    assert budget.count_unavailable() == 4 and budget.model_unavailable
+
+
+def test_a_new_budget_has_the_model_available():
+    """S1.9.2 AC1 (edge: no 503s yet)"""
+    assert not Budget(cap_usd=2.0).model_unavailable
+
+
+def test_the_agent_counts_503s_in_the_runs_budget_and_ends_as_an_agent_error(tmp_path, clock):
+    """S1.9.2 AC1 (3 503s in earlier games: this game's first 503 stops it, naming the model)"""
+    budget = Budget(cap_usd=100)
+    for _ in range(3):
+        budget.count_unavailable()
+
+    def unavailable(image, prompt):
+        raise RuntimeError("503 UNAVAILABLE. high demand")
+
+    result, lines = run(tmp_path, Decider(unavailable), clock, budget=budget)
+
+    assert result.outcome == "agent error"
+    assert lines[-1]["error"].startswith(
+        "gemini-4-hydrogen is unavailable: 4 calls answered 503 UNAVAILABLE; last: 503"
+    )
+    assert budget.model_unavailable
 
 
 # --- S1.4.4 AC2: no cap in the config means the $2 default ---
@@ -494,7 +539,16 @@ class WatchedGame:
         self.decisions = list(decisions)
         self.seen: list[str] = []
 
-    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
+    def decide(
+        self,
+        screenshot,
+        goal,
+        recent,
+        hint=None,
+        stuck=None,
+        may_retry=None,
+        count_unavailable=None,
+    ) -> Decision:
         self.seen.append(self.play_state.read().screen_type)
         return self.decisions.pop(0) if len(self.decisions) > 1 else self.decisions[0]
 
@@ -541,7 +595,16 @@ class PlanGame:
         self.plans = list(plans)
         self.calls = 0
 
-    def decide(self, screenshot, goal, recent, hint=None, stuck=None, may_retry=None) -> Decision:
+    def decide(
+        self,
+        screenshot,
+        goal,
+        recent,
+        hint=None,
+        stuck=None,
+        may_retry=None,
+        count_unavailable=None,
+    ) -> Decision:
         self.calls += 1
         if goal != "play":
             return Decision(Action(kind="wait", duration_s=1), "start", "gameplay", 0.01)

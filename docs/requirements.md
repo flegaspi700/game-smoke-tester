@@ -565,6 +565,24 @@ in the Phase 2 exit runs).
 - [x] AC3 [unit] Given an unusable reply (not a timeout), when the agent decides, then there's no retry.
 - [x] AC4 [unit] Given the cost cap reached during the step, when a retry would be needed, then there's no retry.
 
+#### S1.9.2 — Stop the run when the model is overloaded
+
+**Story:** As the owner, I want the run to stop on the model's 4th 503,
+with the model named, so that a run doesn't keep playing blind and spending
+money while the model is down (14 and 9 of 26 calls failed with 503
+UNAVAILABLE in the Phase 4 exit run, 2026-12-07).
+**Status:** Done
+
+**Acceptance criteria:**
+- [x] AC1 [unit] Given 3 calls in the run already answered 503 (not necessarily in a row), when a 4th answers 503, then the agent stops with an error naming the model: "gemini-4-hydrogen is unavailable: 4 calls answered 503 UNAVAILABLE; last: …".
+- [x] AC2 [unit] Given 3 failed calls in a row, when the 3rd fails, then the error names the model: "3 model calls failed in a row (gemini-4-hydrogen); last: …".
+- [x] AC3 [unit] Given the 4th 503 during game 2 of 4, when the run continues, then game 2 ends as an agent error and games 3 and 4 are marked "skipped: model unavailable" without being launched, as the run-wide cost cap skips games.
+- [x] AC4 [integration] Given the run stopped this way, when it ends, then the game is closed, the pad unplugged and the report built, as on any agent error.
+
+**Notes:** Added 2026-12-07 by the owner after the Phase 4 exit run. The
+count is for the whole run (the run stops anyway). The owner chose
+stopping over retrying a 503.
+
 ### F1.10 — Combined actions and move plans (Phase 3)
 
 **Done when:** [manual] in a real Silksong run, Hornet gets onto a ledge or

@@ -283,7 +283,8 @@ feature is done.
   `docs/design/F1.3.md`.
 - **Agent loop ↔ Vision model:** `Decider.decide(screenshot, goal, recent,
   hint=None, stuck=None) -> Decision(action, reason, screen_type, cost_usd,
-  problem, note, target)`; 3 failed calls in a row raise `AgentError`.
+  problem, note, target)`; 3 failed calls in a row, or the run's 4th 503
+  (counted in `Budget`), raise `AgentError`.
   Model, prompt and reply schema: `docs/design/F1.4.md`; hint, target and
   stuck notice: `docs/design/F1.7.md`.
 - **Run command → Agent loop:** `run_agent(game, capture, controller,
