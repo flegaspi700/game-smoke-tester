@@ -6,6 +6,28 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-12-07 — Report: Phases 3 and 4 closed, retrospective
+
+**Worked on:** /report for Phases 3 and 4
+**Time spent:** 0.1h (part of today's session, about 10:30 to 10:45 EST)
+**Changed:**
+- `portfolio.json`: health green ("all four phases done; can be shown live from the panel"), lifecycle active, phase 4 "Control panel" (all four done), progress 55 of 58 stories and 1 open bug, no next milestone, budget December $0.46 of $15 and 7.5h for Phases 3 and 4 (no estimate), `updated` today. Risks: B5's video lag dropped (won't fix); Gemini timeouts replaced by "Gemini overloaded (503s) during a live demo" (medium); objectives and spend stay low. No blockers or call-outs. Program "Games" unchanged.
+- `docs/budget.md`: November's final figure (about $5.60) and December so far ($0.46).
+
+**Phases 3 and 4 in numbers:** 16 stories since the Phase 2 report (F1.8, F1.9, F1.10, F4.1, F5.1-F5.3), 7.5h over four sessions (2.7 + 3.0 + 0.4 + 1.4), the two phases side by side and with no time estimates. Phase 3 ended on its planned date (2026-12-07) with its exit run waived; Phase 4 two weeks before its planned end (about 2026-12-21). About $2.07 of model spend (November's $1.61 after the Phase 2 report, December's $0.46).
+
+**Retrospective (owner agreed):**
+- **Went well:** the control panel and the live demo, two weeks early; cheap offline replays chose the model and fixed Silksong's moves for cents before paid runs.
+- **Didn't go well:** Phase 3's exit run was never done (waived); Gemini's 503s hit the live demo runs; B4 and B5 were closed rather than fixed.
+- **Change for the next phase:** before a live demo, check Gemini is answering, or plan to use the saved runs; give each phase a time estimate, so hours can be compared at the end.
+
+**Stopped at:** `main` at 51d2eb7; this entry, `portfolio.json` and `docs/budget.md` on `docs/report-2026-12-07`, uncommitted.
+**Next step:** decide what follows Phase 4: present the demo as it is, the backlog (F5.4, B9), or a Phase 5 with `/breakdown` (with a time estimate). Before a live demo, see the retrospective's first change.
+**Open questions:**
+- Still open from before: is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo runs?
+
+---
+
 ## 2026-12-07 — Phases 3 and 4 done; S1.9.2 stops a run when Gemini is overloaded
 
 **Worked on:** the Phase 4 exit run (owner), S1.9.2 (new), B5, B4, closing Phases 3 and 4
