@@ -1070,7 +1070,7 @@ anti-cheat).
 | B1 | Launcher close tests fail now and then: the launch's parent process is still exiting | F1.2 (S1.2.3), found during F1.3 | Low (tests only) | Fixed | `tests/test_launcher.py`: `test_close_asks_the_game_to_close_and_it_exits`, `test_game_that_ignores_close_is_ended_and_noted_as_forced` |
 | B2 | Window capture's crop takes in a line of window border | F1.4 (S1.4.1), found during F3.2 | Medium (every screenshot and video can carry a 1-pixel border line) | Fixed | `tests/test_capture.py`: `test_crop_has_no_window_border_wherever_the_window_is` |
 | B3 | Test cleanup stops at a process that already exited, and leaves a stand-in game running | Test suite, found 2026-11-24 during F3.2 | Medium (flaky suite; a leftover process) | Fixed | `tests/test_tagged.py`: `test_a_process_gone_before_it_is_killed_does_not_stop_the_rest_being_ended` |
-| B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Open | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
+| B4 | A stand-in game sometimes shows no window within 30 s | Test suite, found 2026-11-24 during F3.2 (split from B3) | Medium (flaky suite) | Won't fix (2026-12-07, owner: seen once, in a test fixture; doesn't block testing or the demo) | Not yet reproduced on demand. Diagnostics: `tests/test_launcher.py`: `test_timeout_says_which_launch_processes_were_running_and_that_none_had_a_window`, `test_timeout_says_when_every_launch_process_had_already_exited`, `test_timeout_names_a_window_that_appeared_but_did_not_settle` |
 | B5 | The video falls behind under a heavy GPU load: it ends early and drifts from the run log | F3.1 (S3.1.1), found 2026-11-25 during the F2.2 manual check | Medium (the report's step highlighting and click-to-jump can land late; the end of the session is missing from the video) | Won't fix (2026-12-07, owner: partly fixed; the remaining lag is recorded and listed in the report) | `tests/test_recorder.py`: `test_a_slow_encoder_is_recorded_as_video_lag_with_its_start_and_size`, `test_an_encoder_that_keeps_up_records_no_lag`; `tests/test_run.py`: `test_video_lag_is_written_to_the_run_log_as_an_issue` |
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Fixed | `tests/test_frame_rate.py`: `test_trace_sessions_retries_a_failed_logman_listing`, `test_trace_sessions_fails_loudly_when_logman_keeps_failing` |
@@ -1361,6 +1361,11 @@ anti-cheat).
   test output gives the next lead.
 - Split from B3 on 2026-11-25 (owner's decision): different test, different
   run, and no link to the cleanup bug found.
+- **Won't fix (owner, 2026-12-07):** seen once, on 2026-11-24, in a test
+  fixture's launch of the stand-in game, never in a real game's launch, and
+  not again in the full-suite runs since. It doesn't stop the tester from
+  running games or being shown. The launch-timeout diagnostics stay: if it
+  comes back, their message gives the lead and it can be reopened.
 
 **B3 — Test cleanup stops at a process that already exited, and leaves a stand-in game running**
 - **Steps:** run the full suite (`uv run pytest`) several times. On
