@@ -41,7 +41,7 @@ from a previous employer.
 |---|---|---|---|---|---|
 | 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Done | 2026-11-25 | 2026-11-30 |
-| 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes. | Active | 2026-11-30 | |
+| 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes. | Done | 2026-11-30 | 2026-12-07 |
 | 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. The demo script is rehearsed with the panel (S4.1.2 AC1). | Done | 2026-12-03 | 2026-12-07 |
 
 **Phase 2 plan (owner, 2026-11-25):** planned end 2026-12-02. Games: South
@@ -79,6 +79,18 @@ which needs that check. Games are still added by editing `games.toml`.
 **Change (owner, 2026-12-07):** no recording of the demo. S4.1.2 AC2 is
 dropped, and the recording comes out of Phase 3's and Phase 4's exit
 criteria. The demo is presented live from the panel.
+
+**Phase 3 done (owner, 2026-12-07), without its exit run:** "what's built
+is enough to show". Met: Silksong's criterion, in S1.10.4's real run on the
+chosen model (`runs/20261130-180552/`: at 50 s a combined move got Hornet up
+onto the upper left ledge; `docs/manual-tests.md`, S1.10.4); and the demo,
+rehearsed from the script with the panel in about 5 minutes in the Phase 4
+exit run (S4.1.2 AC1), which the owner counted for this phase. Waived: the
+fresh run of the five games with the chosen model (the last was Phase 2's
+exit run, 2026-11-30, on Gemini 3.8 Flash), and with it the check that no
+game loses more than 2 steps to failed model calls (that morning's demo runs
+lost 14 and 9 of 26 to Gemini 503s, which led to S1.9.2). B4 and B5 were
+closed as won't fix.
 
 **Phase 4 done (owner, 2026-12-07):** its exit criteria were met in the
 Phase 4 exit run (`docs/manual-tests.md`, 2026-12-07): three South of
