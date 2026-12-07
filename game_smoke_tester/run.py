@@ -14,7 +14,8 @@ only some games (--game), play a set time (--play-min, its demo run) and stop
 when a file appears (--stop-file), which ends the run exactly as Ctrl+C does.
 Decisions 2026-11-24 (run command); design docs/design/F1.5.md.
 
-Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3;
+Built for S1.5.1 and S1.5.2; every game in turn for S1.6.1; skipping at the cap for S1.6.3,
+and once the model is unavailable (its 4th 503 in the run) for S1.9.2;
 the video (Recorder) for S3.1.1; the report for S3.2.2;
 frame times (FrameTimeRecorder) for S2.2.1, their lines and summary for S2.2.2;
 the crash and hang watchdog (Watchdog) for S2.1.1; video lag issues for B5;
@@ -60,6 +61,7 @@ EXIT_OK, EXIT_FAILED, EXIT_STOPPED = 0, 1, 130
 RUNS_DIR = Path("runs")
 VIDEO_FILE = "video.mp4"
 SKIPPED_CAP = "skipped: cost cap"
+SKIPPED_UNAVAILABLE = "skipped: model unavailable"  # S1.9.2
 NOT_IN_FRONT = (
     "The game isn't in front: click its window, or the controller's input may go elsewhere"
 )
@@ -215,6 +217,12 @@ def run(config: RunConfig, run_folder: Path, make_decider: Callable[[], Decider]
             for number, game in enumerate(config.games, start=1):
                 if budget.exhausted:  # the cap covers the whole run (S1.6.3)
                     outcomes.append(skip_game(number, game, run_folder, budget, SKIPPED_CAP))
+                    previous = None
+                    continue
+                if budget.model_unavailable:  # its 4th 503 in the run (S1.9.2)
+                    outcomes.append(
+                        skip_game(number, game, run_folder, budget, SKIPPED_UNAVAILABLE)
+                    )
                     previous = None
                     continue
                 outcome, launched = run_game(

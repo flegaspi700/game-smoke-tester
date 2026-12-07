@@ -13,7 +13,9 @@ it back until a reply marks it reached or abandoned (S1.7.3). When the agent
 loop finds its last moves barely changed the screen, the prompt says it seems
 stuck and lists them (S1.7.4).
 Anything unusable becomes SAFE_DEFAULT, a 1 s wait, with the problem logged;
-3 failed calls in a row raise AgentError. Each call's cost comes from its
+3 failed calls in a row raise AgentError, and so does the run's 4th call that
+the model answers 503 UNAVAILABLE (counted for the whole run, through the
+agent's Budget), both naming the model. Each call's cost comes from its
 token usage at the model's price. Design: docs/design/F1.4.md.
 
 Built for S1.4.2; the "play" prompt and the notes for S1.4.6; the game's
@@ -21,7 +23,8 @@ hint for S1.7.1, the kept target for S1.7.3, the stuck notice for S1.7.4 and
 walking around obstacles for S1.7.6 (docs/design/F1.7.md); Gemini 4 Hydrogen and
 continuing the saved game for S1.8.2; one retry of a timed-out call for S1.9.1; the
 "move" action in the play instructions for S1.10.1, and move plans ("then") for S1.10.2
-(docs/design/F1.10.md); the reply's text on each Decision for S5.3.2.
+(docs/design/F1.10.md); the reply's text on each Decision for S5.3.2; stopping on the
+run's 4th 503 and naming the model in AgentError for S1.9.2.
 """
 
 import io
@@ -58,6 +61,7 @@ RECENT_STEPS = 5
 MAX_THEN = 2  # a plan is at most 3 actions: the reply's action and 2 more (S1.10.2)
 MAX_PLAN_S = MAX_DURATION_S  # a plan's actions together last at most 10 s (S1.10.2)
 MAX_NOTES = 10  # S1.4.6 AC2: the newest are kept
+MAX_UNAVAILABLE = 4  # the run's 4th 503 stops it (S1.9.2, owner 2026-12-07)
 MAX_REPLY_CHARS = 4000  # the reply kept for the run log and the live feed (S5.3.2)
 NOTE_MAX_CHARS = 200  # guessed: a note is a line, not an essay; keeps the prompt small
 TARGET_MAX_CHARS = 200  # S1.7.3 AC3: a target names one thing on screen
@@ -174,7 +178,8 @@ REPLY_SCHEMA = {
 
 
 class AgentError(Exception):
-    """The model can't be reached: FAILURES_FOR_AGENT_ERROR calls failed in a row."""
+    """The model can't be reached: FAILURES_FOR_AGENT_ERROR calls failed in a row, or
+    the run's MAX_UNAVAILABLE-th call answered 503 UNAVAILABLE (S1.9.2)."""
 
 
 @dataclass(frozen=True)
@@ -226,8 +231,13 @@ class Decider:
     def __init__(self, call_model: ModelCall | None = None):
         self._call_model = call_model
         self._failures_in_a_row = 0
+        self._unavailable = 0  # 503s, when the caller doesn't count them for the run
         self.notes: list[str] = []  # oldest first, at most MAX_NOTES, no repeats
         self.target: str | None = None  # what the agent is heading for while playing
+
+    def _count_unavailable(self) -> int:
+        self._unavailable += 1
+        return self._unavailable
 
     def decide(
         self,
@@ -237,8 +247,14 @@ class Decider:
         hint: str | None = None,
         stuck: list[Action] | None = None,
         may_retry: Callable[[], bool] | None = None,
+        count_unavailable: Callable[[], int] | None = None,
     ) -> Decision:
         """The next action for screenshot. Raises AgentError on the 3rd failed step in a row.
+
+        A call the model answers 503 UNAVAILABLE is counted with count_unavailable,
+        which returns the run's total so far (the agent passes Budget.count_unavailable;
+        without it the Decider counts its own). The MAX_UNAVAILABLE-th raises
+        AgentError naming the model (S1.9.2).
 
         hint is the game's play_hint, sent only with the "play" goal (S1.7.1).
         The kept target is sent and updated only with the "play" goal (S1.7.3).
@@ -268,9 +284,18 @@ class Decider:
             if retried:
                 problem = f"model call failed: {retried}; retried once: {error}"
             log.warning(problem)
+            if is_unavailable(error):
+                count = count_unavailable or self._count_unavailable
+                total = count()
+                if total >= MAX_UNAVAILABLE:
+                    raise AgentError(
+                        f"{MODEL} is unavailable: {total} calls answered 503 UNAVAILABLE; "
+                        f"last: {error}"
+                    ) from error
             if self._failures_in_a_row >= FAILURES_FOR_AGENT_ERROR:
                 raise AgentError(
-                    f"{FAILURES_FOR_AGENT_ERROR} model calls failed in a row; last: {error}"
+                    f"{FAILURES_FOR_AGENT_ERROR} model calls failed in a row ({MODEL}); "
+                    f"last: {error}"
                 ) from error
             return Decision(SAFE_DEFAULT, "", "other", 0.0, problem, target=target, retried=retried)
 
@@ -482,6 +507,12 @@ def cost_usd(reply: ModelReply) -> float:
     return (
         reply.input_tokens * PRICE_PER_M_INPUT_USD + reply.output_tokens * PRICE_PER_M_OUTPUT_USD
     ) / 1_000_000
+
+
+def is_unavailable(error: Exception) -> bool:
+    """True if the model answered 503 UNAVAILABLE ("high demand", S1.9.2): the SDK's
+    ServerError has code 503, and its text starts "503 UNAVAILABLE"."""
+    return getattr(error, "code", None) == 503 or "503 UNAVAILABLE" in str(error)
 
 
 def is_timeout(error: Exception) -> bool:

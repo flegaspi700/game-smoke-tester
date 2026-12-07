@@ -3,17 +3,20 @@
 Writes a config that lists the stand-in game (tagged, so a test can find its
 processes), and gives a FakeDecider that plays a scripted part: it reports
 gameplay and waits, and can raise at a chosen step (KeyboardInterrupt for
-Ctrl+C, or any error). Built for F1.5.
+Ctrl+C, or any error). Built for F1.5; pads_back_to moved here from
+test_run.py for S1.9.2 (test_multi_game.py uses it too).
 """
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import psutil
 
 from game_smoke_tester.controller import Action
 from game_smoke_tester.vision import Decision
+from tests.xinput import connected_slots
 
 STAND_IN_GAME = Path(__file__).parent / "stand_in_game.py"
 
@@ -114,3 +117,13 @@ def game_logs(run_folder: Path) -> list[list[dict]]:
         ]
         for f in folders
     ]
+
+
+def pads_back_to(before: set[int], timeout_s: float = 2) -> bool:
+    """True once no XInput slot is in use beyond those in before (the run's pad is gone)."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if connected_slots() <= before:
+            return True
+        time.sleep(0.05)
+    return False

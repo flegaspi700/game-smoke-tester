@@ -671,6 +671,101 @@ def test_no_retry_when_the_cost_cap_is_reached():
     assert "DEADLINE_EXCEEDED" in decision.problem and decision.retried is None
 
 
+# --- S1.9.2 AC1: the 4th call in the run that answers 503 stops the agent, naming the model ---
+
+# As the SDK raised it in the Phase 4 exit run (2026-12-07).
+UNAVAILABLE = RuntimeError(
+    "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently "
+    "experiencing high demand.', 'status': 'UNAVAILABLE'}}"
+)
+
+
+class Count:
+    """Stands in for Budget.count_unavailable: counts and returns the total so far."""
+
+    def __init__(self, start=0):
+        self.total = start
+
+    def __call__(self) -> int:
+        self.total += 1
+        return self.total
+
+
+def test_the_fourth_503_in_the_run_stops_the_agent_and_names_the_model():
+    """S1.9.2 AC1 (not in a row: good replies between them)"""
+    model = FakeModel(*[UNAVAILABLE, reply(GOOD)] * 3, UNAVAILABLE)
+    decider, count = Decider(call_model=model), Count()
+
+    for _ in range(6):
+        decider.decide(SCREENSHOT, "play", [], count_unavailable=count)  # 3 503s: goes on
+
+    with pytest.raises(
+        AgentError,
+        match=r"gemini-4-hydrogen is unavailable: 4 calls answered 503 UNAVAILABLE; "
+        r"last: 503 UNAVAILABLE\. .*high demand",
+    ):
+        decider.decide(SCREENSHOT, "play", [], count_unavailable=count)
+
+
+def test_503s_count_across_the_run_not_per_game():
+    """S1.9.2 AC1 (the count is the run's: 3 503s in earlier games, the next game's first
+    503 is the 4th)"""
+    count = Count(start=3)
+
+    with pytest.raises(AgentError, match="4 calls answered 503"):
+        Decider(call_model=FakeModel(UNAVAILABLE)).decide(
+            SCREENSHOT, "play", [], count_unavailable=count
+        )
+
+
+@pytest.mark.parametrize("error", [RuntimeError("down"), TimeoutError("30 s")])
+def test_other_failures_do_not_count_as_503s(error):
+    """S1.9.2 AC1 (only a 503 counts; a timeout is retried once, so the fake fails twice)"""
+    model = FakeModel(*[error, error, reply(GOOD)] * 4)
+    decider, count = Decider(call_model=model), Count()
+
+    for _ in range(8):
+        decider.decide(SCREENSHOT, "play", [], count_unavailable=count)
+
+    assert count.total == 0
+
+
+def test_a_decider_without_a_run_count_counts_its_own_503s():
+    """S1.9.2 AC1 (used alone, as in the replay check, the Decider still stops on the 4th)"""
+    decider = Decider(call_model=FakeModel(*[UNAVAILABLE, reply(GOOD)] * 3, UNAVAILABLE))
+    for _ in range(6):
+        decider.decide(SCREENSHOT, "play", [])
+
+    with pytest.raises(AgentError, match="4 calls answered 503"):
+        decider.decide(SCREENSHOT, "play", [])
+
+
+# --- S1.9.2 AC2: the stop after 3 failed calls in a row names the model ---
+
+
+def test_three_failed_calls_in_a_row_names_the_model():
+    """S1.9.2 AC2"""
+    decider = Decider(call_model=FakeModel(*[RuntimeError("down")] * 3))
+    decider.decide(SCREENSHOT, "play", [])
+    decider.decide(SCREENSHOT, "play", [])
+
+    with pytest.raises(
+        AgentError, match=r"^3 model calls failed in a row \(gemini-4-hydrogen\); last: down$"
+    ):
+        decider.decide(SCREENSHOT, "play", [])
+
+
+def test_three_503s_in_a_row_end_the_game_before_the_fourth():
+    """S1.9.2 AC2 (3 in a row is still the game's agent error; the 4th 503 is the run's)"""
+    decider, count = Decider(call_model=FakeModel(*[UNAVAILABLE] * 3)), Count()
+    decider.decide(SCREENSHOT, "play", [], count_unavailable=count)
+    decider.decide(SCREENSHOT, "play", [], count_unavailable=count)
+
+    with pytest.raises(AgentError, match=r"3 model calls failed in a row \(gemini-4-hydrogen\)"):
+        decider.decide(SCREENSHOT, "play", [], count_unavailable=count)
+    assert count.total == 3
+
+
 # --- S1.10.1 AC3: the "play" instructions describe the combined action ---
 
 

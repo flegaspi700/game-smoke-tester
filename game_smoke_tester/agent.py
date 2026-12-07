@@ -21,7 +21,7 @@ Built for S1.4.3 and S1.4.4; on_end for S2.2.1; the step's note for S1.4.6;
 the game's play hint passed to the Decider for S1.7.1; the step's target for
 S1.7.3; the stuck rule for S1.7.4; PlayState for S2.3.1; its screen type kept over a
 failed call for B14; may_retry and a step's retry for S1.9.1; performing a move plan
-for S1.10.2 (docs/design/F1.10.md).
+for S1.10.2 (docs/design/F1.10.md); counting the run's 503s in Budget for S1.9.2.
 """
 
 import logging
@@ -36,7 +36,7 @@ from game_smoke_tester.capture import NoFrame, WindowCapture, changed_share
 from game_smoke_tester.config import GameConfig, RunConfig
 from game_smoke_tester.controller import Action, Controller
 from game_smoke_tester.run_log import RunLog
-from game_smoke_tester.vision import SAFE_DEFAULT, AgentError, Decider, Step
+from game_smoke_tester.vision import MAX_UNAVAILABLE, SAFE_DEFAULT, AgentError, Decider, Step
 
 GAMEPLAY_READINGS_NEEDED = 2
 REFUSED_WHILE_PLAYING = {"start", "back"}
@@ -54,13 +54,15 @@ class Budget:
 
     The cap covers the whole run. start_game() marks where a game's own
     spending starts, so its result line can report game_calls and
-    game_spent_usd (S1.6.1).
+    game_spent_usd (S1.6.1). It also counts the calls the model answered 503
+    UNAVAILABLE in the run: at MAX_UNAVAILABLE the model is unavailable (S1.9.2).
     """
 
     def __init__(self, cap_usd: float):
         self.cap_usd = cap_usd
         self.calls = 0
         self.spent_usd = 0.0
+        self.unavailable_calls = 0  # answered 503 UNAVAILABLE (S1.9.2)
         self._game_start = (0, 0.0)  # (calls, spent_usd) when the current game started
 
     @classmethod
@@ -72,6 +74,11 @@ class Budget:
         """Count one model call and what it cost."""
         self.calls += 1
         self.spent_usd += cost_usd
+
+    def count_unavailable(self) -> int:
+        """Count one call the model answered 503; returns the run's total so far."""
+        self.unavailable_calls += 1
+        return self.unavailable_calls
 
     def start_game(self) -> None:
         """A new game starts: its own calls and spend count from here."""
@@ -91,6 +98,11 @@ class Budget:
     def exhausted(self) -> bool:
         """True once spending has reached the cap: no more calls."""
         return self.spent_usd >= self.cap_usd
+
+    @property
+    def model_unavailable(self) -> bool:
+        """True once the model has answered 503 MAX_UNAVAILABLE times in the run."""
+        return self.unavailable_calls >= MAX_UNAVAILABLE
 
 
 class StopSignal(threading.Event):
@@ -216,6 +228,7 @@ def run_agent(
                 hint=game.play_hint,
                 stuck=stuck,
                 may_retry=lambda: not budget.exhausted,  # a retry is another call (S1.9.1)
+                count_unavailable=budget.count_unavailable,  # the run's 503s (S1.9.2)
             )
         except AgentError as failure:
             outcome, error = "agent error", str(failure)

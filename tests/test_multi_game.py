@@ -6,19 +6,23 @@ game plays 6 s, so a 3-game run takes about a minute. Keep games closed
 while these run. Built for S1.6.1, S1.6.2 and S1.6.3.
 """
 
+import json
 import uuid
 
 import pytest
 
 from game_smoke_tester.run import EXIT_FAILED, EXIT_OK, EXIT_STOPPED, main
+from game_smoke_tester.vision import Decider, ModelReply
 from tests.run_helpers import (
     FakeDecider,
     game_logs,
+    pads_back_to,
     run_folders,
     tagged_still_running,
     write_games_config,
 )
 from tests.tagged import end_tagged
+from tests.xinput import connected_slots
 
 KEY = "AIza-test-key-not-real-246"
 
@@ -287,3 +291,87 @@ def test_a_tiny_cap_stops_game_2_and_skips_game_3_in_a_real_run(tmp_path, tag, k
     assert outcomes == ["played", "stopped: cost cap", "skipped: cost cap"], outcomes
     assert sum(r["spent_usd"] for r in results(run_folder)) <= 0.02 + 0.001  # one call past at most
     assert tagged_still_running(tag) == []
+
+
+# --- S1.9.2 AC3: the 4th 503 in game 2 of 4: game 2 is an agent error, 3 and 4 are skipped ---
+
+
+def test_the_4th_503_in_game_2_of_4_skips_games_3_and_4_without_launching(tmp_path, monkeypatch):
+    """S1.9.2 AC3 (unit: the run loop with a fake game runner that meets 503s)"""
+    from game_smoke_tester import run as run_module
+    from game_smoke_tester.config import load_config
+
+    config = load_config(
+        write_games_config(tmp_path, "t", [(f"Game {n}", []) for n in (1, 2, 3, 4)])
+    )
+    ran = []
+
+    def run_game(number, game, run_folder, controller, budget, make_decider, previous=None):
+        ran.append(game.name)
+        budget.start_game()
+        for _ in range(2):  # 2 503s in each game: the 4th is in game 2
+            budget.count_unavailable()
+        return ("played" if number == 1 else "agent error"), None
+
+    monkeypatch.setattr(run_module, "Controller", FakePad)
+    monkeypatch.setattr(run_module, "run_game", run_game)
+    run_folder = tmp_path / "run"
+    run_folder.mkdir()
+
+    code = run_module.run(config, run_folder, FakeDecider)
+
+    assert code == EXIT_OK
+    assert ran == ["Game 1", "Game 2"]  # games 3 and 4 never started
+    skipped = game_logs(run_folder)
+    assert [lines[0]["game"] for lines in skipped] == ["Game 3", "Game 4"]
+    for lines in skipped:
+        assert [line["type"] for line in lines] == ["meta", "result"]
+        assert lines[-1]["outcome"] == "skipped: model unavailable"
+        assert lines[-1]["calls"] == 0 and lines[-1]["spent_usd"] == 0
+
+
+# --- S1.9.2 AC4: stopped this way, the game is closed, the pad unplugged, the report built ---
+
+
+class OverloadedModel:
+    """A model that answers 503 every other call (never 3 in a row), else a gameplay wait."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, image: bytes, prompt: str) -> ModelReply:
+        self.calls += 1
+        if self.calls % 2:
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand")
+        payload = {
+            "screen_type": "gameplay",
+            "reason": "fake: playing",
+            "action": {"kind": "wait", "duration_s": 0.5},
+        }
+        return ModelReply(json.dumps(payload), 1000, 50)
+
+
+def test_a_run_stopped_by_503s_closes_the_game_unplugs_the_pad_and_builds_the_report(
+    tmp_path, tag, key
+):
+    """S1.9.2 AC4 (end to end: the real Decider and agent with a model that answers 503 every
+    other call; the 4th 503, in game one, stops the run before game two)"""
+    games = [("Game one", []), ("Game two", [])]
+    runs, before = tmp_path / "runs", connected_slots()
+
+    code = main(
+        [str(write_games_config(tmp_path, tag, games))],
+        lambda: Decider(call_model=OverloadedModel()),
+        runs,
+    )
+
+    assert code == EXIT_OK
+    [run_folder] = run_folders(runs)
+    first, second = results(run_folder)
+    assert first["outcome"] == "agent error"
+    assert first["error"].startswith("gemini-4-hydrogen is unavailable: 4 calls answered 503")
+    assert second["outcome"] == "skipped: model unavailable"
+    report = (run_folder / "report.html").read_text(encoding="utf-8")
+    assert "gemini-4-hydrogen is unavailable" in report and "skipped: model unavailable" in report
+    assert tagged_still_running(tag) == []
+    assert pads_back_to(before)

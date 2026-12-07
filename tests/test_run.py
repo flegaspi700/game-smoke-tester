@@ -7,7 +7,6 @@ for S1.5.1 and S1.5.2; S3.1.1 AC4 (the video); S2.2.1 and S2.2.2 (frame
 times, with the real PresentMon).
 """
 
-import time
 import uuid
 
 import pytest
@@ -17,6 +16,7 @@ from game_smoke_tester.run import EXIT_FAILED, EXIT_OK, EXIT_STOPPED, main
 from tests.run_helpers import (
     FakeDecider,
     game_log,
+    pads_back_to,
     run_folders,
     show_frame_log,
     tagged_still_running,
@@ -138,16 +138,6 @@ def test_missing_api_key_stops_before_launching_and_names_the_variable(
 
 
 # --- S1.5.2: a stopped or broken run cleans up and still records what happened ---
-
-
-def pads_back_to(before: set[int], timeout_s: float = 2) -> bool:
-    """True once no XInput slot is in use beyond those in before (the run's pad is gone)."""
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if connected_slots() <= before:
-            return True
-        time.sleep(0.05)
-    return False
 
 
 def test_ctrl_c_mid_run_cleans_up_and_marks_the_game_stopped_by_user(tmp_path, tag, key):
