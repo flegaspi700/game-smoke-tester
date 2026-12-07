@@ -8,10 +8,10 @@
   "program": "Games",
   "lifecycle": "active",
   "health": "green",
-  "health_reason": "Phase 2 done on 2026-11-30, two days early: five games tested unattended, all non-functional requirements met, $3.99 of $15 spent this month.",
+  "health_reason": "All four phases done on 2026-12-07 (Phase 4 two weeks early): the tester runs and can be shown live from the control panel, with $0.46 of $15 spent this month.",
   "phase": {
-    "current": 3,
-    "name": "Demo-polished"
+    "current": 4,
+    "name": "Control panel"
   },
   "progress": {
     "stories_done": 55,
@@ -19,41 +19,33 @@
     "open_bugs": 1,
     "as_of": "2026-12-07"
   },
-  "next_milestone": {
-    "name": "Phase 3 done",
-    "date": "2026-12-07"
-  },
+  "next_milestone": null,
   "risks": [
     {
-      "title": "Video lags under heavy GPU load (B5)",
+      "title": "Gemini overloaded (503s) during a live demo",
       "severity": "medium",
-      "mitigation": "Lag is flagged in the report; CPU encoding later"
+      "mitigation": "The run stops cleanly on the 4th 503 and names the model (S1.9.2); the saved runs are the fallback demo"
     },
     {
       "title": "The agent doesn't reach objectives, which weakens the demo",
       "severity": "low",
-      "mitigation": "Targets, the stuck rule and per-game play hints built (F1.7); all five games played in the exit run"
+      "mitigation": "Targets, the stuck rule and per-game play hints built (F1.7); combined moves and plans for Silksong (F1.10)"
     },
     {
       "title": "Spend rises with 3-5 games a run",
       "severity": "low",
-      "mitigation": "Per-run and run-wide caps, $15 a month budget; exit runs cost $0.44-0.60"
-    },
-    {
-      "title": "Gemini timeouts slow the agent (14, 9 and 3 in the exit runs)",
-      "severity": "low",
-      "mitigation": "The agent carries on after a timeout; compare models with saved frames after Phase 2"
+      "mitigation": "Per-run ($3) and run-wide caps, $15 a month budget; Hydrogen costs about $0.33-0.41 a game"
     }
   ],
   "blockers": [],
   "callouts": [],
   "budget": {
-    "month": "2026-11",
+    "month": "2026-12",
     "currency": "USD",
-    "spend": 3.99,
+    "spend": 0.46,
     "limit": 15,
-    "hours_phase": 11.2,
+    "hours_phase": 7.5,
     "hours_phase_estimate": null
   },
-  "updated": "2026-11-30"
+  "updated": "2026-12-07"
 }
