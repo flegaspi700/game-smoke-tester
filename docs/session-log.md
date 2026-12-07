@@ -6,6 +6,31 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-12-07 — Phases 3 and 4 done; S1.9.2 stops a run when Gemini is overloaded
+
+**Worked on:** the Phase 4 exit run (owner), S1.9.2 (new), B5, B4, closing Phases 3 and 4
+**Time spent:** 1.4h (from the session's timestamps: about 09:05 to 10:30 EST)
+**Changed:**
+- PR #76: the demo recording dropped (owner): S4.1.2 AC2 struck out, the recording out of Phase 3's and Phase 4's exit criteria.
+- PR #77: Phase 4 exit run results in `docs/manual-tests.md` (the exit run, F5.1, F5.2, F5.3, S4.1.2): three South of Midnight demo runs from the panel, $0.245 (`runs/20261207-092430/`, `-092847/`, `-093418/`). All passed; S4.1.2 AC1 ticked. F5.1 step 3 reworded: the report's video plays when Play is pressed, it doesn't start by itself (by design). Runs 2 and 3 lost 14 and 9 of 26 calls to Gemini 503s ("high demand"); run 2 ended as an agent error.
+- PR #78, S1.9.2 (F1.9, added by the owner from that): the run's 4th 503 (not necessarily in a row, counted in `Budget`) ends the game as an agent error naming the model, and the games after it are "skipped: model unavailable". The 3-in-a-row message names the model too ("3 model calls failed in a row (gemini-4-hydrogen); …"). The owner chose stopping over retrying. 12 new tests; `pads_back_to` moved to `tests/run_helpers.py`. F1.4 design and architecture updated.
+- PR #79: Phase 4 Done (2026-12-07).
+- PR #80: B5 (video lag) closed as won't fix (owner), decision logged (2026-12-07, B5 won't fix): only South of Midnight lags, and each stretch is already in the report. CPU encoding and timestamps were offered and not taken.
+- PR #81: B4 (flaky stand-in window) closed as won't fix (owner): seen once, in a test, never since.
+- PR #82: Phase 3 Done without its exit run (owner: "what's built is enough to show"). Met: Silksong's ledge (S1.10.4's run) and the demo (this morning's rehearsal, counted by the owner). Waived: the fresh five-game run and the 2-lost-steps limit.
+- All merged branches deleted, local and remote; only `main` is left.
+- Spent this session: $0.245 (December so far: $0.458).
+- `portfolio.json`: progress refreshed: 55 of 58 stories, 1 open bug (B9), as of today.
+
+**Stopped at:** `main` at a6b0342, everything merged. This entry and `portfolio.json` are on `docs/session-log-2026-12-07`, uncommitted. Last full suite (S1.9.2): 532 passed, 1 deselected. All four phases are Done; F5.4 (3 stories) and B9 are in the backlog.
+**Next step:** `/report` with the owner to bring `portfolio.json` up to date: phase (all four done; the current-phase field still says 3), health and its reason, risks (B5's is closed; the Gemini timeout risk is now 503s, handled by S1.9.2), the passed milestone (Phase 3, 2026-12-07) and the December budget. Then decide what's next: present the demo as is, pick up F5.4 or B9, or plan a Phase 5 with `/breakdown`.
+
+**Open questions:**
+- What comes after Phase 4: a new phase, the backlog (F5.4, B9), or stop here and present?
+- Still open from before: is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo runs?
+
+---
+
 ## 2026-12-04 — Phase 4 exit run written down
 
 **Worked on:** Phase 4's exit run (planning only; no stories)
