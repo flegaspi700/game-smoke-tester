@@ -31,6 +31,16 @@ F4.1 (S4.1.2) wrote the saved-runs version; Phase 4 added the live run.
   get the controller's input. Scrolling the panel with the mouse wheel is
   fine on two monitors (Windows scrolls a window without focusing it).
 - Close everything else and mute notifications.
+- **Check Gemini is answering**, a few minutes before you start (one tiny
+  call, well under a cent):
+  ```
+  uv run --env-file .env python -c "import os; from google import genai; c = genai.Client(api_key=os.environ['GEMINI_API_KEY']); print(c.models.generate_content(model='gemini-4-hydrogen', contents='Reply OK').text)"
+  ```
+  It should print a short reply within a few seconds. `400 INVALID_ARGUMENT`
+  means the key in `.env` is wrong. `503 UNAVAILABLE` ("high demand"), or
+  no answer, means Gemini is overloaded: use
+  [Without a live run](#without-a-live-run) instead (Phase 3 and 4
+  retrospective: 503s cost 14 and 9 of 26 calls in the 2026-12-07 rehearsals).
 
 ## The script
 
@@ -60,6 +70,11 @@ quicker, show the saved report sooner; if slower, say more over the feed.
   menu timeout or press **Stop**, then go to the saved report.
 - **The run won't start, or the model calls fail** (no internet, a bad
   key): the panel says why. Press **Stop** if it's going, and switch to
+  [Without a live run](#without-a-live-run) from 0:45.
+- **Gemini is overloaded mid-run:** steps show "model call failed: 503
+  UNAVAILABLE", and on the 4th the run stops itself: "gemini-4-hydrogen is
+  unavailable" (S1.9.2). Say "the model's service is busy; the tester
+  stops rather than play blind", and switch to
   [Without a live run](#without-a-live-run) from 0:45.
 - **A video doesn't play:** say "the video is in the run folder", and show
   the step list and screenshots instead.
