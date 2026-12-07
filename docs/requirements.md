@@ -41,8 +41,8 @@ from a previous employer.
 |---|---|---|---|---|---|
 | 1 - One game end to end | Smoke-test one real PC Game Pass game, start to finish | One command runs the agent unattended on one installed game listed in the config. It reaches gameplay within 5 minutes, plays for 3, and produces `report.html` with video, the agent's decisions, issues and FPS. Every claim in the report matches the video. | Done | 2026-11-23 | 2026-11-25 |
 | 2 - 3 to 5 games, demo-ready | The same, across 3 to 5 games, ready to demo | One command runs 3 to 5 installed games unattended and produces a report with a results table and a section per game. It reaches gameplay in more than half of them, and every claim in the report matches the video. | Done | 2026-11-25 | 2026-11-30 |
-| 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes, and a recording of it is kept on the PC. | Active | 2026-11-30 | |
-| 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. The demo script is rehearsed with the panel and recorded (S4.1.2 AC1, AC2). | Active | 2026-12-03 | |
+| 3 - Demo-polished | The agent plays better, on the best model for the job, with fewer rough edges, and a demo is ready to present | On a fresh run of the five games with the chosen model, Phase 2's exit criteria still hold (the owner checks every claim against the video). In Silksong, the run log and video show a combined action or move plan getting Hornet onto a ledge or past an obstacle. No game loses more than 2 steps to failed model calls. The owner presents the demo from the README's script in about 5 minutes. | Active | 2026-11-30 | |
+| 4 - Control panel | Run and watch the tester from a page on this PC, ready for an online demo | From the panel, on one monitor and on two: the owner starts a demo run of one game, which comes to the front and plays without a click; watches each step live (screenshot, action, reason, the model call and its reply); and opens the report when it ends. The demo script is rehearsed with the panel (S4.1.2 AC1). | Active | 2026-12-03 | |
 
 **Phase 2 plan (owner, 2026-11-25):** planned end 2026-12-02. Games: South
 of Midnight, Hollow Knight: Silksong, Hi-Fi RUSH, Vampire Survivors, and
@@ -75,6 +75,10 @@ panel.
 open (B5, B4 and its exit run remain). F5.4 (add and remove games, with the
 online check) moves out of Phase 4 to the backlog, and with it S5.2.1 AC5,
 which needs that check. Games are still added by editing `games.toml`.
+
+**Change (owner, 2026-12-07):** no recording of the demo. S4.1.2 AC2 is
+dropped, and the recording comes out of Phase 3's and Phase 4's exit
+criteria. The demo is presented live from the panel.
 
 ## Epics, features and stories
 
@@ -867,16 +871,16 @@ an interviewer (or I, later) can understand it quickly.
 - [x] AC2 [manual] Given that README, when it's checked, then it has no secrets, gamertag or other personal details.
 - [x] AC3 [manual] Given the README, when the owner reads its "What it costs" section, then it explains how a run's cost is worked out (calls per game x tokens per call x price), with measured numbers from real runs (calls and cost per game and per call), the per-run and run-wide caps and why they use the 2027 prices, and how the chosen model changes it (S1.8.1's results). (Added 2026-11-30, owner: interview-ready cost explanation.)
 
-#### S4.1.2 — Demo script and recording
+#### S4.1.2 — Demo script
 
-**Story:** As the owner, I want a short demo script and a recording of it,
+**Story:** As the owner, I want a short demo script,
 so that I can present the tester in an online interview without
 improvising.
 **Status:** Done
 
 **Acceptance criteria:**
 - [ ] AC1 [manual] Given the script, when the owner rehearses it on a saved run, then it shows the results table, a game's video beside the agent's steps, a jump from an issue, the FPS chart and Indiana Jones' Warning, in about 5 minutes.
-- [ ] AC2 [manual] Given a rehearsed script, when the owner records it (Xbox Game Bar or OBS), then the recording is kept on the PC, out of the repo, and its location is noted in `docs/manual-tests.md`.
+- [ ] ~~AC2 [manual] Given a rehearsed script, when the owner records it (Xbox Game Bar or OBS), then the recording is kept on the PC, out of the repo, and its location is noted in `docs/manual-tests.md`.~~ Dropped 2026-12-07 (owner): no recording needed.
 
 **Notes:** Updated for the panel in Phase 4. Set to Done by the owner on
 2026-12-03 with AC1 and AC2 not checked: the script is written, but the

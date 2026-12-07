@@ -598,8 +598,8 @@ shows live (screenshot, action, reason, the model call and its reply); the
 report opens when it ends; the demo script is rehearsed with the panel.
 On the way it does the browser checks for F5.1, F5.2 and F5.3 and the
 rehearsal for S4.1.2 AC1, so record a result in each of those sections
-too. The recording (S4.1.2 AC2) isn't part of this run: see S4.1.2's
-step 3. Three demo runs of South of Midnight, about $0.50 in all.
+too. There's no recording (S4.1.2 AC2 dropped 2026-12-07, owner). Three
+demo runs of South of Midnight, about $0.50 in all.
 
 **Steps:**
 1. Start the panel: `uv run --env-file .env python -m game_smoke_tester.panel`,
@@ -693,20 +693,17 @@ the caps, the price the cap counts at, and the model choice.
 |---|---|---|---|
 | 2026-12-03 | 0da63ec | Pass | The owner read the draft and asked for two changes, both made before the merge: a "Why" section at the top (no mention of interviews; a proof of concept along the lines of a tool built at Xbox) and "How it was built" covering the standard, the agent's rules and the tool's guardrails. Owner: good with it (AC1, AC3). AC2: no key, email or gamertag in the README or the demo script; the only personal detail is the GitHub account in the standard's link, and the Xbox line, the owner's choice. |
 
-### S4.1.2 — Demo script and recording (F4.1 Done when)
+### S4.1.2 — Demo script (F4.1 Done when)
 
 **What to check:** AC1: following `docs/demo-script.md` on the saved runs
 shows the results table, a game's video beside the agent's steps, a jump
 from an issue, the FPS chart and Indiana Jones' Warning, in about 5
-minutes. AC2: a recording of it is kept on the PC, out of the repo, and
-its location is noted here.
+minutes. (AC2, the recording, was dropped 2026-12-07 by the owner.)
 
 **Steps:**
 1. Do "Before you start" in the script.
 2. Rehearse it with a timer. Note where it runs long or a click lands
    wrong.
-3. Record it with Xbox Game Bar (Win+Alt+R) or OBS. Keep the file outside
-   the repo, and note where in the result row.
 
 **Results:**
 
