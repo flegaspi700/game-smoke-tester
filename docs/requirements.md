@@ -1087,7 +1087,7 @@ anti-cheat).
 | B6 | The watchdog calls South of Midnight "not responding" while it runs normally | F2.1 (S2.1.2), found 2026-11-25 while investigating B5 | High (a real run can end with a false "stopped: hang" and a Fail verdict) | Fixed | `tests/test_watchdog.py`: `test_a_window_windows_calls_hung_but_that_still_answers_is_not_a_hang` |
 | B7 | A PresentMon test failed once in a full suite run | F2.2 (S2.2.1), found 2026-11-25 during S1.5.3 | Low (tests only) | Fixed | `tests/test_frame_rate.py`: `test_trace_sessions_retries_a_failed_logman_listing`, `test_trace_sessions_fails_loudly_when_logman_keeps_failing` |
 | B8 | The verdict says "no issues" while the report lists video-lag issues | F3.2 (S3.2.1) with B5's `video_lag` issues, found 2026-11-25 in the Phase 1 exit run | Low (the wording, not the verdict, is wrong) | Fixed | `tests/test_report_verdict.py`: `test_a_pass_with_only_tester_issues_listed_says_no_game_issues` |
-| B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Open | Not yet |
+| B9 | All four XInput slots fill with synthetic gamepads during long test runs | F1.6 (S1.6.2), found 2026-11-25 | Low (tests; might affect XInput-only games in multi-game runs, not seen yet) | Won't fix (2026-12-08, owner: tests only, never seen in a real run; likely caused by the Xbox app, outside the tester) | Not yet. Worked around in `tests/test_multi_game.py`'s S1.6.2 AC2 test, which checks the pad's own report |
 | B10 | The report's summary gives the most expensive game's spend as the run's | F3.2 (S3.2.2) with F1.6's per-game spend, found 2026-11-30 during S3.3.1 | Medium (a multi-game report understates the run's cost) | Fixed | `tests/test_report_table.py`: `test_summary_spend_is_the_sum_of_every_games_spend` |
 | B11 | Every game's FPS chart has the same title and description ids | F3.2 (S3.2.2) with F1.6's multi-game reports, found 2026-11-30 during S3.4.3 | Low (a screen reader reads the first game's chart description for every game's chart) | Fixed | `tests/test_report_fps.py`: `test_every_id_in_a_multi_game_report_is_unique` |
 | B12 | PresentMon sometimes catches few or no frames from the stand-in game during a full suite run | F2.2 (S2.2.1), found 2026-11-30 during F3.4 and F2.3 | Low (tests only) | Closed: not a bug (the PC was in use) | Not reproduced with the PC idle (30 of 30 in a loop; a full suite of 390). Diagnostic: the stand-in's `--frame-log`, printed by the three tests when they fail; `tests/test_frame_rate.py`: `test_the_stand_in_logs_the_frames_it_flips_each_second` |
@@ -1211,6 +1211,12 @@ anti-cheat).
   to the pad (F1.6's manual check). A game reading only XInput, with all
   4 slots taken, wouldn't see it; games using GameInput aren't limited.
 - **Fix:** not known yet.
+- **Won't fix (owner, 2026-12-08):** seen only in the test suite. In the
+  five-game run on 2026-11-26 (`docs/manual-tests.md`), games 2-5 still
+  responded to the pad. The likely cause, the Xbox app's synthetic gamepad
+  bus, is outside the tester, and the S1.6.2 AC2 test's workaround stays.
+  If a game in a real run stops responding to the pad, reopen it: check
+  which XInput slots are taken when that game starts.
 
 **B8 — The verdict says "no issues" while the report lists video-lag issues**
 - **Steps:** a run whose only issues are `video_lag` (B5): the Phase 1
