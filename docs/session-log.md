@@ -6,6 +6,29 @@ standard's `sessions.md`.
 
 ---
 
+## 2026-12-08 — B9 closed as won't fix; F5.4 design started and paused
+
+**Worked on:** B9, F5.4 (design, not written)
+**Time spent:** 0.3h (owner's estimate: about 09:00 to 09:20 EST)
+**Changed:**
+- PR #87, merged: B9 (all four XInput slots fill with synthetic gamepads during long test runs) closed as won't fix (owner). It was only seen in the test suite, where the S1.6.2 AC2 test already works around it, and in the 2026-11-26 five-game run games 2-5 still responded to the pad. The likely cause, the Xbox app's synthetic gamepad bus, is outside the tester. Reopen it if a game in a real run stops responding to the pad.
+- `/design F5.4` started, then paused by the owner before any questions were answered. Nothing written: no design file, no decision, no branch.
+- `portfolio.json`: progress refreshed: 55 of 58 stories, 0 open bugs, as of today.
+
+**Found for F5.4 (read-only checks on this PC):**
+- Windows can tell games from other apps: 10 of the 192 Start apps have a `MicrosoftGame.config` in their install folder, all five of the owner's games among them. S5.4.1 AC1 says Windows doesn't say which apps are games; that's worth rewording.
+- The exe name can be read: South of Midnight's `MicrosoftGame.config` lists `Midnight\Binaries\WinGDK\SouthOfMidnight.exe` under `ExecutableList`, matching its `process` in `games.toml`. Its install folder under `C:\Program Files\WindowsApps` was readable (`Get-AppxPackage` gives it). That's the "revisit if" option in the 2026-11-24 launch decision.
+- Nothing writes `games.toml` today: `config.py` reads it with `tomllib`, which can't write. Keeping the owner's comments (S5.4.2 AC1) is the design's main choice.
+
+**Stopped at:** `main` at 86e9748, everything merged. This entry and `portfolio.json` are on `docs/session-log-2026-12-08`, uncommitted. No open bugs; F5.4 (3 stories) is the only backlog item, and its design isn't written.
+**Next step:** decide what follows Phase 4: present the demo as it is (run the Gemini check in `docs/demo-script.md` first), or `/design F5.4`, starting from the four questions below.
+
+**Open questions:**
+- F5.4's design: how to write `games.toml` (the `tomlkit` dependency, editing the text by hand, or a separate panel file); list only games (`MicrosoftGame.config`, with a "show all apps" switch) or all Start apps; the online check (a tick box saved as `online = true` with S5.2.1 AC5 back, the full Gemini search check with its cost, or left out); which fields the add-a-game form has.
+- Still open from before: is the owner's South of Midnight save the original? Turn off the NVIDIA overlay before demo runs?
+
+---
+
 ## 2026-12-07 — Report: Phases 3 and 4 closed, retrospective
 
 **Worked on:** /report for Phases 3 and 4
