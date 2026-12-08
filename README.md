@@ -219,3 +219,8 @@ at the end of each phase:
   session
 - [`portfolio.json`](portfolio.json): current status, for the portfolio
   dashboard
+
+## License
+
+[MIT](LICENSE). The games it tests aren't part of this repo, and no game
+footage is committed.
