@@ -6,9 +6,9 @@
   "owner": "Frederick Legaspi",
   "sponsor": "Frederick Legaspi",
   "program": "Games",
-  "lifecycle": "active",
+  "lifecycle": "done",
   "health": "green",
-  "health_reason": "All four phases done on 2026-12-07 (Phase 4 two weeks early): the tester runs and can be shown live from the control panel, with $0.46 of $15 spent this month.",
+  "health_reason": "Done: all four phases finished, no open bugs, public on GitHub with an MIT license; can be shown live from the control panel or from saved runs.",
   "phase": {
     "current": 4,
     "name": "Control panel"
@@ -47,5 +47,5 @@
     "hours_phase": 7.5,
     "hours_phase_estimate": null
   },
-  "updated": "2026-12-07"
+  "updated": "2026-12-08"
 }
